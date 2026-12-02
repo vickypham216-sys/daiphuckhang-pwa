@@ -15,6 +15,7 @@ export const ICON: Record<string, ReactNode> = {
   sanpham: (<><path d="M9 3h6v3l2 3v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9l2-3V3Z" /><path d="M7 13h10" /></>),
   xe: (<><path d="M3 16V9h11v7M14 11h3.5l2.5 3v2h-6" /><circle cx="7" cy="18" r="1.8" /><circle cx="17" cy="18" r="1.8" /></>),
   nhanvien: (<><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" /></>),
+  thungrac: (<><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" /></>),
   ncc: (<><path d="M3 21V9l6 3V9l6 3V5h6v16H3Z" /></>),
 }
 

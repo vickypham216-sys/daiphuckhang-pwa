@@ -666,3 +666,8 @@ Vicky (gửi ảnh màn đăng nhập + Tổng quan MIA): *"Update UX/UI, tôi t
 - Điều phối bỏ đơn khỏi chuyến → xoá luôn `XeDuKien` (để chuyến sau không tự kéo lại). Luật `ganHoacBoDon`
   thêm `XeDuKien` vào danh sách trường được đổi.
 - Chọn xe khi danh sách chuyến chưa tải xong: app tự chuyển sang chuyến đầu đang xếp của chính xe đó.
+
+## Nút bỏ sản phẩm trong đơn (02/12/2026)
+
+- Dấu ✕ dễ hiểu nhầm là "xoá số để nhập lại". Đổi thành **thùng rác đỏ** (nhãn "Bỏ … khỏi đơn"), và sau khi bỏ hiện
+  dòng **"Đã bỏ … khỏi đơn · Hoàn tác"**: bấm Hoàn tác thì dòng quay lại đúng vị trí, giữ số lượng đã nhập.
