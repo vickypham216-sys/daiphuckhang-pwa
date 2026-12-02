@@ -16,6 +16,7 @@ import {
 import { boDau, type BanGhi } from './DanhMuc'
 import { luaChonXe, type Chuyen } from '../lib/dieuPhoi'
 import { ganDonVaoChuyen } from '../lib/ganDon'
+import { Icon } from '../components/BieuTuong'
 
 type CoId<T> = T & { id: string }
 
@@ -175,6 +176,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
 
   function themSp(id: string) {
     setDaChon((d) => (d.includes(id) ? d : [...d, id]))
+    setVuaBo(null)
     setOSlMoi(id)
   }
   // Thêm xong nhảy vào ô số lượng của dòng mới (sau khi dòng đã vẽ ra).
@@ -183,7 +185,17 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
     document.getElementById(`sl-${oSlMoi}`)?.focus()
     setOSlMoi(null)
   }, [oSlMoi])
+  // Dòng vừa bỏ — giữ lại để bấm "Hoàn tác" nếu bỏ nhầm.
+  const [vuaBo, setVuaBo] = useState<{ id: string; ten: string; viTri: number; sl?: string } | null>(null)
+  function hoanTac() {
+    if (!vuaBo) return
+    const { id, viTri, sl: soCu } = vuaBo
+    setDaChon((d) => (d.includes(id) ? d : [...d.slice(0, viTri), id, ...d.slice(viTri)]))
+    if (soCu !== undefined) setSl((m) => ({ ...m, [id]: soCu }))
+    setVuaBo(null)
+  }
   function boSp(id: string) {
+    setVuaBo({ id, ten: String(spTheoId.get(id)?.Ten ?? ''), viTri: daChon.indexOf(id), sl: sl[id] })
     setDaChon((d) => d.filter((x) => x !== id))
     setSl((m) => {
       const r = { ...m }
@@ -322,11 +334,19 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
                 setGia({ ...gia, [s.id]: n === null || Number.isNaN(n) ? 0 : n })
               }}
             />
-            <button type="button" className="nut-xoa-dong" aria-label={`Bỏ ${String(s.Ten)}`} onClick={() => boSp(s.id)}>
-              ✕
+            <button type="button" className="nut-xoa-dong" aria-label={`Bỏ ${String(s.Ten)} khỏi đơn`} title="Bỏ sản phẩm khỏi đơn" onClick={() => boSp(s.id)}>
+              <Icon ten="thungrac" co={20} />
             </button>
           </div>
         ))}
+        {vuaBo && !daChon.includes(vuaBo.id) && (
+          <p className="vua-bo" role="status">
+            Đã bỏ {vuaBo.ten} khỏi đơn.
+            <button type="button" className="nut-vien" onClick={hoanTac}>
+              Hoàn tác
+            </button>
+          </p>
+        )}
         {sanPham.length === 0 ? (
           <p className="ghi-chu">Chưa có sản phẩm. Admin thêm ở Danh mục → Sản phẩm.</p>
         ) : (
