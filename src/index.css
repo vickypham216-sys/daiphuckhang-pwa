@@ -538,3 +538,25 @@ label > * { min-width: 0; }
   .tabbar button { padding-left: 0; padding-right: 0; font-size: 9.5px; letter-spacing: -0.1px; }
   .tabbar-boc { width: 40px; }
 }
+
+/* Hoá đơn */
+.hd-nhan { display: grid; gap: 4px; justify-items: end; }
+.hd-khoi { border-top: 1px solid var(--vien); margin-top: 8px; padding-top: 8px; display: grid; gap: 6px; }
+.hd-khoi h3 { margin: 0; font-size: 1rem; color: var(--dam); }
+.hd-tt { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.hd-tt dt { color: var(--chu-phu); }
+.hd-tt dd { margin: 0; overflow-wrap: anywhere; }
+.hd-tt dd small { display: block; color: var(--chu-phu); }
+.hd-tien { display: grid; grid-template-columns: 1fr max-content; gap: 4px 12px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--vien); }
+.hd-tien dt small { display: block; color: var(--chu-phu); font-size: 0.8rem; }
+.hd-tien dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.bang-cuon { overflow-x: auto; }
+.bang-hd td.o-lech, .hd-dong .o-lech { background: #fef0c7; color: #7a2e0e; font-weight: 700; }
+.hd-dong .o-lech { padding: 1px 6px; border-radius: 6px; }
+.hd-dong { list-style: none; margin: 8px 0 0; padding: 0; }
+.hd-dong li { padding: 8px 0; border-bottom: 1px solid var(--vien); display: grid; gap: 2px; }
+.hd-dong-dau { display: flex; justify-content: space-between; gap: 8px; }
+.hd-dong small { color: var(--chu-phu); }
+.chi-may-tinh { display: none; }
+@media (min-width: 700px) { .chi-may-tinh { display: block; } .chi-dien-thoai { display: none; } }
+.hd-thay-doi { margin: 4px 0 0; padding-left: 18px; }

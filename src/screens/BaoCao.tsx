@@ -11,6 +11,7 @@ import {
 } from '../lib/baoCao'
 import BieuDoCot from '../components/BieuDoCot'
 import BaoCaoKho from './BaoCaoKho'
+import HoaDon from './HoaDon'
 
 const KY: MaKy[] = ['homnay', 'homqua', '7ngay', 'thangnay', 'thangtruoc']
 const TOI_DA_NGAY = 93
@@ -158,19 +159,20 @@ function BaoCaoDoanhThu() {
   )
 }
 
-/** Tab Báo cáo: Doanh thu (Admin, Kế toán) · Tồn kho & vỏ (Admin, Kế toán, Thủ kho). */
+/** Tab Báo cáo: Doanh thu, Hoá đơn (Admin, Kế toán) · Tồn kho & vỏ (Admin, Kế toán, Thủ kho). */
 export default function BaoCao({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?: string }) {
   const xemDoanhThu = vaiTro === 'Admin' || vaiTro === 'KeToan'
-  const [muc, setMuc] = useState<'dt' | 'kho'>((mucBanDau as 'dt') ?? (xemDoanhThu ? 'dt' : 'kho'))
+  const [muc, setMuc] = useState<'dt' | 'hd' | 'kho'>((mucBanDau as 'dt') ?? (xemDoanhThu ? 'dt' : 'kho'))
   return (
     <>
       {xemDoanhThu && (
         <div className="hang-nut nho thanh-muc">
           <button className={muc === 'dt' ? '' : 'nut-vien'} onClick={() => setMuc('dt')}>Doanh thu</button>
+          <button className={muc === 'hd' ? '' : 'nut-vien'} onClick={() => setMuc('hd')}>Hoá đơn</button>
           <button className={muc === 'kho' ? '' : 'nut-vien'} onClick={() => setMuc('kho')}>Tồn kho & vỏ</button>
         </div>
       )}
-      {muc === 'dt' && xemDoanhThu ? <BaoCaoDoanhThu /> : <BaoCaoKho />}
+      {!xemDoanhThu || muc === 'kho' ? <BaoCaoKho /> : muc === 'hd' ? <HoaDon /> : <BaoCaoDoanhThu />}
     </>
   )
 }
