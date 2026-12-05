@@ -116,6 +116,13 @@ function ThongBao({ tieuDe, noiDung }: { tieuDe: string; noiDung: string }) {
 
 type Man = 'trangchu' | 'danhmuc' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kho' | 'dieuphoi' | 'donhang' | 'khach' | 'sanpham' | 'xe' | 'nhanvien'
 
+// Báo cáo (Admin) nằm trong tab Danh mục để dải tab gọn — Kế toán, Thủ kho
+// không có Danh mục nên vẫn giữ tab Báo cáo riêng.
+const BAO_CAO: { muc: string; ten: string; mo: string; icon: string }[] = [
+  { muc: 'dt', ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'baocao' },
+  { muc: 'hd', ten: 'Hoá đơn', mo: 'Đối chiếu đơn đặt, xuất Excel', icon: 'donhang' },
+  { muc: 'kho', ten: 'Tồn kho & vỏ', mo: 'Xuất – nhập – tồn, vỏ, xuất Excel', icon: 'kho' },
+]
 const DANH_MUC: { ma: Man; ten: string; mo: string }[] = [
   { ma: 'khach', ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú cho tài xế' },
   { ma: 'sanpham', ten: 'Sản phẩm', mo: 'Đơn vị, giá bán, vỏ và tiền cọc' },
@@ -125,22 +132,32 @@ const DANH_MUC: { ma: Man; ten: string; mo: string }[] = [
 ]
 const ICON_DM: Record<string, string> = { khach: 'khach', sanpham: 'sanpham', xe: 'xe', nhanvien: 'nhanvien', ncc: 'ncc' }
 
-/** Menu Danh mục (Admin) — gom 5 danh mục vào một tab, như "Quản trị" bên MIA. */
-function MenuDanhMuc({ chon }: { chon: (m: Man) => void }) {
+function MucMenu({ icon, ten, mo, bam }: { icon: string; ten: string; mo: string; bam: () => void }) {
+  return (
+    <li>
+      <button className="muc-menu" onClick={bam}>
+        <span className="muc-menu-icon"><Icon ten={icon} co={22} /></span>
+        <span><strong>{ten}</strong><small>{mo}</small></span>
+        <span aria-hidden="true">›</span>
+      </button>
+    </li>
+  )
+}
+
+/** Menu Danh mục (Admin) — gom báo cáo + 5 danh mục vào một tab, như "Quản trị" bên MIA. */
+function MenuDanhMuc({ chon, di }: { chon: (m: Man) => void; di: (m: string, muc?: string) => void }) {
   return (
     <div className="man">
       <section className="the the-rong">
+        <h2>Báo cáo</h2>
+        <ul className="ds-menu">
+          {BAO_CAO.map((b) => <MucMenu key={b.muc} icon={b.icon} ten={b.ten} mo={b.mo} bam={() => di('baocao', b.muc)} />)}
+        </ul>
+      </section>
+      <section className="the the-rong">
         <h2>Danh mục</h2>
         <ul className="ds-menu">
-          {DANH_MUC.map((d) => (
-            <li key={d.ma}>
-              <button className="muc-menu" onClick={() => chon(d.ma)}>
-                <span className="muc-menu-icon"><Icon ten={ICON_DM[d.ma]} co={22} /></span>
-                <span><strong>{d.ten}</strong><small>{d.mo}</small></span>
-                <span aria-hidden="true">›</span>
-              </button>
-            </li>
-          ))}
+          {DANH_MUC.map((d) => <MucMenu key={d.ma} icon={ICON_DM[d.ma]} ten={d.ten} mo={d.mo} bam={() => chon(d.ma)} />)}
         </ul>
       </section>
     </div>
@@ -195,13 +212,13 @@ export default function App() {
     ...(laAdmin || vaiTro === 'Sales' || vaiTro === 'DieuPhoi' ? [{ ma: 'donhang' as Man, ten: 'Đơn hàng', icon: 'donhang' }] : []),
     ...(laAdmin || vaiTro === 'ThuKho' || vaiTro === 'KeToan' ? [{ ma: 'kho' as Man, ten: 'Kho', icon: 'kho' }] : []),
     ...(laAdmin || vaiTro === 'KeToan' ? [{ ma: 'ketoan' as Man, ten: 'Kế toán', icon: 'ketoan' }] : []),
-    ...(laAdmin || vaiTro === 'KeToan' || vaiTro === 'ThuKho' ? [{ ma: 'baocao' as Man, ten: 'Báo cáo', icon: 'baocao' }] : []),
+    ...(vaiTro === 'KeToan' || vaiTro === 'ThuKho' ? [{ ma: 'baocao' as Man, ten: 'Báo cáo', icon: 'baocao' }] : []),
     ...(vaiTro === 'Sales' || vaiTro === 'DieuPhoi' ? [{ ma: 'khach' as Man, ten: 'Khách hàng', icon: 'khach' }] : []),
     ...(laAdmin ? [{ ma: 'danhmuc' as Man, ten: 'Danh mục', icon: 'danhmuc' }] : []),
   ]
-  // Màn con của Danh mục (Admin): không có nút riêng trên dải tab — nút "Danh
+  // Màn con của Danh mục (Admin, gồm cả Báo cáo): không có nút riêng trên dải tab — nút "Danh
   // mục" sáng khi đang ở đó, và có "‹ Danh mục" để quay về.
-  const conDanhMuc: Man[] = ['khach', 'sanpham', 'xe', 'nhanvien', 'ncc']
+  const conDanhMuc: Man[] = ['baocao', 'khach', 'sanpham', 'xe', 'nhanvien', 'ncc']
   const trongDanhMuc = laAdmin && man != null && conDanhMuc.includes(man)
   const manMacDinh: Man = vaiTro === 'TaiXe' || vaiTro === 'PhuXe' ? 'chuyen' : 'trangchu'
   const manHien: Man = man && (tab.some((t) => t.ma === man) || trongDanhMuc) ? man : manMacDinh
@@ -270,7 +287,7 @@ export default function App() {
         ) : manHien === 'sanpham' ? (
           <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'danhmuc' ? (
-          <MenuDanhMuc chon={chonTab} />
+          <MenuDanhMuc chon={chonTab} di={di} />
         ) : manHien === 'ncc' ? (
           <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'khach' ? (

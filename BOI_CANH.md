@@ -698,3 +698,8 @@ Vicky (gửi ảnh màn đăng nhập + Tổng quan MIA): *"Update UX/UI, tôi t
 - Lựa chọn cột lưu theo TỪNG MÁY (localStorage `cot:<màn>`), không đồng bộ giữa máy/người — cố ý, tránh thêm collection + rules.
 - File .xlsx tạo ngay trên trình duyệt (fflate), không gửi dữ liệu đi đâu. Số giữ dạng số (#,##0), dòng tiêu đề cố định + bộ lọc.
 - Điện thoại: hoá đơn hiện dạng thẻ với các cột đã chọn; máy tính: bảng, bấm dòng để mở chi tiết + đơn đặt.
+
+## Báo cáo chuyển vào tab Danh mục (05/12/2026)
+- Admin: bỏ tab "Báo cáo" khỏi dải tab (7 → 6 tab). Tab Danh mục giờ có 2 nhóm: Báo cáo (Doanh thu / Hoá đơn / Tồn kho & vỏ — bấm là mở thẳng mục đó) và Danh mục (5 mục cũ). Có nút "‹ Danh mục" để quay lại.
+- Kế toán, Thủ kho: KHÔNG có tab Danh mục (dữ liệu gốc chỉ Admin sửa) nên vẫn giữ tab Báo cáo riêng.
+- Lối tắt từ Tổng quan ("chuyến chốt bị lệch") vẫn mở đúng Báo cáo → Tồn kho.
