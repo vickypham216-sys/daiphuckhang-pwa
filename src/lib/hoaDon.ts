@@ -1,0 +1,71 @@
+// Hoá đơn = PhieuGiao (sổ gốc tài xế lập khi giao). Hàm thuần để test
+// (scripts/kiemTraHoaDon.ts). So hoá đơn với đơn đặt: giao khác số đặt, bán
+// khác giá đặt, không giao được → "lệch".
+
+export interface DongHD { SanPhamId: string; Ten: string; DonVi: string; SoLuongDon: number; SoLuong: number; GiaDon: number; DonGia: number }
+export interface VoHD { SanPhamId: string; Ten: string; VoThu: number; NoVo: number; CocVo: number; GiaCocVo: number }
+export interface HoaDon {
+  Ngay: string
+  ChuyenId: string
+  BienSo: string
+  SoChuyen: number
+  DonId: string | null
+  TaiCho: boolean
+  KhachHangId: string | null
+  TenKhach: string
+  DiaChi: string
+  Dong: DongHD[]
+  Vo: VoHD[]
+  TT: { TienMat: number; ChuyenKhoan: number; GhiNo: number }
+  TienCoc?: number
+  KhongGiao: boolean
+  LyDoGiamGia?: string | null
+  LyDoGiaoThieu?: string | null
+  CK?: { TrangThai: 'ChoXacNhan' | 'DaXacNhan' | 'KhongThay'; NoiDung?: string } | null
+  TenNguoiTao: string
+  GioMay?: number
+}
+
+/** Mã ngắn dễ đọc. Đơn đặt và hoá đơn của nó dùng chung id → chung đuôi. */
+export const maHD = (id: string) => 'HĐ-' + id.slice(0, 6).toUpperCase()
+export const maDH = (id: string) => 'ĐH-' + id.slice(0, 6).toUpperCase()
+
+export interface DongSoSanh extends DongHD { thanhTien: number; lechSL: boolean; lechGia: boolean }
+
+export function soSanh(h: Pick<HoaDon, 'Dong' | 'TaiCho' | 'KhongGiao'>) {
+  const dong: DongSoSanh[] = h.Dong.map((d) => ({
+    ...d,
+    thanhTien: d.SoLuong * d.DonGia,
+    lechSL: !h.TaiCho && d.SoLuong !== d.SoLuongDon,
+    lechGia: d.SoLuong > 0 && d.DonGia !== d.GiaDon,
+  }))
+  const tienHang = dong.reduce((s, d) => s + d.thanhTien, 0)
+  const tienDat = h.TaiCho ? null : h.Dong.reduce((s, d) => s + d.SoLuongDon * d.GiaDon, 0)
+  return { dong, tienHang, tienDat, lech: h.KhongGiao || dong.some((d) => d.lechSL || d.lechGia) }
+}
+
+/** Khách cần trả = tiền hàng + cọc. Đã trả = tiền mặt + chuyển khoản (CK "Không thấy" không tính). */
+export function thanhToanHD(h: Pick<HoaDon, 'TT' | 'TienCoc' | 'CK'>, tienHang: number) {
+  const ck = h.CK?.TrangThai === 'KhongThay' ? 0 : h.TT.ChuyenKhoan
+  return { canTra: tienHang + (h.TienCoc ?? 0), daTra: h.TT.TienMat + ck, ghiNo: h.TT.GhiNo + (h.TT.ChuyenKhoan - ck) }
+}
+
+/** So dòng đơn lúc tạo với lúc giao: sản phẩm nào đã bị sửa số/giá, thêm, bớt. */
+export function thayDoiDon(
+  banDau: { SanPhamId: string; Ten: string; SoLuong: number; DonGia: number }[],
+  hienTai: { SanPhamId: string; Ten: string; SoLuong: number; DonGia: number }[],
+): string[] {
+  const kq: string[] = []
+  const cu = new Map(banDau.map((d) => [d.SanPhamId, d]))
+  const moi = new Map(hienTai.map((d) => [d.SanPhamId, d]))
+  for (const d of hienTai) {
+    const c = cu.get(d.SanPhamId)
+    if (!c) kq.push(`Thêm ${d.Ten} × ${d.SoLuong}`)
+    else {
+      if (c.SoLuong !== d.SoLuong) kq.push(`${d.Ten}: số ${c.SoLuong} → ${d.SoLuong}`)
+      if (c.DonGia !== d.DonGia) kq.push(`${d.Ten}: giá ${c.DonGia.toLocaleString('vi-VN')} → ${d.DonGia.toLocaleString('vi-VN')}`)
+    }
+  }
+  for (const c of banDau) if (!moi.has(c.SanPhamId)) kq.push(`Bỏ ${c.Ten} × ${c.SoLuong}`)
+  return kq
+}

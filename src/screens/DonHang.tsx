@@ -1,6 +1,6 @@
 // Màn Đơn hàng — Sales (và Admin, Điều phối) nhập đơn cho ngày giao.
 import { useEffect, useMemo, useState } from 'react'
-import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
+import { addDoc, collection, doc, increment, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { dinhDangSo, docSo } from '../lib/so'
 import {
@@ -237,7 +237,14 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
       let id: string
       let tinXong: string
       if (dau) {
-        await updateDoc(doc(db, 'DonHang', dau.id), { ...du, SuaLuc: serverTimestamp(), SuaBoi: uid })
+        await updateDoc(doc(db, 'DonHang', dau.id), {
+          ...du,
+          SuaLuc: serverTimestamp(),
+          SuaBoi: uid,
+          SuaDonLuc: serverTimestamp(),
+          TenNguoiSua: tenToi,
+          SoLanSua: increment(1),
+        })
         id = dau.id
         tinXong = `Đã sửa đơn của ${kh!.Ten}`
       } else {
@@ -245,6 +252,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
           ...du,
           TrangThai: 'Moi',
           ChuyenId: null,
+          DongBanDau: dong,
           TaoBoi: uid,
           TenNguoiTao: tenToi,
           TaoLuc: serverTimestamp(),

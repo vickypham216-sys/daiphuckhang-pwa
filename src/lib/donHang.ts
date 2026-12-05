@@ -43,6 +43,12 @@ export interface DonHang {
   TaoBoi: string
   TenNguoiTao: string
   LyDoHuy?: string
+  /** Dòng hàng lúc mới tạo — để so với lúc giao (nhân viên có sửa đơn không). */
+  DongBanDau?: DongDon[]
+  /** Lần sửa nội dung đơn gần nhất (khác SuaLuc: SuaLuc đổi cả khi gán xe / giao). */
+  SuaDonLuc?: unknown
+  TenNguoiSua?: string
+  SoLanSua?: number
 }
 
 /** Ngày theo giờ Việt Nam, dạng YYYY-MM-DD. `cong` = số ngày cộng thêm. */

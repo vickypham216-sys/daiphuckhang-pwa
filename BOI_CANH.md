@@ -671,3 +671,15 @@ Vicky (gửi ảnh màn đăng nhập + Tổng quan MIA): *"Update UX/UI, tôi t
 
 - Dấu ✕ dễ hiểu nhầm là "xoá số để nhập lại". Đổi thành **thùng rác đỏ** (nhãn "Bỏ … khỏi đơn"), và sau khi bỏ hiện
   dòng **"Đã bỏ … khỏi đơn · Hoàn tác"**: bấm Hoàn tác thì dòng quay lại đúng vị trí, giữ số lượng đã nhập.
+
+## Hoá đơn (05/12/2026)
+
+- **Báo cáo → Hoá đơn** (Admin, Kế toán). Hoá đơn = PhieuGiao (sổ gốc tài xế lập khi giao). Mã `HĐ-xxxxxx`;
+  đơn đặt cùng id nên mã đơn là `ĐH-xxxxxx` (cùng đuôi).
+- Bấm vào hoá đơn: bảng **Đặt / Giao / Giá đặt / Giá bán** (ô lệch tô vàng), lý do giảm giá / giao thiếu, thanh
+  toán, vỏ, và **đơn đặt gốc**: ai lên đơn, lúc nào, ghi chú, và đơn có bị sửa sau khi tạo không (sửa gì).
+- Lọc: kỳ, tìm (khách, mã, biển số, người giao), Lệch so với đơn / Bán tại chỗ / Không giao được.
+- Đơn mới lưu `DongBanDau` (dòng lúc tạo) + mỗi lần sửa ghi `SuaDonLuc`, `TenNguoiSua`, `SoLanSua`. Đơn tạo trước
+  ngày này không có lịch sử sửa.
+- Giới hạn: app chỉ so được **đơn đã nhập** với **hàng đã giao** và **đơn lúc tạo** với **đơn sau sửa**. App
+  không biết khách đã báo gì qua điện thoại — nhập sai ngay từ đầu thì đơn và hoá đơn vẫn khớp.
