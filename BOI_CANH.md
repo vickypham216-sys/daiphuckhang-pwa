@@ -691,3 +691,10 @@ Vicky (gửi ảnh màn đăng nhập + Tổng quan MIA): *"Update UX/UI, tôi t
 - Hoá đơn: nhãn đỏ "Khách báo sai", lọc "Khách báo ghi sai", dòng "Lên đơn: <tên>", tìm được theo người lên đơn,
   và bảng **theo người lên đơn**: đơn đã giao · khách báo sai · %. Bấm số báo sai → lọc đúng các hoá đơn đó.
 - Chỉ đo được khi tài xế chịu đánh dấu: con số là mức tối thiểu, không phải toàn bộ lỗi lên đơn.
+
+## Xuất Excel + chọn cột hiển thị (05/12/2026)
+- Báo cáo → Hoá đơn: 30 cột chọn được (mặc định 8: mã HĐ, ngày, khách, tiền hàng, cần trả, đã trả, ghi nợ, trạng thái). "Xuất Excel" xuất đúng cột đang chọn + đúng bộ lọc/kỳ đang xem. Thêm "Excel chi tiết hàng": mỗi dòng một sản phẩm (để pivot theo SP/khách).
+- Báo cáo → Tồn kho & vỏ → "Bảng tổng hợp theo sản phẩm": 22 cột (tồn, xuất, nhập, vỏ…). Cột vỏ để trống với SP không có vỏ.
+- Lựa chọn cột lưu theo TỪNG MÁY (localStorage `cot:<màn>`), không đồng bộ giữa máy/người — cố ý, tránh thêm collection + rules.
+- File .xlsx tạo ngay trên trình duyệt (fflate), không gửi dữ liệu đi đâu. Số giữ dạng số (#,##0), dòng tiêu đề cố định + bộ lọc.
+- Điện thoại: hoá đơn hiện dạng thẻ với các cột đã chọn; máy tính: bảng, bấm dòng để mở chi tiết + đơn đặt.

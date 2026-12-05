@@ -6,12 +6,43 @@ import { useNghe } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
-import { bienDongTu, canVo, haoHut, xnt, type TheoSp } from '../lib/baoCaoKho'
+import { bienDongTu, canVo, haoHut, xnt, type CanVo, type TheoSp, type XNT } from '../lib/baoCaoKho'
+import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
+import type { DinhNghiaCot } from '../lib/cotBang'
 
 const KY: MaKy[] = ['homnay', 'homqua', '7ngay', 'thangnay', 'thangtruoc']
 const LUI_TOI_DA = 93 // ngày — XNT phải đọc mọi chứng từ từ đầu kỳ tới hôm nay
 
 interface SP { Ten: string; DonVi: string; CoVo?: boolean; TrangThai?: string }
+
+/** Một dòng bảng tổng hợp: số hiện tại + nhập–xuất–tồn trong kỳ của một sản phẩm. */
+interface DongKho { id: string; sp: SP; c: CanVo; x: XNT }
+const vo = (f: (d: DongKho) => number) => (d: DongKho) => (d.sp.CoVo ? f(d) : null)
+const COT_KHO: DinhNghiaCot<DongKho>[] = [
+  { ma: 'ten', ten: 'Sản phẩm', macDinh: true, lay: (d) => d.sp.Ten },
+  { ma: 'donVi', ten: 'Đơn vị', lay: (d) => d.sp.DonVi },
+  { ma: 'khoDay', ten: 'Trong kho (đầy)', macDinh: true, lay: (d) => d.c.khoDay },
+  { ma: 'xeDay', ten: 'Trên xe (đầy)', macDinh: true, lay: (d) => d.c.xeDay },
+  { ma: 'khoRong', ten: 'Vỏ rỗng trong kho', macDinh: true, lay: vo((d) => d.c.khoRong) },
+  { ma: 'xeRong', ten: 'Vỏ rỗng trên xe', lay: vo((d) => d.c.xeRong) },
+  { ma: 'khachNo', ten: 'Khách nợ vỏ', macDinh: true, lay: vo((d) => d.c.khachNo) },
+  { ma: 'khachCoc', ten: 'Khách cọc vỏ', lay: vo((d) => d.c.khachCoc) },
+  { ma: 'luuHanh', ten: 'Vỏ lưu hành', lay: vo((d) => d.c.luuHanh) },
+  { ma: 'noNCC', ten: 'Nợ vỏ NCC', lay: vo((d) => d.c.noNCC) },
+  { ma: 'cuaCongTy', ten: 'Vỏ của công ty', macDinh: true, lay: vo((d) => d.c.cuaCongTy) },
+  { ma: 'dauDay', ten: 'Tồn đầu kỳ', macDinh: true, lay: (d) => d.x.dauDay },
+  { ma: 'nhap', ten: 'Nhập NCC', macDinh: true, lay: (d) => d.x.nhap },
+  { ma: 'xuat', ten: 'Xuất lên xe', macDinh: true, lay: (d) => d.x.xuat },
+  { ma: 'traVe', ten: 'Xe trả về', lay: (d) => d.x.traVe },
+  { ma: 'dieuChinhDay', ten: 'Điều chỉnh (đầy)', lay: (d) => d.x.dieuChinhDay },
+  { ma: 'cuoiDay', ten: 'Tồn cuối kỳ', macDinh: true, lay: (d) => d.x.cuoiDay },
+  { ma: 'dauRong', ten: 'Vỏ rỗng đầu kỳ', lay: vo((d) => d.x.dauRong) },
+  { ma: 'voTraNCC', ten: 'Vỏ trả NCC', lay: vo((d) => d.x.voTraNCC) },
+  { ma: 'voVe', ten: 'Vỏ xe mang về', lay: vo((d) => d.x.voVe) },
+  { ma: 'dieuChinhRong', ten: 'Điều chỉnh (vỏ)', lay: vo((d) => d.x.dieuChinhRong) },
+  { ma: 'cuoiRong', ten: 'Vỏ rỗng cuối kỳ', lay: vo((d) => d.x.cuoiRong) },
+]
+const ngayVNso = (n: string) => n.split('-').reverse().join('/')
 
 /** Một dòng nhãn — số, canh phải; `dau` = "+"/"−" khi là biến động. */
 function Dong({ nhan, so, dau, dam, nho }: { nhan: string; so: number; dau?: boolean; dam?: boolean; nho?: string }) {
@@ -53,6 +84,13 @@ export default function BaoCaoKho() {
   const dsKy = (ds ?? []).filter((d) => d.Ngay >= ky.tu && d.Ngay <= ky.den)
   const hh = haoHut(dsKy)
   const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds
+  const { cot, chon, luu } = useCot('tonkho', COT_KHO)
+  const bang: DongKho[] = dangTai || loiKy ? [] : sanPham.map((s) => ({
+    id: s.id, sp: s,
+    c: canVo(s.id, tonMap.get(s.id), xe ?? [], s.CoVo ? cn ?? [] : [], s.CoVo ? ncc ?? [] : []),
+    x: xnt(s.id, tonMap.get(s.id), bd, ky.tu, ky.den),
+  }))
+  const tenKy = ky.tu === ky.den ? ngayVNso(ky.tu) : `${ngayVNso(ky.tu)}-${ngayVNso(ky.den)}`
   const ten = (id: string) => sanPham.find((s) => s.id === id)?.Ten ?? (spRaw ?? []).find((s) => s.id === id)?.Ten ?? id
 
   // Khách giữ vỏ nhiều nhất (nợ + cọc), mọi sản phẩm.
@@ -137,6 +175,19 @@ export default function BaoCaoKho() {
             )
           })}
         </div>
+      )}
+
+      {/* ── Bảng tổng hợp: chọn cột + xuất Excel ── */}
+      {!loiKy && !dangTai && (
+        <section className="the the-rong">
+          <h2>Bảng tổng hợp theo sản phẩm</h2>
+          <p className="ghi-chu">Số hiện tại (kho, xe, vỏ) và nhập – xuất – tồn kỳ {tenKy}. Chọn cột để xem hoặc xuất Excel.</p>
+          <div className="thanh-cong-cu">
+            <NutCot ds={COT_KHO} chon={chon} luu={luu} />
+            <NutExcel cot={cot} ds={bang} tenFile={`Ton kho ${tenKy.replace(/\//g, '-')}`} tenSheet={`Tồn kho ${tenKy}`} />
+          </div>
+          <BangCot cot={cot} ds={bang} khoa={(d) => d.id} />
+        </section>
       )}
 
       {/* ── Hao hụt chuyến ── */}
