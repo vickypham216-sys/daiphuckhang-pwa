@@ -44,4 +44,9 @@ assert.match(kiemTraPhieuGiao(p({ ...khong, KhongGiao: false, LyDoGiaoThieu: "x"
 // Đơn tại chỗ
 const tc = { ...binh, SoLuongDon: 0, SoLuong: 3 }
 assert.equal(kiemTraPhieuGiao(p({ taiCho: true, Dong: [tc], Vo: [vo({ VoThu: 3 })], TT: { TienMat: 75000, ChuyenKhoan: 0, GhiNo: 0 } })), null)
+// Khách báo đơn bị ghi sai
+assert.match(kiemTraPhieuGiao(p({ KhachBaoSai: true }))!, /khách nói đã đặt gì/)
+assert.equal(kiemTraPhieuGiao(p({ KhachBaoSai: true, KhachNoiDaDat: "Khách đặt 12 bình" })), null)
+assert.match(kiemTraPhieuGiao(p({ KhachBaoSai: true, KhachNoiDaDat: "x", taiCho: true }))!, /tại chỗ/)
+
 console.log("giaoLogic: OK")

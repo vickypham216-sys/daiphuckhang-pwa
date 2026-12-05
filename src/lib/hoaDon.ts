@@ -24,6 +24,9 @@ export interface HoaDon {
   CK?: { TrangThai: 'ChoXacNhan' | 'DaXacNhan' | 'KhongThay'; NoiDung?: string } | null
   TenNguoiTao: string
   GioMay?: number
+  /** Tài xế ghi: khách báo đơn bị ghi sai so với khách đã đặt. */
+  KhachBaoSai?: boolean
+  KhachNoiDaDat?: string | null
 }
 
 /** Mã ngắn dễ đọc. Đơn đặt và hoá đơn của nó dùng chung id → chung đuôi. */
@@ -32,7 +35,7 @@ export const maDH = (id: string) => 'ĐH-' + id.slice(0, 6).toUpperCase()
 
 export interface DongSoSanh extends DongHD { thanhTien: number; lechSL: boolean; lechGia: boolean }
 
-export function soSanh(h: Pick<HoaDon, 'Dong' | 'TaiCho' | 'KhongGiao'>) {
+export function soSanh(h: Pick<HoaDon, 'Dong' | 'TaiCho' | 'KhongGiao' | 'KhachBaoSai'>) {
   const dong: DongSoSanh[] = h.Dong.map((d) => ({
     ...d,
     thanhTien: d.SoLuong * d.DonGia,
@@ -41,7 +44,7 @@ export function soSanh(h: Pick<HoaDon, 'Dong' | 'TaiCho' | 'KhongGiao'>) {
   }))
   const tienHang = dong.reduce((s, d) => s + d.thanhTien, 0)
   const tienDat = h.TaiCho ? null : h.Dong.reduce((s, d) => s + d.SoLuongDon * d.GiaDon, 0)
-  return { dong, tienHang, tienDat, lech: h.KhongGiao || dong.some((d) => d.lechSL || d.lechGia) }
+  return { dong, tienHang, tienDat, lech: h.KhongGiao || h.KhachBaoSai === true || dong.some((d) => d.lechSL || d.lechGia) }
 }
 
 /** Khách cần trả = tiền hàng + cọc. Đã trả = tiền mặt + chuyển khoản (CK "Không thấy" không tính). */
@@ -68,4 +71,23 @@ export function thayDoiDon(
   }
   for (const c of banDau) if (!moi.has(c.SanPhamId)) kq.push(`Bỏ ${c.Ten} × ${c.SoLuong}`)
   return kq
+}
+
+export interface DongNguoiLenDon { ten: string; soDon: number; baoSai: number }
+
+/** Mỗi người lên đơn: bao nhiêu đơn đã giao, bao nhiêu đơn bị khách báo ghi sai. Bỏ đơn tại chỗ. */
+export function theoNguoiLenDon(
+  ds: Pick<HoaDon, 'DonId' | 'TaiCho' | 'KhachBaoSai'>[],
+  nguoiLenDon: (donId: string) => string | undefined,
+): DongNguoiLenDon[] {
+  const m = new Map<string, DongNguoiLenDon>()
+  for (const h of ds) {
+    if (h.TaiCho || !h.DonId) continue
+    const ten = nguoiLenDon(h.DonId) ?? '(không rõ)'
+    const x = m.get(ten) ?? { ten, soDon: 0, baoSai: 0 }
+    x.soDon++
+    if (h.KhachBaoSai) x.baoSai++
+    m.set(ten, x)
+  }
+  return [...m.values()].sort((a, b) => b.baoSai - a.baoSai || b.soDon - a.soDon || a.ten.localeCompare(b.ten, 'vi'))
 }

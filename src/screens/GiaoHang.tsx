@@ -69,6 +69,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const [gia, setGia] = useState<Record<string, string>>({})
   const [khongGiao, setKhongGiao] = useState(false)
   const [lyDoThieu, setLyDoThieu] = useState('')
+  const [khachBaoSai, setKhachBaoSai] = useState(false)
+  const [khachNoi, setKhachNoi] = useState('')
   const [lyDoGiam, setLyDoGiam] = useState('')
 
   const dong: DongGiao[] = dongGoc
@@ -113,6 +115,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     const l = kiemTraPhieuGiao({
       Dong: dong, Vo: vo, TT, KhongGiao: khongGiao, taiCho,
       LyDoGiaoThieu: lyDoThieu.trim() || null, LyDoGiamGia: lyDoGiam.trim() || null,
+      KhachBaoSai: khachBaoSai, KhachNoiDaDat: khachNoi.trim() || null,
     })
     if (l) return setLoi(l)
     if (TT.GhiNo > 0 && taiCho && !kh?.id) return setLoi('Khách lẻ không ghi nợ được — chọn khách có trong danh sách.')
@@ -127,6 +130,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       Dong: dong, Vo: vo.filter((v) => dong.find((d) => d.SanPhamId === v.SanPhamId)!.SoLuong > 0 || v.VoThu > 0),
       TT, TienHang: can - tienCoc(vo), TienCoc: tienCoc(vo), PhaiThu: can,
       KhongGiao: khongGiao,
+      KhachBaoSai: !taiCho && khachBaoSai, KhachNoiDaDat: !taiCho && khachBaoSai ? khachNoi.trim() : null,
       CoGiamGia: coGiamGia(dong), LyDoGiamGia: coGiamGia(dong) ? lyDoGiam.trim() : null,
       CoGiaoThieu: !taiCho && coGiaoThieu(dong), LyDoGiaoThieu: !taiCho && (coGiaoThieu(dong) || khongGiao) ? lyDoThieu.trim() : null,
       CK: TT.ChuyenKhoan > 0 ? { TrangThai: 'ChoXacNhan', NoiDung: noiDungCK } : null,
@@ -200,6 +204,15 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       )}
       {(khongGiao || (!taiCho && coGiaoThieu(dong))) && (
         <label>Lý do {khongGiao ? 'không giao được' : 'giao thiếu'} *<input value={lyDoThieu} onChange={(e) => setLyDoThieu(e.target.value)} /></label>
+      )}
+      {!taiCho && (
+        <label className="o-tick">
+          <input type="checkbox" checked={khachBaoSai} onChange={(e) => setKhachBaoSai(e.target.checked)} />
+          Khách báo đơn bị ghi sai (khác với khách đã đặt)
+        </label>
+      )}
+      {!taiCho && khachBaoSai && (
+        <label>Khách nói đã đặt gì? *<input value={khachNoi} onChange={(e) => setKhachNoi(e.target.value)} placeholder="VD: 12 bình Lavie" /></label>
       )}
       {coGiamGia(dong) && (
         <label>Lý do giảm giá *<input value={lyDoGiam} onChange={(e) => setLyDoGiam(e.target.value)} placeholder="Admin xem lại mỗi tối" /></label>

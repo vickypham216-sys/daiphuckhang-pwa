@@ -61,6 +61,9 @@ export function kiemTraPhieuGiao(p: {
   LyDoGiamGia: string | null
   KhongGiao: boolean
   taiCho: boolean
+  /** Khách báo đơn bị ghi sai (khác với điều khách đã đặt) — tài xế ghi khách nói đã đặt gì. */
+  KhachBaoSai?: boolean
+  KhachNoiDaDat?: string | null
 }): string | null {
   if (p.Dong.length === 0) return 'Phiếu chưa có sản phẩm.'
   for (const d of p.Dong) {
@@ -76,6 +79,10 @@ export function kiemTraPhieuGiao(p: {
     if (p.taiCho && p.Dong.some((d) => d.SoLuong === 0)) return 'Đơn tại chỗ: bỏ dòng có số lượng 0.'
   }
   if (!p.taiCho && coGiaoThieu(p.Dong) && !p.LyDoGiaoThieu?.trim()) return 'Giao ít hơn đơn — cần ghi lý do.'
+  if (p.KhachBaoSai) {
+    if (p.taiCho) return 'Đơn tại chỗ không có đơn đặt để báo sai.'
+    if (!p.KhachNoiDaDat?.trim()) return 'Khách báo đơn ghi sai — ghi lại khách nói đã đặt gì.'
+  }
   if (coGiamGia(p.Dong) && !p.LyDoGiamGia?.trim()) return 'Có giảm giá — cần ghi lý do.'
 
   for (const v of p.Vo) {

@@ -683,3 +683,11 @@ Vicky (gửi ảnh màn đăng nhập + Tổng quan MIA): *"Update UX/UI, tôi t
   ngày này không có lịch sử sửa.
 - Giới hạn: app chỉ so được **đơn đã nhập** với **hàng đã giao** và **đơn lúc tạo** với **đơn sau sửa**. App
   không biết khách đã báo gì qua điện thoại — nhập sai ngay từ đầu thì đơn và hoá đơn vẫn khớp.
+
+## Khách báo đơn ghi sai (05/12/2026)
+
+- Màn giao của tài xế (đơn có đặt trước): ô **"Khách báo đơn bị ghi sai"** → bắt buộc ghi **khách nói đã đặt gì**.
+  Phiếu giao lưu `KhachBaoSai`, `KhachNoiDaDat` (kiểm ở `kiemTraPhieuGiao`). Đơn tại chỗ không có ô này.
+- Hoá đơn: nhãn đỏ "Khách báo sai", lọc "Khách báo ghi sai", dòng "Lên đơn: <tên>", tìm được theo người lên đơn,
+  và bảng **theo người lên đơn**: đơn đã giao · khách báo sai · %. Bấm số báo sai → lọc đúng các hoá đơn đó.
+- Chỉ đo được khi tài xế chịu đánh dấu: con số là mức tối thiểu, không phải toàn bộ lỗi lên đơn.

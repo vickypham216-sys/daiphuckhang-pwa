@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { maDH, maHD, soSanh, thanhToanHD, thayDoiDon, type DongHD } from '../src/lib/hoaDon'
+import { maDH, maHD, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, type DongHD } from '../src/lib/hoaDon'
 
 assert.equal(maHD('abc123xyz'), 'HĐ-ABC123')
 assert.equal(maDH('abc123xyz'), 'ĐH-ABC123')
@@ -34,5 +34,23 @@ const t = { SanPhamId: 'b', Ten: 'Thùng', SoLuong: 2, DonGia: 80000 }
 assert.deepEqual(thayDoiDon([b], [b]), [])
 assert.deepEqual(thayDoiDon([b, t], [{ ...b, SoLuong: 12, DonGia: 70000 }]), ['Bình: số 10 → 12', 'Bình: giá 66.000 → 70.000', 'Bỏ Thùng × 2'])
 assert.deepEqual(thayDoiDon([b], [b, t]), ['Thêm Thùng × 2'])
+
+// Khách báo sai → lệch dù số và giá khớp
+assert.equal(soSanh({ Dong: [d(10, 10, 66000, 66000)], TaiCho: false, KhongGiao: false, KhachBaoSai: true }).lech, true)
+
+// Thống kê theo người lên đơn
+const ten: Record<string, string> = { a: 'Lan', b: 'Lan', c: 'Hoa', e: 'Hoa', f: 'Hoa' }
+assert.deepEqual(
+  theoNguoiLenDon([
+    { DonId: 'a', TaiCho: false, KhachBaoSai: true },
+    { DonId: 'b', TaiCho: false },
+    { DonId: 'c', TaiCho: false },
+    { DonId: 'e', TaiCho: false },
+    { DonId: 'f', TaiCho: false, KhachBaoSai: false },
+    { DonId: null, TaiCho: true, KhachBaoSai: true },
+    { DonId: 'z', TaiCho: false },
+  ], (id) => ten[id]),
+  [{ ten: 'Lan', soDon: 2, baoSai: 1 }, { ten: 'Hoa', soDon: 3, baoSai: 0 }, { ten: '(không rõ)', soDon: 1, baoSai: 0 }],
+)
 
 console.log('kiemTraHoaDon: OK')

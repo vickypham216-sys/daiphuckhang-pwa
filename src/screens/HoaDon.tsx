@@ -7,12 +7,12 @@ import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN, type DonHang } from '../lib/donHang'
 import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
-import { maDH, maHD, soSanh, thanhToanHD, thayDoiDon, type HoaDon as HD } from '../lib/hoaDon'
+import { maDH, maHD, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, type HoaDon as HD } from '../lib/hoaDon'
 import { boDau } from './DanhMuc'
 
 const KY: MaKy[] = ['homnay', 'homqua', '7ngay', 'thangnay', 'thangtruoc']
-type Loc = 'tat' | 'lech' | 'taicho' | 'khonggiao'
-const TEN_LOC: Record<Loc, string> = { tat: 'Tất cả', lech: 'Lệch so với đơn', taicho: 'Bán tại chỗ', khonggiao: 'Không giao được' }
+type Loc = 'tat' | 'lech' | 'baosai' | 'taicho' | 'khonggiao'
+const TEN_LOC: Record<Loc, string> = { tat: 'Tất cả', lech: 'Lệch so với đơn', baosai: 'Khách báo ghi sai', taicho: 'Bán tại chỗ', khonggiao: 'Không giao được' }
 
 const gio = (ms?: number) =>
   ms ? new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : ''
@@ -67,6 +67,9 @@ function ChiTiet({ h }: { h: CoId<HD> }) {
         <dt>Ngày giao</dt><dd>{hienNgay(h.Ngay)} {gio(h.GioMay)}</dd>
       </dl>
 
+      {h.KhachBaoSai && (
+        <p className="canh-bao">⚠ Khách báo đơn bị ghi sai. Khách nói đã đặt: <strong>{h.KhachNoiDaDat}</strong></p>
+      )}
       {h.KhongGiao && <p className="canh-bao">✖ Không giao được{h.LyDoGiaoThieu ? `: ${h.LyDoGiaoThieu}` : ''}</p>}
 
       <ul className="hd-dong chi-dien-thoai">
@@ -156,6 +159,16 @@ export default function HoaDon() {
     () => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', ky.tu), where('Ngay', '<=', quaDai ? ky.tu : ky.den)),
     [ky.tu, ky.den, quaDai],
   )
+  // Đơn đặt trong kỳ — để biết ai lên đơn (thống kê khách báo ghi sai, tìm theo người lên đơn).
+  const { ds: don } = useNghe<DonHang>(
+    () => query(collection(db, 'DonHang'), where('NgayGiao', '>=', ky.tu), where('NgayGiao', '<=', quaDai ? ky.tu : ky.den)),
+    [ky.tu, ky.den, quaDai],
+  )
+  const nguoiLenDon = useMemo(() => {
+    const m = new Map((don ?? []).map((d) => [d.id, d.TenNguoiTao]))
+    return (id: string | null) => (id ? m.get(id) : undefined)
+  }, [don])
+  const bangSales = useMemo(() => theoNguoiLenDon(ds ?? [], nguoiLenDon), [ds, nguoiLenDon])
 
   const tatCa = useMemo(
     () =>
@@ -167,14 +180,15 @@ export default function HoaDon() {
   const dem: Record<Loc, number> = {
     tat: tatCa.length,
     lech: tatCa.filter((x) => x.s.lech).length,
+    baosai: tatCa.filter((x) => x.h.KhachBaoSai).length,
     taicho: tatCa.filter((x) => x.h.TaiCho).length,
     khonggiao: tatCa.filter((x) => x.h.KhongGiao).length,
   }
   const q = boDau(tim.trim())
   const hien = tatCa.filter(
     ({ h, s }) =>
-      (loc === 'tat' || (loc === 'lech' && s.lech) || (loc === 'taicho' && h.TaiCho) || (loc === 'khonggiao' && h.KhongGiao)) &&
-      (!q || boDau(`${h.TenKhach} ${maHD(h.id)} ${h.BienSo} ${h.TenNguoiTao}`).includes(q)),
+      (loc === 'tat' || (loc === 'lech' && s.lech) || (loc === 'baosai' && h.KhachBaoSai) || (loc === 'taicho' && h.TaiCho) || (loc === 'khonggiao' && h.KhongGiao)) &&
+      (!q || boDau(`${h.TenKhach} ${maHD(h.id)} ${h.BienSo} ${h.TenNguoiTao} ${nguoiLenDon(h.DonId) ?? ''}`).includes(q)),
   )
   const tong = hien.reduce((t, { h, s }) => t + thanhToanHD(h, s.tienHang).canTra, 0)
 
@@ -195,7 +209,7 @@ export default function HoaDon() {
           </div>
         )}
         {quaDai && <p className="loi">{ky.tu > ky.den ? 'Ngày bắt đầu sau ngày kết thúc.' : 'Kỳ tối đa 93 ngày — chọn ngắn lại.'}</p>}
-        <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm khách, mã HĐ, biển số, người giao" aria-label="Tìm hoá đơn" />
+        <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm khách, mã HĐ, biển số, người giao, người lên đơn" aria-label="Tìm hoá đơn" />
         <div className="dai-chip">
           {(Object.keys(TEN_LOC) as Loc[]).map((l) => (
             <button key={l} className={loc === l ? 'chip dang-chon' : 'chip'} aria-pressed={loc === l} onClick={() => setLoc(l)}>
@@ -216,10 +230,12 @@ export default function HoaDon() {
                   <span>
                     <strong>{h.TenKhach}</strong>
                     <small>{maHD(h.id)} · {hienNgay(h.Ngay)} {gio(h.GioMay)} · {h.BienSo}</small>
+                    {nguoiLenDon(h.DonId) && <small>Lên đơn: {nguoiLenDon(h.DonId)}</small>}
                     <small>Cần trả {dinhDangSo(tt.canTra)}{tt.ghiNo > 0 ? ` · nợ ${dinhDangSo(tt.ghiNo)}` : ''}</small>
                   </span>
                   <span className="hd-nhan">
-                    {h.KhongGiao ? <span className="nhan-tt tt-KhongGiao">Không giao</span>
+                    {h.KhachBaoSai ? <span className="nhan-tt tt-KhongGiao">Khách báo sai</span>
+                      : h.KhongGiao ? <span className="nhan-tt tt-KhongGiao">Không giao</span>
                       : s.lech ? <span className="nhan-tt tt-Moi">Lệch đơn</span>
                       : h.TaiCho ? <span className="nhan-tt tt-DaGan">Tại chỗ</span>
                       : <span className="nhan-tt tt-DaGiao">Đúng đơn</span>}
@@ -231,6 +247,26 @@ export default function HoaDon() {
           })}
         </ul>
       </section>
+
+      {bangSales.length > 0 && (
+        <section className="the the-rong">
+          <h2>Khách báo đơn ghi sai, theo người lên đơn</h2>
+          <p className="ghi-chu">Tài xế đánh dấu khi khách nói đơn khác với điều khách đã đặt. Không tính bán tại chỗ.</p>
+          <table className="bang-bc">
+            <thead><tr><th>Người lên đơn</th><th>Đơn đã giao</th><th>Khách báo sai</th><th>%</th></tr></thead>
+            <tbody>
+              {bangSales.map((x) => (
+                <tr key={x.ten}>
+                  <td>{x.ten}</td>
+                  <td>{dinhDangSo(x.soDon)}</td>
+                  <td>{x.baoSai > 0 ? <button className="nut-chu" onClick={() => { setLoc('baosai'); setTim(x.ten) }}>{x.baoSai}</button> : 0}</td>
+                  <td>{x.soDon ? ((x.baoSai / x.soDon) * 100).toFixed(1) : '0'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
   )
 }
