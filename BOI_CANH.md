@@ -770,3 +770,6 @@ Vicky: *"làm chi phí: xăng, sửa xe, lương, chỉ Admin nhập"*.
 ## Chi phí "Khác" + menu Quản trị kiểu Mia (07/12/2026)
 - Nhóm chi phí thứ 4 `Khac` (điện, thuê kho, phí ngân hàng…): BẮT BUỘC ghi chú, không gắn xe / nhân viên — kiểm ở cả `kiemTraChiPhi` và rules `chiPhiHopLe`. Một khoản "Khác" lặp đều hằng tháng → nên tách thành nhóm riêng.
 - Menu Quản trị làm lại theo Mia: thẻ nhóm xếp một cột giữa màn (max 980px), lưới đúng 3 ô, ô không viền; màn ≥600px icon trái chữ phải, điện thoại icon trên chữ dưới; mô tả mục chỉ ở tooltip. Mỗi mục một icon riêng (BieuTuong.tsx) — thêm mục mới thì thêm icon, đừng dùng lại.
+
+## Mục Quản trị mở NGAY TRONG Quản trị (07/12/2026, kiểu Mia)
+Vicky: *"mở trong Quản trị như Mia"*. Bấm một ô ở menu Quản trị → `moQT(m)` (App.tsx) đặt state `qt`: màn đó hiện dưới đầu màn "‹ Quản trị | tên mục", tab Quản trị vẫn sáng, KHÔNG nhảy tab. Màn có dải nút mục con (KeToan, Kho, BaoCao) nhận `chiMuc` → ẩn dải nút, chỉ hiện đúng mục đó. Bấm tab Kế toán / Kho trực tiếp (hoặc "chỉ đường" từ Tổng quan qua `di`) → `qt` = null, vẫn như cũ có dải nút. Màn mới có mục con thì cũng nhận `chiMuc`.

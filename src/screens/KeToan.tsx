@@ -252,18 +252,18 @@ function TaiKhoanCK() {
   )
 }
 
-export default function KeToan({ uid, tenToi, laAdmin, mucBanDau }: { uid: string; tenToi: string; laAdmin: boolean; mucBanDau?: string }) {
+export default function KeToan({ uid, tenToi, laAdmin, mucBanDau, chiMuc }: { uid: string; tenToi: string; laAdmin: boolean; mucBanDau?: string; chiMuc?: boolean }) {
   const [muc, setMuc] = useState<'tien' | 'ck' | 'no' | 'soat' | 'tk' | 'cp'>((mucBanDau as 'tien') ?? 'tien')
   return (
     <div className="man">
-      <div className="hang-nut nho">
+      {!chiMuc && <div className="hang-nut nho">
         <button className={muc === 'tien' ? '' : 'nut-vien'} onClick={() => setMuc('tien')}>Tiền mặt</button>
         <button className={muc === 'ck' ? '' : 'nut-vien'} onClick={() => setMuc('ck')}>Chuyển khoản</button>
         <button className={muc === 'no' ? '' : 'nut-vien'} onClick={() => setMuc('no')}>Công nợ</button>
         <button className={muc === 'soat' ? '' : 'nut-vien'} onClick={() => setMuc('soat')}>Soát giảm giá</button>
         <button className={muc === 'cp' ? '' : 'nut-vien'} onClick={() => setMuc('cp')}>Chi phí</button>
         {laAdmin && <button className={muc === 'tk' ? '' : 'nut-vien'} onClick={() => setMuc('tk')}>Tài khoản nhận CK</button>}
-      </div>
+      </div>}
       {muc === 'tien' && <NopTien uid={uid} tenToi={tenToi} />}
       {muc === 'ck' && <ChuyenKhoan />}
       {muc === 'no' && <CongNoKhach laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}

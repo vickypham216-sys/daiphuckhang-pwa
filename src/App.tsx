@@ -159,7 +159,7 @@ const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
 const boDau = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
 /** Menu Quản trị (Admin). */
-function MenuQuanTri({ di }: { di: (m: string, muc?: string) => void }) {
+function MenuQuanTri({ mo }: { mo: (m: MucQT) => void }) {
   const [tim, setTim] = useState('')
   const q = boDau(tim.trim())
   const nhom = NHOM_QT.map((n) => ({ ...n, muc: n.muc.filter((m) => !q || boDau(`${m.ten} ${m.mo} ${m.tim ?? ''}`).includes(q)) })).filter((n) => n.muc.length)
@@ -168,7 +168,7 @@ function MenuQuanTri({ di }: { di: (m: string, muc?: string) => void }) {
       <div className="qt-tim">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input type="search" value={tim} onChange={(e) => setTim(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && nhom[0]) { const m = nhom[0].muc[0]; di(m.man, m.con) } else if (e.key === 'Escape') setTim('') }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && nhom[0]) { mo(nhom[0].muc[0]) } else if (e.key === 'Escape') setTim('') }}
           placeholder="Tìm chức năng… (vd: nợ, vỏ, chi phí)" aria-label="Tìm chức năng trong Quản trị" enterKeyHint="go" />
       </div>
       {nhom.length === 0 && <p className="ghi-chu qt-rong">Không có chức năng nào khớp "{tim.trim()}".</p>}
@@ -177,7 +177,7 @@ function MenuQuanTri({ di }: { di: (m: string, muc?: string) => void }) {
           <h2>{n.ten}</h2>
           <div className="qt-luoi">
             {n.muc.map((m) => (
-              <button key={m.ten} className="qt-o" title={m.mo} onClick={() => di(m.man, m.con)}>
+              <button key={m.ten} className="qt-o" title={m.mo} onClick={() => mo(m)}>
                 <span className="qt-icon" aria-hidden="true"><Icon ten={m.icon} co={21} /></span>
                 <span className="qt-nhan">{m.ten}</span>
               </button>
@@ -197,8 +197,13 @@ export default function App() {
   // với mục mới (kể cả khi đang đứng sẵn ở tab đó).
   const [mucDi, setMucDi] = useState<string | undefined>(undefined)
   const [lanDi, setLanDi] = useState(0)
-  const di = (m: string, muc?: string) => { setMan(m as Man); setMucDi(muc); setLanDi((x) => x + 1); window.scrollTo(0, 0) }
-  const chonTab = (m: Man) => { setMan(m); setMucDi(undefined); window.scrollTo(0, 0) }
+  // Mục đang mở TỪ Quản trị (Admin, kiểu Mia): hiện ngay trong Quản trị với
+  // đầu màn "‹ Quản trị | tên mục", ẩn dải nút mục con của màn đó, tab Quản
+  // trị vẫn sáng — không nhảy sang tab Kế toán / Kho.
+  const [qt, setQt] = useState<MucQT | null>(null)
+  const di = (m: string, muc?: string) => { setQt(null); setMan(m as Man); setMucDi(muc); setLanDi((x) => x + 1); window.scrollTo(0, 0) }
+  const moQT = (m: MucQT) => { setQt(m); setMan(m.man); setMucDi(m.con); setLanDi((x) => x + 1); window.scrollTo(0, 0) }
+  const chonTab = (m: Man) => { setQt(null); setMan(m); setMucDi(undefined); window.scrollTo(0, 0) }
   const coMang = useCoMang()
   const [chuTo, setChuTo] = useState(docChuTo)
   useEffect(() => ghiChuTo(chuTo), [chuTo])
@@ -244,7 +249,8 @@ export default function App() {
   // Màn con của Quản trị (Admin, gồm cả Báo cáo): không có nút riêng trên dải tab — nút
   // "Quản trị" sáng khi đang ở đó, và có "‹ Quản trị" để quay về.
   const conDanhMuc: Man[] = ['baocao', 'khach', 'sanpham', 'xe', 'nhanvien', 'ncc']
-  const trongDanhMuc = laAdmin && man != null && conDanhMuc.includes(man)
+  const trongDanhMuc = laAdmin && man != null && (qt != null || conDanhMuc.includes(man))
+  const chiMuc = trongDanhMuc && qt != null
   const manMacDinh: Man = vaiTro === 'TaiXe' || vaiTro === 'PhuXe' ? 'chuyen' : 'trangchu'
   const manHien: Man = man && (tab.some((t) => t.ma === man) || trongDanhMuc) ? man : manMacDinh
   const nutSang: Man = trongDanhMuc ? 'danhmuc' : manHien
@@ -290,17 +296,22 @@ export default function App() {
         </nav>
       )}
       {trongDanhMuc && (
-        <div className="thanh-quay-lai"><button className="nut-quay-lai" onClick={() => chonTab('danhmuc')}>‹ Quản trị</button></div>
+        <div className="thanh-quay-lai">
+          <button className="nut-quay-lai" onClick={() => chonTab('danhmuc')}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>Quản trị
+          </button>
+          {qt && <h1 className="man-con-tieu-de">{qt.ten}</h1>}
+        </div>
       )}
       <main className={'noi-dung' + (tab.length > 1 ? ' co-tabbar' : '')}>
         {manHien === 'baocao' ? (
-          <BaoCao key={'bc' + lanDi} vaiTro={vaiTro} mucBanDau={mucDi} />
+          <BaoCao key={'bc' + lanDi} vaiTro={vaiTro} mucBanDau={mucDi} chiMuc={chiMuc} />
         ) : manHien === 'ketoan' ? (
-          <KeToan key={'kt' + lanDi} uid={phien.uid} tenToi={phien.hoSo.HoTen} laAdmin={laAdmin} mucBanDau={mucDi} />
+          <KeToan key={'kt' + lanDi} uid={phien.uid} tenToi={phien.hoSo.HoTen} laAdmin={laAdmin} mucBanDau={mucDi} chiMuc={chiMuc} />
         ) : manHien === 'chuyen' ? (
           <ChuyenCuaToi uid={phien.uid} tenToi={phien.hoSo.HoTen} />
         ) : manHien === 'kho' ? (
-          <Kho key={'kho' + lanDi} vaiTro={vaiTro} mucBanDau={mucDi} />
+          <Kho key={'kho' + lanDi} vaiTro={vaiTro} mucBanDau={mucDi} chiMuc={chiMuc} />
         ) : manHien === 'dieuphoi' ? (
           <DieuPhoi uid={phien.uid} />
         ) : manHien === 'donhang' ? (
@@ -312,7 +323,7 @@ export default function App() {
         ) : manHien === 'sanpham' ? (
           <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'danhmuc' ? (
-          <MenuQuanTri di={di} />
+          <MenuQuanTri mo={moQT} />
         ) : manHien === 'ncc' ? (
           <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'khach' ? (

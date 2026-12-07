@@ -161,12 +161,12 @@ function BaoCaoDoanhThu() {
 }
 
 /** Tab Báo cáo: Doanh thu, Hoá đơn (Admin, Kế toán) · Tồn kho & vỏ (Admin, Kế toán, Thủ kho). */
-export default function BaoCao({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?: string }) {
+export default function BaoCao({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; mucBanDau?: string; chiMuc?: boolean }) {
   const xemDoanhThu = vaiTro === 'Admin' || vaiTro === 'KeToan'
   const [muc, setMuc] = useState<'dt' | 'hd' | 'kho' | 'khach'>((mucBanDau as 'dt') ?? (xemDoanhThu ? 'dt' : 'kho'))
   return (
     <>
-      {xemDoanhThu && (
+      {xemDoanhThu && !chiMuc && (
         <div className="hang-nut nho thanh-muc">
           <button className={muc === 'dt' ? '' : 'nut-vien'} onClick={() => setMuc('dt')}>Doanh thu</button>
           <button className={muc === 'hd' ? '' : 'nut-vien'} onClick={() => setMuc('hd')}>Hoá đơn</button>
