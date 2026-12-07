@@ -33,6 +33,35 @@ service cloud.firestore {
       return vaiTro() in ['Admin', 'DieuPhoi', 'Sales', 'KeToan', 'ThuKho', 'TaiXe', 'PhuXe'];
     }
 
+    // ── PHÂN QUYỀN CHI TIẾT (07/12/2026) — ba tầng như functions/src/quyenLogic.ts:
+    // NguoiDung.Quyen (mảng) → VaiTro/{vai trò}.Quyen (mảng) → bảng mặc định.
+    // Admin luôn có. Bảng mặc định dưới đây PHẢI khớp MAC_DINH (test quyenLogic so).
+    function macDinhQuyen(vt) {
+      return {'DieuPhoi': ['donhang', 'khach', 'dieuphoi'], 'Sales': ['donhang', 'khach'], 'KeToan': ['kho', 'ketoan', 'nhantien', 'thuno', 'baocao'], 'ThuKho': ['kho', 'nhaphang', 'xuatkho', 'baocao'], 'TaiXe': [], 'PhuXe': []}.get(vt, []);
+    }
+    function dsQuyen() {
+      let h = hoSo();
+      let duong = /databases/$(database)/documents/VaiTro/$(h.VaiTro);
+      return ('Quyen' in h && h.Quyen is list) ? h.Quyen
+           : (exists(duong) && get(duong).data.get('Quyen', null) is list) ? get(duong).data.Quyen
+           : macDinhQuyen(h.VaiTro);
+    }
+    function coQuyen(ma) {
+      return laAdmin() || (laNhanVien() && ma in dsQuyen());
+    }
+    function quyenHopLe(q) {
+      return q == null || (q is list && q.size() <= 40);
+    }
+    // Mẫu quyền theo vai trò: mọi nhân viên đọc (app tính quyền của mình); chỉ Admin ghi.
+    match /VaiTro/{vt} {
+      allow read: if laNhanVien();
+      allow write: if laAdmin()
+        && vt in ['DieuPhoi', 'Sales', 'KeToan', 'ThuKho', 'TaiXe', 'PhuXe']
+        && request.resource.data.keys().hasOnly(['Quyen', 'SuaBoi', 'SuaLuc', 'NhatKyId'])
+        && quyenHopLe(request.resource.data.get('Quyen', null))
+        && coNhatKy('VaiTro', vt);
+    }
+
     // ── NHẬT KÝ THAY ĐỔI (07/12/2026) ───────────────────────────────────
     // Sửa cái đã có = bản ghi phải mang NhatKyId MỚI, trỏ tới dòng nhật ký được
     // tạo trong CHÍNH lần ghi này (ThoiGian == request.time), đúng đối tượng,
@@ -87,10 +116,11 @@ service cloud.firestore {
     // trò của chính mình (lỡ tay là mất quyền Admin, không ai cứu được).
     match /NguoiDung/{uid} {
       // Điều phối đọc được để chọn tài xế / phụ xe cho chuyến.
-      allow read: if (daDangNhap() && request.auth.uid == uid) || vaiTro() in ['Admin', 'DieuPhoi'];
+      allow read: if (daDangNhap() && request.auth.uid == uid) || coQuyen('dieuphoi');
       allow create, delete: if false;
       allow update: if laAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['HoTen', 'VaiTro', 'SoDienThoai', 'NhatKyId'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['HoTen', 'VaiTro', 'SoDienThoai', 'Quyen', 'NhatKyId'])
+        && quyenHopLe(request.resource.data.get('Quyen', null))
         && coNhatKy('NguoiDung', uid)
         && request.resource.data.HoTen is string && request.resource.data.HoTen.size() > 0
         && request.resource.data.VaiTro in ['Admin', 'DieuPhoi', 'Sales', 'KeToan', 'ThuKho', 'TaiXe', 'PhuXe']
@@ -116,13 +146,13 @@ service cloud.firestore {
     // Xe, Sản phẩm (có giá): chỉ Admin.
     match /Xe/{id} {
       allow read: if laNhanVien();
-      allow create: if laAdmin() && trangThaiHopLe() && chuoiCo('BienSo', 20) && soHoacNull('TaiTrong');
-      allow update: if laAdmin() && trangThaiHopLe() && chuoiCo('BienSo', 20) && soHoacNull('TaiTrong') && coNhatKy('Xe', id);
+      allow create: if coQuyen('xe') && trangThaiHopLe() && chuoiCo('BienSo', 20) && soHoacNull('TaiTrong');
+      allow update: if coQuyen('xe') && trangThaiHopLe() && chuoiCo('BienSo', 20) && soHoacNull('TaiTrong') && coNhatKy('Xe', id);
       allow delete: if false;
     }
     match /SanPham/{id} {
       allow read: if laNhanVien();
-      allow create, update: if laAdmin() && trangThaiHopLe() && chuoiCo('Ten', 100)
+      allow create, update: if coQuyen('sanpham') && trangThaiHopLe() && chuoiCo('Ten', 100)
         && request.resource.data.GiaBan is number && request.resource.data.GiaBan >= 0
         && request.resource.data.CoVo is bool && soHoacNull('GiaCocVo')
         && (resource == null || coNhatKy('SanPham', id));
@@ -132,7 +162,7 @@ service cloud.firestore {
     // Khách hàng: Admin, Sales, Điều phối thêm/sửa — họ là người gặp khách mới.
     match /KhachHang/{id} {
       allow read: if laNhanVien();
-      allow create, update: if vaiTro() in ['Admin', 'Sales', 'DieuPhoi']
+      allow create, update: if coQuyen('khach')
         && trangThaiHopLe() && chuoiCo('Ten', 120) && chuoiCo('DiaChi', 300)
         && (resource == null || coNhatKy('KhachHang', id));
       allow delete: if false;
@@ -143,7 +173,7 @@ service cloud.firestore {
     // đơn còn "Moi" (chưa gán xe). Gán xe (ChuyenId, DaGan) để dành cho màn
     // Điều phối — chưa mở ở đây. Không ai xoá: huỷ kèm lý do.
     function nguoiNhanDon() {
-      return vaiTro() in ['Admin', 'Sales', 'DieuPhoi'];
+      return coQuyen('donhang');
     }
     function donHopLe(d) {
       return d.KhachHangId is string && d.KhachHangId.size() > 0
@@ -173,7 +203,7 @@ service cloud.firestore {
 
     // ── ĐIỀU PHỐI ───────────────────────────────────────────────────────
     function laDieuPhoi() {
-      return vaiTro() in ['Admin', 'DieuPhoi'];
+      return coQuyen('dieuphoi');
     }
     // Gán đơn vào chuyến / bỏ ra: chỉ đụng ChuyenId, TrangThai, XeGan, XeDuKien; chuyến
     // phải còn "LapKeHoach" và danh sách đơn của chuyến (SAU lần ghi này) phải
@@ -223,7 +253,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['TrangThai', 'VeKhoLuc', 'VeKhoBoi'])
             && request.resource.data.VeKhoBoi == request.auth.uid)
         // Kế toán xác nhận đã nhận tiền mặt.
-        || (vaiTro() in ['Admin', 'KeToan']
+        || (coQuyen('nhantien')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['NopTien'])
             && resource.data.NopTien.TrangThai == 'ChoNop'
             && request.resource.data.NopTien.TrangThai == 'DaNop'
@@ -239,7 +269,7 @@ service cloud.firestore {
     // (functions: nhapHang, suaPhieuNhap, datTonKho). App chỉ đọc.
     match /NhaCungCap/{id} {
       allow read: if laNhanVien();
-      allow create, update: if laAdmin() && trangThaiHopLe() && chuoiCo('Ten', 120)
+      allow create, update: if coQuyen('ncc') && trangThaiHopLe() && chuoiCo('Ten', 120)
         && (resource == null || coNhatKy('NhaCungCap', id));
       allow delete: if false;
     }
@@ -248,7 +278,7 @@ service cloud.firestore {
       allow write: if false;
     }
     match /NoVoNCC/{id} {
-      allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
+      allow read: if coQuyen('kho');
       allow write: if false;
     }
     // ── CHI PHÍ (07/12/2026): CHỈ Admin nhập / sửa / xoá; Kế toán xem.
@@ -272,12 +302,12 @@ service cloud.firestore {
         && d.TaoBoi is string;
     }
     match /ChiPhi/{id} {
-      allow read: if vaiTro() in ['Admin', 'KeToan'];
-      allow create: if laAdmin() && chiPhiHopLe(request.resource.data, true);
+      allow read: if coQuyen('ketoan') || coQuyen('chiphi');
+      allow create: if coQuyen('chiphi') && chiPhiHopLe(request.resource.data, true);
       // Sửa phiếu cũ của nhóm đã ngưng: được, miễn không đổi sang nhóm khác.
-      allow update: if laAdmin() && chiPhiHopLe(request.resource.data, request.resource.data.Nhom != resource.data.Nhom)
+      allow update: if coQuyen('chiphi') && chiPhiHopLe(request.resource.data, request.resource.data.Nhom != resource.data.Nhom)
         && coNhatKy('ChiPhi', id);
-      allow delete: if laAdmin() && coNhatKyXoa('ChiPhi', id);
+      allow delete: if coQuyen('chiphi') && coNhatKyXoa('ChiPhi', id);
     }
     // Danh mục chi phí: Admin thêm / đổi tên / ngưng. KHÔNG xoá (phiếu cũ mất
     // tên nhóm). GanVoi, BatBuocGhiChu khoá sau khi tạo (phiếu cũ đang theo luật cũ).
@@ -293,15 +323,15 @@ service cloud.firestore {
     // SoQuy/DauKy: số dư đầu kỳ (Admin khai). KiemQuy: đếm thật vs sổ, chênh
     // lệch thành dòng thu/chi. Phiếu kiểm quỹ là SỔ GỐC: không sửa, không xoá.
     match /SoQuy/{id} {
-      allow read: if vaiTro() in ['Admin', 'KeToan'];
+      allow read: if coQuyen('ketoan') || coQuyen('kiemquy');
       allow write: if laAdmin() && id == 'DauKy' && coNhatKy('SoQuy', id)
         && request.resource.data.TienMat is int && request.resource.data.TienMat >= 0
         && request.resource.data.ChuyenKhoan is int && request.resource.data.ChuyenKhoan >= 0
         && request.resource.data.TuNgay is string && request.resource.data.TuNgay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
     match /KiemQuy/{id} {
-      allow read: if vaiTro() in ['Admin', 'KeToan'];
-      allow create: if laAdmin()
+      allow read: if coQuyen('ketoan') || coQuyen('kiemquy');
+      allow create: if coQuyen('kiemquy')
         && request.resource.data.Ngay is string && request.resource.data.Ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.DemTienMat is int && request.resource.data.DemTienMat >= 0
         && request.resource.data.DemChuyenKhoan is int && request.resource.data.DemChuyenKhoan >= 0
@@ -315,8 +345,8 @@ service cloud.firestore {
     // thì xoá rồi ghi lại), không sửa. Trả ngay lúc nhập nằm trong PhieuNhap
     // (function nhapHang). CongNoNCC: nợ ĐẦU KỲ (trước khi dùng app) — Admin khai.
     match /TraNCC/{id} {
-      allow read: if vaiTro() in ['Admin', 'KeToan'];
-      allow create: if laAdmin()
+      allow read: if coQuyen('ketoan') || coQuyen('trancc');
+      allow create: if coQuyen('trancc')
         && request.resource.data.Ngay is string && request.resource.data.Ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.NCCId is string
         && exists(/databases/$(database)/documents/NhaCungCap/$(request.resource.data.NCCId))
@@ -326,18 +356,19 @@ service cloud.firestore {
         && (request.resource.data.GhiChu == null || (request.resource.data.GhiChu is string && request.resource.data.GhiChu.size() <= 300))
         && request.resource.data.TaoBoi == request.auth.uid;
       allow update: if false;
-      allow delete: if laAdmin() && coNhatKyXoa('TraNCC', id);
+      allow delete: if coQuyen('trancc') && coNhatKyXoa('TraNCC', id);
     }
     match /CongNoNCC/{nccId} {
-      allow read: if vaiTro() in ['Admin', 'KeToan'];
-      allow write: if laAdmin() && coNhatKy('CongNoNCC', nccId)
+      allow read: if coQuyen('ketoan') || coQuyen('trancc');
+      allow write: if coQuyen('trancc') && coNhatKy('CongNoNCC', nccId)
         && exists(/databases/$(database)/documents/NhaCungCap/$(nccId))
         && request.resource.data.NoDauKy is int && request.resource.data.NoDauKy >= 0 && request.resource.data.NoDauKy < 10000000000;
     }
     match /DanhMucChiPhi/{ma} {
-      allow read: if vaiTro() in ['Admin', 'KeToan'];
-      allow create: if laAdmin() && danhMucChiPhiHopLe(request.resource.data, ma);
-      allow update: if laAdmin() && danhMucChiPhiHopLe(request.resource.data, ma)
+      allow read: if coQuyen('ketoan') || coQuyen('chiphi') || coQuyen('dmcp');
+      // Nạp 4 nhóm có sẵn: ai ghi được chi phí cũng nạp được (màn Chi phí trống thì không làm gì được).
+      allow create: if (coQuyen('dmcp') || coQuyen('chiphi')) && danhMucChiPhiHopLe(request.resource.data, ma);
+      allow update: if coQuyen('dmcp') && danhMucChiPhiHopLe(request.resource.data, ma)
         && request.resource.data.GanVoi == resource.data.GanVoi
         && request.resource.data.BatBuocGhiChu == resource.data.BatBuocGhiChu
         && coNhatKy('DanhMucChiPhi', ma);
@@ -346,20 +377,20 @@ service cloud.firestore {
 
     // Phiếu xuất huỷ / vỡ: chỉ function xuatHuy (Admin) ghi.
     match /PhieuHuy/{id} {
-      allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
+      allow read: if coQuyen('kho');
       allow write: if false;
     }
     match /PhieuNhap/{id} {
-      allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
+      allow read: if coQuyen('kho');
       allow write: if false;
     }
     // Vết sửa / huỷ phiếu nhập (function suaPhieuNhap).
     match /PhieuNhapSua/{id} {
-      allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
+      allow read: if coQuyen('kho');
       allow write: if false;
     }
     match /DieuChinhTon/{id} {
-      allow read: if vaiTro() in ['Admin', 'KeToan', 'ThuKho'];
+      allow read: if coQuyen('kho');
       allow write: if false;
     }
 
@@ -371,7 +402,7 @@ service cloud.firestore {
       allow write: if false;
     }
     match /PhieuXuatHuy/{id} {
-      allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
+      allow read: if coQuyen('kho');
       allow write: if false;
     }
     match /TrenXe/{id} {
@@ -440,16 +471,21 @@ service cloud.firestore {
     // ── KẾT THÚC CHUYẾN ─────────────────────────────────────────────────
     // Máy chủ ghi (ketThucChuyen). Công nợ: Sales xem được để nhắc khách.
     match /DoiSoatChuyen/{id} {
-      allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan', 'DieuPhoi'];
+      allow read: if coQuyen('kho') || coQuyen('dieuphoi');
+      allow write: if false;
+    }
+    // Tất toán vỏ (khách nghỉ): chỉ máy chủ ghi (function tatToanVo). Kho đọc cho báo cáo XNT vỏ.
+    match /PhieuTatToanVo/{id} {
+      allow read: if coQuyen('ketoan') || coQuyen('tattoanvo') || coQuyen('kho');
       allow write: if false;
     }
     match /DieuChinhCongNo/{id} {
-      allow read: if vaiTro() in ['Admin', 'KeToan'];
+      allow read: if coQuyen('ketoan');
       allow write: if false;
     }
     match /CongNoKhach/{id} {
       // Tài xế / phụ xe xem để nhắc khách và thu nợ trên đường.
-      allow read: if vaiTro() in ['Admin', 'KeToan', 'Sales', 'TaiXe', 'PhuXe', 'ThuKho'];
+      allow read: if vaiTro() in ['Admin', 'KeToan', 'Sales', 'TaiXe', 'PhuXe', 'ThuKho'] || coQuyen('ketoan') || coQuyen('thuno') || coQuyen('tattoanvo') || coQuyen('donhang');
       allow write: if false;
     }
 

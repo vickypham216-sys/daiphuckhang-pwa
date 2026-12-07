@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { addDoc, collection, query, serverTimestamp, where, type Timestamp } from 'firebase/firestore'
 import { suaKemNhatKy, xoaKemNhatKy } from '../lib/ghiNhatKy'
+import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { useNghe, type CoId } from '../lib/nghe'
 import { dinhDangSo, docSo } from '../lib/so'
@@ -16,7 +17,8 @@ import { napNhomCoSan, useDanhMucChiPhi } from '../lib/dungChiPhi'
 type Ban = CoId<CP & { TenNguoiTao?: string; TaoLuc?: Timestamp }>
 const KY: MaKy[] = ['thangnay', 'thangtruoc', '7ngay', 'homnay']
 
-export default function ChiPhi({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid: string; tenToi: string }) {
+export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string }) {
+  const laAdmin = useQuyen().co('chiphi') // ghi / sửa / xoá chi phí
   const [ma, setMa] = useState<MaKy>('thangnay')
   const ky = kyBaoCao(ma)
   const [nhom, setNhom] = useState<string>('tatca')

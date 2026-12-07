@@ -21,4 +21,6 @@ export interface NguoiDung {
   /** Email dùng để đăng nhập (SĐT thì là email nội bộ). Hồ sơ tạo tay có thể thiếu. */
   DangNhap?: string
   SoDienThoai?: string
+  /** Quyền riêng (phân quyền chi tiết). Không có / null = theo vai trò. */
+  Quyen?: string[] | null
 }

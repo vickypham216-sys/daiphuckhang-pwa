@@ -18,7 +18,7 @@ const soTien = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v
 export function docTraTien(x: { TraTienMat?: unknown; TraChuyenKhoan?: unknown } | undefined, laAdmin: boolean): TraTien | string {
   const tm = x?.TraTienMat ?? 0, ck = x?.TraChuyenKhoan ?? 0;
   if (!soTien(tm) || !soTien(ck)) return "Số tiền trả NCC không hợp lệ.";
-  if (!laAdmin && (tm as number) + (ck as number) > 0) return "Chỉ Admin ghi tiền đã trả NCC.";
+  if (!laAdmin && (tm as number) + (ck as number) > 0) return "Tài khoản này chưa được giao quyền trả tiền NCC.";
   return { TraTienMat: tm as number, TraChuyenKhoan: ck as number };
 }
 

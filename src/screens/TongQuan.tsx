@@ -3,6 +3,7 @@
 // việc đang treo — không nạp lịch sử.
 import { useMemo } from 'react'
 import { collection, query, where } from 'firebase/firestore'
+import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { useNghe } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
@@ -29,14 +30,14 @@ function Viec({ so, nhan, phu, di, gap }: { so: number; nhan: string; phu?: stri
   )
 }
 
-export default function TongQuan({ vaiTro, di }: { vaiTro: string; di: DiToi }) {
+export default function TongQuan({ di }: { di: DiToi }) {
   const homNay = ngayVN(), homQua = ngayVN(-1), mai = ngayVN(1)
-  const laAdmin = vaiTro === 'Admin'
-  const xemTien = laAdmin || vaiTro === 'KeToan'
-  const xemDieuPhoi = laAdmin || vaiTro === 'DieuPhoi'
-  const xemKho = laAdmin || vaiTro === 'ThuKho'
-  const xemDon = laAdmin || vaiTro === 'Sales' || vaiTro === 'DieuPhoi'
-  const docDoiSoat = laAdmin || ['ThuKho', 'KeToan', 'DieuPhoi'].includes(vaiTro)
+  const { co } = useQuyen()
+  const xemTien = co('ketoan')
+  const xemDieuPhoi = co('dieuphoi')
+  const xemKho = co('nhaphang') || co('xuatkho')
+  const xemDon = co('donhang')
+  const docDoiSoat = co('kho') || co('dieuphoi')
 
   const { ds: pg } = useNghe<PG>(() => query(collection(db, 'PhieuGiao'), where('Ngay', '==', homNay)), [homNay])
   const { ds: pgQua } = useNghe<PG>(() => query(collection(db, 'PhieuGiao'), where('Ngay', '==', homQua)), [homQua])
@@ -73,7 +74,7 @@ export default function TongQuan({ vaiTro, di }: { vaiTro: string; di: DiToi }) 
     xemTien && <Viec key="nop" so={(choNop ?? []).length} nhan="chuyến chờ nộp tiền mặt" phu={`${dinhDangSo(tienChoNop)}đ`} di={() => di('ketoan', 'tien')} />,
     xemTien && <Viec key="ck" so={soCk} nhan="khoản chuyển khoản chờ xác nhận" phu={`${dinhDangSo(ckCho)}đ`} di={() => di('ketoan', 'ck')} />,
     xemTien && <Viec key="giam" so={giam.length} nhan="phiếu giảm giá hôm nay cần soát" di={() => di('ketoan', 'soat')} />,
-    docDoiSoat && (laAdmin || vaiTro === 'KeToan' || vaiTro === 'ThuKho') && <Viec key="lech" so={lech.length} nhan="chuyến chốt bị lệch hàng/vỏ" di={() => di('baocao', 'kho')} />,
+    co('kho') && <Viec key="lech" so={lech.length} nhan="chuyến chốt bị lệch hàng/vỏ" di={() => di('baocao', 'kho')} />,
   ].filter(Boolean)
   const coViec = [chuaGan.length && xemDieuPhoi, chuaXuat.length && xemKho, (veKho ?? []).length && xemKho, (choNop ?? []).length && xemTien, soCk && xemTien, giam.length && xemTien, lech.length && docDoiSoat].some(Boolean)
 

@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { addDoc, collection, serverTimestamp, type Timestamp } from 'firebase/firestore'
 import { suaKemNhatKy, xoaKemNhatKy } from '../lib/ghiNhatKy'
+import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { useNghe, type CoId } from '../lib/nghe'
 import { dinhDangSo, docSo } from '../lib/so'
@@ -14,7 +15,8 @@ import { daTraLucNhap, kiemTraTraNCC, tinhCongNoNCC, type DongNoNCC, type PhieuN
 type Tra = CoId<PhieuTraNCC & { GhiChu: string | null; TenNguoiTao?: string; TaoLuc?: Timestamp }>
 const tien = (n: number) => dinhDangSo(n) + 'đ'
 
-export default function CongNoNCC({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid: string; tenToi: string }) {
+export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string }) {
+  const laAdmin = useQuyen().co('trancc') // ghi trả, nợ đầu kỳ NCC
   const ncc = useNghe<{ Ten: string; TrangThai?: string }>(() => collection(db, 'NhaCungCap'), [])
   const nhap = useNghe<PhieuNhapTien>(() => collection(db, 'PhieuNhap'), [])
   const tra = useNghe<Tra>(() => collection(db, 'TraNCC'), [])

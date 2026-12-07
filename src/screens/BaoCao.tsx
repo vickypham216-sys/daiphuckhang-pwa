@@ -1,6 +1,7 @@
 // Báo cáo doanh thu (Admin, Kế toán). Suy từ PhieuGiao — xem src/lib/baoCao.ts.
 import { useMemo, useState } from 'react'
 import { collection, query, where } from 'firebase/firestore'
+import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { useNghe } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
@@ -161,8 +162,8 @@ function BaoCaoDoanhThu() {
 }
 
 /** Tab Báo cáo: Doanh thu, Hoá đơn (Admin, Kế toán) · Tồn kho & vỏ (Admin, Kế toán, Thủ kho). */
-export default function BaoCao({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; mucBanDau?: string; chiMuc?: boolean }) {
-  const xemDoanhThu = vaiTro === 'Admin' || vaiTro === 'KeToan'
+export default function BaoCao({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?: boolean }) {
+  const xemDoanhThu = useQuyen().co('ketoan')
   const [muc, setMuc] = useState<'dt' | 'hd' | 'kho' | 'khach'>((mucBanDau as 'dt') ?? (xemDoanhThu ? 'dt' : 'kho'))
   return (
     <>

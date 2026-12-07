@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { addDoc, collection, doc, query, serverTimestamp, where, type Timestamp } from 'firebase/firestore'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
+import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot } from '../lib/nghe'
 import { dinhDangSo, docSo } from '../lib/so'
@@ -21,7 +22,8 @@ const coDau = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + dinhDangSo(Mat
 
 interface PhieuKiem { Ngay: string; DemTienMat: number; DemChuyenKhoan: number; TheoSoTienMat: number; TheoSoChuyenKhoan: number; ChenhLechTienMat: number; ChenhLechChuyenKhoan: number; GhiChu: string | null; TenNguoiTao: string; Luc?: Timestamp }
 
-export default function SoQuy({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid: string; tenToi: string }) {
+export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) {
+  const { laAdmin, co } = useQuyen() // đầu kỳ: chỉ Admin; kiểm quỹ: quyền kiemquy
   const dkDoc = useNgheMot<DauKy>(() => doc(db, 'SoQuy', 'DauKy'), [])
   const homNay = ngayVN()
   // Chưa khai đầu kỳ: tạm cộng từ đầu năm, kèm cảnh báo to.
@@ -112,7 +114,7 @@ export default function SoQuy({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid:
       </section>
 
       {/* Kiểm quỹ dùng CHÍNH số vừa cộng (từ đầu kỳ, không theo kỳ đang lọc) — đếm két là đếm tất cả. */}
-      {du && <KiemQuy laAdmin={laAdmin} uid={uid} tenToi={tenToi} theoSo={hienCo} daKhai={!!dkDoc} ds={kiem.ds ?? []} xong={setTin} />}
+      {du && <KiemQuy laAdmin={co('kiemquy')} uid={uid} tenToi={tenToi} theoSo={hienCo} daKhai={!!dkDoc} ds={kiem.ds ?? []} xong={setTin} />}
 
       {laAdmin && (
         <section className="the the-rong">

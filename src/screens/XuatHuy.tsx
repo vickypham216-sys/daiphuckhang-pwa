@@ -23,7 +23,7 @@ export default function XuatHuy({ laAdmin, sanPham, tonDay, voKho }: { laAdmin: 
       {mo && <FormHuy sanPham={sanPham} tonDay={tonDay} voKho={voKho} xong={(t) => { setMo(false); setTin(t) }} huy={() => setMo(false)} />}
       <section className="the the-rong">
         <h2>Phiếu huỷ 30 ngày gần đây</h2>
-        {!laAdmin && <p className="ghi-chu">Chỉ Admin ghi phiếu huỷ. Có hàng vỡ / hỏng thì báo Admin.</p>}
+        {!laAdmin && <p className="ghi-chu">Tài khoản này chưa được giao ghi phiếu huỷ. Có hàng vỡ / hỏng thì báo Admin.</p>}
         {loi && <p className="loi">{loi}</p>}
         {ds && ds.length === 0 && <p className="ghi-chu">Chưa có phiếu huỷ.</p>}
         <ul className="ds-nv">

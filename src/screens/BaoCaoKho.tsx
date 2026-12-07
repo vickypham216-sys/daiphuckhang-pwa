@@ -106,11 +106,14 @@ function ChiTietKho() {
     () => query(collection(db, 'PhieuHuy'), where('Ngay', '>=', tu)), [tu])
   const { ds: thuVp } = useNghe<{ Ngay?: string; Nguon?: string; VoVaoKho?: number }>(
     () => query(collection(db, 'PhieuThu'), where('Ngay', '>=', tu)), [tu])
+  // Tất toán vỏ: vỏ khách trả lại khi nghỉ — cũng là "khách trả ở văn phòng".
+  const { ds: ttVo } = useNghe<{ Ngay?: string; VoTra?: number }>(
+    () => query(collection(db, 'PhieuTatToanVo'), where('Ngay', '>=', tu)), [tu])
 
   const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive').sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
   const tonMap = new Map((ton ?? []).map((t) => [t.id, t]))
   const bd = useMemo(() => bienDongTu(nhap ?? [], xuat ?? [], ds ?? [],
-    (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), thuVp ?? [], huy ?? []), [nhap, xuat, ds, dc, thuVp, huy])
+    (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), [...(thuVp ?? []), ...(ttVo ?? []).map((t) => ({ Ngay: t.Ngay, Nguon: 'VanPhong', VoVaoKho: t.VoTra ?? 0 }))], huy ?? []), [nhap, xuat, ds, dc, thuVp, ttVo, huy])
   const dsKy = (ds ?? []).filter((d) => d.Ngay >= ky.tu && d.Ngay <= ky.den)
   const hh = haoHut(dsKy)
   const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds || !thuVp || !huy
