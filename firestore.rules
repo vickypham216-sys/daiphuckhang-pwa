@@ -202,6 +202,11 @@ service cloud.firestore {
       allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
       allow write: if false;
     }
+    // Phiếu xuất huỷ / vỡ: chỉ function xuatHuy (Admin) ghi.
+    match /PhieuHuy/{id} {
+      allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
+      allow write: if false;
+    }
     match /PhieuNhap/{id} {
       allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
       allow write: if false;

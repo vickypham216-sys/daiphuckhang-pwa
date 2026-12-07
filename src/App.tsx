@@ -133,6 +133,7 @@ const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
     { ten: 'Tồn kho', mo: 'Còn bao nhiêu, trên xe, có thể bán; đặt tồn đầu kỳ', icon: 'kho', tim: 'kiểm kho vỏ rỗng đầu kỳ', man: 'kho', con: 'ton' },
     { ten: 'Nhập hàng', mo: 'Phiếu nhập NCC, trả vỏ, sửa / huỷ phiếu', icon: 'ncc', tim: 'phiếu nhập', man: 'kho', con: 'nhap' },
     { ten: 'Xuất kho', mo: 'Xuất lên xe theo chuyến, chốt chuyến', icon: 'xe', tim: 'chốt chuyến đối soát', man: 'kho', con: 'xuat' },
+    { ten: 'Xuất huỷ / vỡ', mo: 'Hàng vỡ, hỏng, hết hạn; vỏ rỗng hỏng', icon: 'thungrac', tim: 'huy vo hong het han', man: 'kho', con: 'huy' },
   ] },
   { ten: 'Đối tác', muc: [
     { ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', icon: 'khach', man: 'khach' },

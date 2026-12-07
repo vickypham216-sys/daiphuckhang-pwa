@@ -750,3 +750,12 @@ Vicky: *"tham khảo phần tồn kho bên app mia water và làm theo như vậ
 - Admin: tab đổi tên Quản trị; ô tìm chức năng (bỏ dấu, có từ khoá phụ; Enter mở mục đầu) + 6 nhóm ô: Bán hàng · Hàng hoá · Đối tác · Tiền · Báo cáo · Hệ thống. Mục nằm ở tab khác (Kho, Kế toán, Đơn hàng) thì nhảy sang tab đó đúng mục con. Danh sách: `NHOM_QT` trong App.tsx.
 - Mới: **Báo cáo khách** (Báo cáo → Khách): khách lâu không mua (≥15/30/60/90 ngày, đọc phiếu giao 180 ngày; khách mua nhiều 90 ngày qua xếp trước) và khách đang nợ vỏ/tiền; xuất Excel. `src/lib/baoCaoKhach.ts` + test.
 - So với Mia, CHƯA có (chờ Vicky chọn, cần chốt luật): Chi phí + danh mục chi phí, Sổ quỹ, Lãi lỗ & dòng tiền, Xuất huỷ / vỡ, Trả hàng, Nhật ký thay đổi, Phân quyền tuỳ chỉnh. Không cần cho DPK: Kho / Chuyển kho (một kho), Loại vỏ / Tất toán vỏ (vỏ chung, không cọc).
+
+## Xuất huỷ / vỡ (07/12/2026)
+Vicky: *"làm xuất huỷ / vỡ trước, chỉ Admin được ghi"*.
+- Function `xuatHuy` (CHỈ Admin) + logic thuần `functions/src/huyLogic.ts` (test). Collection `PhieuHuy` (Admin, Thủ kho, Kế toán đọc; app không ghi).
+- Một phiếu: hàng đầy bị huỷ theo sản phẩm (hàng có vỏ: tick "vỏ còn dùng được" → cộng vào vỏ rỗng, không tick = mất vỏ) + số vỏ rỗng vỡ/hỏng. Lý do bắt buộc: Vỡ / Hỏng / rò rỉ / Hết hạn / Khác (Khác phải ghi chú). Không cho kho âm.
+- Màn: Kho → "Xuất huỷ" (danh sách 30 ngày; Admin có nút ghi + màn xác nhận trước khi lưu). Quản trị → Hàng hoá → "Xuất huỷ / vỡ".
+- Phiếu KHÔNG sửa / huỷ được — nhầm thì đặt tồn lại (có vết DieuChinhTon).
+- XNT báo cáo tồn kho: cột "Xuất huỷ / vỡ" (đầy) và "Vỏ huỷ" (+giữ / −hỏng).
+- Thử giả lập: huỷ 3 Bình 20L giữ vỏ + 2 vỏ hỏng → đầy 120 → 117, vỏ 45 → 46; Thủ kho gọi hàm bị chặn.

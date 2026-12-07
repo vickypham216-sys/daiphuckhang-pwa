@@ -11,6 +11,7 @@ import { hienNgay, ngayVN } from '../lib/donHang'
 import type { BanGhi } from './DanhMuc'
 import XuatKho from './XuatKho'
 import TonKhoHienTai from './TonKhoHienTai'
+import XuatHuy from './XuatHuy'
 import { tomTatNhap } from '../lib/nhapKho'
 import { TEN_VO, VO } from '../../functions/src/vo'
 
@@ -274,7 +275,7 @@ function FormDatTon({ sp, ton, voKho, xong, huy }: { sp: CoId<BanGhi>; ton?: Ton
 export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?: string }) {
   const laAdmin = vaiTro === 'Admin'
   const duocNhap = laAdmin || vaiTro === 'ThuKho'
-  const [muc, setMuc] = useState<'ton' | 'xuat' | 'nhap'>((mucBanDau as 'ton') ?? (duocNhap ? 'xuat' : 'ton'))
+  const [muc, setMuc] = useState<'ton' | 'xuat' | 'nhap' | 'huy'>((mucBanDau as 'ton') ?? (duocNhap ? 'xuat' : 'ton'))
   const [moNhap, setMoNhap] = useState(false)
   const [datTon, setDatTon] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
@@ -305,10 +306,15 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
         {duocNhap && <button className={muc === 'xuat' ? '' : 'nut-vien'} onClick={() => setMuc('xuat')}>Xuất kho</button>}
         <button className={muc === 'ton' ? '' : 'nut-vien'} onClick={() => setMuc('ton')}>Tồn kho</button>
         <button className={muc === 'nhap' ? '' : 'nut-vien'} onClick={() => setMuc('nhap')}>Phiếu nhập</button>
+        <button className={muc === 'huy' ? '' : 'nut-vien'} onClick={() => setMuc('huy')}>Xuất huỷ</button>
       </div>
       {tin && <p className="tin-tot" role="status">{tin}</p>}
 
       {muc === 'xuat' && <XuatKho sanPham={sanPham} ton={ton} />}
+      {muc === 'huy' && (
+        <XuatHuy laAdmin={laAdmin} voKho={voKho} tonDay={new Map([...ton].map(([k, t]) => [k, t.Day ?? 0]))}
+          sanPham={sanPham.map((s) => ({ id: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? ''), CoVo: s.CoVo === true }))} />
+      )}
 
       {(muc === 'ton' || muc === 'nhap') && duocNhap && !moNhap && !(dangSua && muc === 'nhap') && (
         <button onClick={() => { setMoNhap(true); setTin(null) }}>+ Nhập hàng</button>
