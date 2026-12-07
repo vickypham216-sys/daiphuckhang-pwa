@@ -679,3 +679,20 @@ label > * { min-width: 0; }
 .tk-bang tr.dang-mo { background: var(--nhat); }
 .tk-bang tr.dong-mo-rong > td { text-align: left; background: var(--nen); padding: 10px 12px 12px; }
 .tk-bang tr.dong-mo-rong .form-dm { display: grid; gap: 10px; }
+
+/* Sổ quỹ (07/12/2026, theo Mia): bốn số đầu trang đọc trái → phải: đầu kỳ + thu − chi = tồn. */
+.sq-bon { margin-top: 12px; }
+@media (min-width: 760px) { .sq-bon { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.sq-bon .sq-ton { outline: 2px solid var(--chinh); }
+.sq-thu { color: var(--xanh); }
+.sq-chi { color: var(--loi); }
+.canh-bao-chu { color: var(--vang-chu); }
+.sq-bang td small { display: block; }
+.nut-gap { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: none; color: var(--chu); border: 0; padding: 4px 0; font: inherit; font-weight: 700; cursor: pointer; }
+.sq-ngay-hep { display: none; }
+@media (max-width: 599px) {
+  /* Điện thoại: bỏ cột Ngày (ngày nằm ở dòng phụ) để diễn giải đủ rộng. */
+  .sq-bang th:first-child, .sq-bang td:first-child { display: none; }
+  .sq-ngay-hep { display: inline; }
+  .sq-bang td:nth-child(3), .sq-bang td:nth-child(4) { white-space: nowrap; }
+}

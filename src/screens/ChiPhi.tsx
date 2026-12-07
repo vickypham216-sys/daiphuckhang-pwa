@@ -33,8 +33,8 @@ export default function ChiPhi({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid
     .sort((a, b) => (t.nhom[b.MaNhom] ?? 0) - (t.nhom[a.MaNhom] ?? 0) || a.Ten.localeCompare(b.Ten, 'vi'))
 
   function xuat() {
-    taiXlsx(`Chi phi ${ky.tu} ${ky.den}`, 'Chi phí', ['Ngày', 'Nhóm', 'Số tiền', 'Xe', 'Nhân viên', 'Ghi chú', 'Người nhập'],
-      ds.map((c) => [c.Ngay, tenNhom(c.Nhom), c.SoTien, c.BienSo, c.TenNhanVien, c.GhiChu, c.TenNguoiTao ?? '']))
+    taiXlsx(`Chi phi ${ky.tu} ${ky.den}`, 'Chi phí', ['Ngày', 'Nhóm', 'Số tiền', 'Chi bằng', 'Xe', 'Nhân viên', 'Ghi chú', 'Người nhập'],
+      ds.map((c) => [c.Ngay, tenNhom(c.Nhom), c.SoTien, c.HinhThuc === 'ChuyenKhoan' ? 'Chuyển khoản' : 'Tiền mặt', c.BienSo, c.TenNhanVien, c.GhiChu, c.TenNguoiTao ?? '']))
   }
 
   return (
@@ -83,7 +83,7 @@ export default function ChiPhi({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid
                 <tr key={c.id} className={laAdmin ? 'bam-duoc' : ''} onClick={() => laAdmin && (setForm(c), setTin(null), window.scrollTo(0, 0))}>
                   <td style={{ textAlign: 'left' }}>{hienNgay(c.Ngay)}</td>
                   <td style={{ textAlign: 'left' }}><strong>{tenNhom(c.Nhom)}</strong>
-                    <small className="ghi-chu">{[c.BienSo, c.TenNhanVien, c.GhiChu].filter(Boolean).join(' · ') || '—'}</small></td>
+                    <small className="ghi-chu">{[c.HinhThuc === 'ChuyenKhoan' && 'CK', c.BienSo, c.TenNhanVien, c.GhiChu].filter(Boolean).join(' · ') || '—'}</small></td>
                   <td><strong>{dinhDangSo(c.SoTien)}</strong></td>
                 </tr>
               ))}
@@ -105,6 +105,7 @@ function FormChiPhi({ cu, uid, tenToi, dm, xong, huy }: { cu: Ban | null; uid: s
   const [xeId, setXeId] = useState(cu?.XeId ?? '')
   const [nvId, setNvId] = useState(cu?.NhanVienId ?? '')
   const [ghiChu, setGhiChu] = useState(cu?.GhiChu ?? '')
+  const [hinhThuc, setHinhThuc] = useState<'TienMat' | 'ChuyenKhoan'>(cu?.HinhThuc ?? 'TienMat')
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
   const nh = dm.find((n) => n.MaNhom === nhom)
@@ -122,7 +123,7 @@ function FormChiPhi({ cu, uid, tenToi, dm, xong, huy }: { cu: Ban | null; uid: s
       Ngay: ngay, Nhom: nhom, SoTien: docSo(tien) ?? 0,
       XeId: coXe && x ? x.id : null, BienSo: coXe && x ? x.BienSo : null,
       NhanVienId: coNv && n ? n.id : null, TenNhanVien: coNv && n ? n.HoTen : null,
-      GhiChu: ghiChu.trim() || null,
+      GhiChu: ghiChu.trim() || null, HinhThuc: hinhThuc,
     }
     const l = kiemTraChiPhi(c, ngayVN(), nh, !cu || cu.Nhom !== nhom)
     if (l) return setLoi(l)
@@ -148,6 +149,10 @@ function FormChiPhi({ cu, uid, tenToi, dm, xong, huy }: { cu: Ban | null; uid: s
         {chon.map((n) => <button key={n.MaNhom} type="button" className={nhom === n.MaNhom ? '' : 'nut-vien'} onClick={() => setNhom(n.MaNhom)}>{n.Ten}</button>)}
       </div>
       <label>Ngày<input type="date" value={ngay} max={ngayVN()} onChange={(e) => e.target.value && setNgay(e.target.value)} /></label>
+      <div className="hang-nut nho" role="radiogroup" aria-label="Chi bằng">
+        <button type="button" role="radio" aria-checked={hinhThuc === 'TienMat'} className={hinhThuc === 'TienMat' ? '' : 'nut-vien'} onClick={() => setHinhThuc('TienMat')}>Tiền mặt (két)</button>
+        <button type="button" role="radio" aria-checked={hinhThuc === 'ChuyenKhoan'} className={hinhThuc === 'ChuyenKhoan' ? '' : 'nut-vien'} onClick={() => setHinhThuc('ChuyenKhoan')}>Chuyển khoản</button>
+      </div>
       <label>Số tiền (đ) *<input inputMode="numeric" value={tien} placeholder="0" aria-label="Số tiền"
         onChange={(e) => { const n = docSo(e.target.value); setTien(n ? dinhDangSo(n) : '') }} /></label>
       {coXe && (

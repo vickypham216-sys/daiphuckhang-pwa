@@ -56,6 +56,8 @@ export interface ChiPhi {
   /** Nhóm gắn nhân viên: trả cho ai (null = nhiều người / chung). */
   NhanVienId: string | null; TenNhanVien: string | null
   GhiChu: string | null
+  /** Chi từ quỹ nào (sổ quỹ). Phiếu cũ không có = tiền mặt. */
+  HinhThuc?: 'TienMat' | 'ChuyenKhoan'
 }
 
 /** `nhom` = nhóm trong danh mục (undefined nếu không có). `moi` = phiếu mới hoặc đổi sang nhóm này (nhóm phải đang dùng). */
