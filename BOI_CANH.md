@@ -716,3 +716,27 @@ Vicky: *"nhân viên làm sai mà giờ ko xoá hay sửa phiếu nhập đượ
 ## Màn xác nhận trước khi lưu phiếu nhập (07/12/2026)
 - Bấm "Xem lại & lưu ›" → màn tóm tắt: NCC, ngày, từng sản phẩm (số lượng to, thành tiền, vỏ trả → nợ vỏ NCC thay đổi, **kho sau khi lưu**), tổng tiền. Nút "✓ Đúng, lưu phiếu" / "‹ Quay lại sửa" (giữ nguyên số đã gõ). Áp dụng cả khi sửa phiếu.
 - Cảnh báo vàng (không chặn): số nhập ≥ 3× lần nhập lớn nhất 30 ngày qua ("gõ dư số 0?"), giá lệch > 20% so với lần nhập gần nhất, chưa có giá, sản phẩm có vỏ mà trả 0 vỏ, ngày nhập không phải hôm nay. Logic thuần `src/lib/nhapKho.ts` + `scripts/kiemTraNhapKho.ts`.
+
+## Vỏ chung, bỏ cọc (07/12/2026)
+Vicky: *"bên npp hàng tồn kho vỏ chỉ cần theo dõi số tổng"*. Chốt: gộp hẳn thành 1 loại vỏ; NCC nhận vỏ mọi hiệu; nợ vỏ NCC vẫn theo từng NCC (một số tổng / NCC); KHÔNG cọc vỏ, không hoàn cọc.
+- `functions/src/vo.ts`: khoá chung `VO`. Mọi bảng vỏ vẫn dạng `Record<string, number>` nhưng chỉ GHI khoá `VO`; khi ĐỌC luôn cộng mọi khoá (`tongVo`) → dữ liệu cũ theo từng sản phẩm tự gộp vào.
+- Kho: vỏ rỗng ở `TonKho/VO.VoRong`. `TonKho/{sp}.VoRong` cũ được cộng vào và đặt 0 ngay lần đầu có giao dịch chạm vào (nhập, sửa phiếu, chốt chuyến, đặt tồn vỏ).
+- Nợ vỏ NCC: `NoVoNCC/{ncc}__VO`. Các doc cũ `{ncc}__{sp}` được cộng vào rồi XOÁ khi có phiếu nhập/sửa của NCC đó.
+- Phiếu giao mới: một dòng vỏ `{SanPhamId:'VO'}`: thiếu = Σ bình có vỏ đã giao − vỏ thu → ghi nợ hết cho khách. Phiếu cũ (một dòng / sản phẩm, có cọc) vẫn đọc và kiểm được.
+- Chốt chuyến: đếm MỘT số vỏ rỗng. Thu nợ: MỘT ô "thu vỏ nợ". Đầu kỳ: 5 cột (Tên, SĐT, Địa chỉ, Nợ tiền, Nợ vỏ).
+- Đặt tồn: dòng "Vỏ rỗng" (Admin) đặt số vỏ chung; đặt tồn sản phẩm chỉ còn hàng đầy.
+- Báo cáo Tồn kho & vỏ: một thẻ cân vỏ chung (vỏ trong bình đầy của mọi SP có vỏ + rỗng + khách giữ − nợ NCC), một thẻ XNT vỏ rỗng; thẻ sản phẩm chỉ còn hàng đầy. Bảng tổng hợp có thêm dòng "Vỏ (chung)".
+- Cọc cũ: khách nào còn `CocVo`/`TienCoc` từ trước vẫn hiện (cột "Cọc (cũ)"), nhưng app KHÔNG còn chỗ hoàn cọc — xử lý tay ngoài app.
+- Chưa đổi: vỏ khách trả tại văn phòng (`thuNoVanPhong`) giảm nợ khách nhưng KHÔNG cộng vào kho (như trước) — thủ kho phải đặt tồn vỏ khi nhận.
+- Đã thử trên giả lập với dữ liệu cũ 2 loại bình: nhập/sửa/huỷ (kho vỏ 55→5→25→60, nợ NCC 17→27→47→17 đúng), giao 15 thu 10 → nợ 5 (cộng nợ cũ 12 = 17), chốt chuyến đếm 22/23 → lệch −1, báo cáo cân vỏ khớp.
+
+## Màn Tồn kho gọn theo mẫu Mia Water (07/12/2026)
+Vicky: *"tham khảo phần tồn kho bên app mia water và làm theo như vậy. Không quá chi tiết"*.
+- `src/screens/TonKhoHienTai.tsx` + logic thuần `src/lib/tonKho.ts` (test `scripts/kiemTraTonKho.ts`).
+- Một bảng mỗi sản phẩm: Trong kho · Trên xe · Đơn chờ · Có thể bán · ĐVT. Lọc Tình trạng (còn / hết / tồn âm / đơn chờ vượt tồn, có đếm), Đang bán / cả ngưng bán, tìm tên, Xuất Excel. Ô số: còn, hết, âm/vượt, tổng trong kho theo ĐVT, trên xe (+ cộng cả xe), vỏ rỗng (+ nợ NCC).
+- Trên xe = TrenXe.Hang − phiếu giao của chuyến đang chạy (máy chủ chỉ trừ khi chốt chuyến).
+- Đơn chờ = đơn Mới + đơn gán vào chuyến còn "lập kế hoạch". Có thể bán = trong kho − đơn chờ. DPK không giữ chỗ như Mia — đây là số ước tính, không chặn bán.
+- Một kho nên không có lọc theo kho.
+- Tab Kho → Tồn kho: dùng màn này; Admin bấm dòng / ô Vỏ rỗng để đặt tồn.
+- Báo cáo → Tồn kho & vỏ: mặc định chỉ màn này; XNT theo kỳ, cân vỏ, hao hụt, khách giữ vỏ nằm sau nút "Xem chi tiết" (chỉ tải khi mở).
+- **Lên đơn (07/12/2026):** mỗi dòng sản phẩm hiện "có thể bán N"; gõ số vượt thì cảnh báo vàng "Vượt X — chỉ còn N có thể bán" (KHÔNG chặn — hàng có thể sắp nhập). Ô tìm sản phẩm cũng hiện có thể bán. Sửa đơn: cộng lại phần của chính đơn đó. Hook `src/lib/dungTonKho.ts`, hàm `canhBaoLenDon`.

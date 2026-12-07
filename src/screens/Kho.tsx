@@ -1,4 +1,5 @@
 // Màn Kho — tồn kho (đầy + vỏ rỗng), nợ vỏ nhà cung cấp, nhập hàng, tồn đầu kỳ.
+// Vỏ CHUNG (07/12/2026): một số vỏ rỗng cho cả kho, nợ vỏ một số mỗi NCC.
 // Mọi con số do MÁY CHỦ ghi (functions/src/index.ts: nhapHang, datTonKho);
 // màn này chỉ đọc và gửi yêu cầu. Cần mạng.
 import { useEffect, useState } from 'react'
@@ -9,11 +10,12 @@ import { dinhDangSo, docSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import type { BanGhi } from './DanhMuc'
 import XuatKho from './XuatKho'
+import TonKhoHienTai from './TonKhoHienTai'
 import { tomTatNhap } from '../lib/nhapKho'
+import { TEN_VO, VO } from '../../functions/src/vo'
 
 type CoId<T> = T & { id: string }
 interface TonKho { Ten: string; CoVo: boolean; Day: number; VoRong: number }
-interface NoVo { TenNCC: string; Ten: string; SoVo: number }
 interface DongNhap { SanPhamId: string; Ten: string; DonVi: string; CoVo: boolean; SoLuong: number; DonGia: number | null; VoTra: number }
 interface PhieuNhap {
   Ngay: string; NCCId: string; TenNCC: string; Dong: DongNhap[]; TongTien: number; GhiChu: string | null; TenNguoiTao: string
@@ -39,8 +41,8 @@ const soVao = (s: string) => {
 }
 
 // ── Nhập hàng ───────────────────────────────────────────────────────────
-function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu, phieuGan }: {
-  sanPham: CoId<BanGhi>[]; ncc: CoId<BanGhi>[]; ton: Map<string, TonKho>; xong: (t: string) => void; huy: () => void
+function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phieuGan }: {
+  sanPham: CoId<BanGhi>[]; ncc: CoId<BanGhi>[]; ton: Map<string, TonKho>; voKho: number; xong: (t: string) => void; huy: () => void
   /** Phiếu 30 ngày gần đây — để cảnh báo số / giá bất thường. */
   phieuGan: CoId<PhieuNhap>[]
   /** Có = đang SỬA phiếu này. */
@@ -82,11 +84,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu, phieuGan }:
     if (!nccId) return setLoi('Chưa chọn nhà cung cấp.')
     if (dong.length === 0) return setLoi('Chưa nhập số lượng sản phẩm nào.')
     if (phieu && !lyDo.trim()) return setLoi('Cần ghi lý do sửa phiếu.')
-    for (const d of dong) {
-      // Sửa phiếu: vỏ đã trả theo phiếu cũ được hoàn lại trước khi trừ số mới.
-      const coVoRong = (ton.get(d.SanPhamId)?.VoRong ?? 0) + (phieu?.Dong.find((x) => x.SanPhamId === d.SanPhamId)?.VoTra ?? 0)
-      if (d.VoTra > coVoRong) return setLoi(`${d.Ten}: kho chỉ có ${coVoRong} vỏ rỗng, không trả NCC ${d.VoTra} vỏ được.`)
-    }
+    // Sửa phiếu: vỏ đã trả theo phiếu cũ được hoàn lại trước khi trừ số mới.
+    const coVoRong = voKho + (phieu?.Dong ?? []).reduce((n, x) => n + x.VoTra, 0)
+    const tra = dong.reduce((n, d) => n + d.VoTra, 0)
+    if (tra > coVoRong) return setLoi(`Kho chỉ có ${coVoRong} vỏ rỗng, không trả NCC ${tra} vỏ được.`)
     setXem(true)
     window.scrollTo(0, 0)
   }
@@ -110,8 +111,8 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu, phieuGan }:
   const tong = dong.reduce((s, d) => s + d.SoLuong * (d.DonGia ?? 0), 0)
 
   if (xem) {
-    const tt = tomTatNhap(dong, ton, phieuGan, phieu)
-    const soCanhBao = tt.reduce((n, x) => n + x.canhBao.length, 0)
+    const { dong: tt, vo } = tomTatNhap(dong, new Map([...ton].map(([k, t]) => [k, t.Day ?? 0])), voKho, phieuGan, phieu)
+    const soCanhBao = tt.reduce((n, x) => n + x.canhBao.length, 0) + vo.canhBao.length
     const tenNcc = String(ncc.find((n) => n.id === nccId)?.Ten ?? phieu?.TenNCC ?? '')
     return (
       <section className="the the-rong xac-nhan-nhap">
@@ -119,22 +120,30 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu, phieuGan }:
         <p className="xn-dau"><strong>{tenNcc}</strong><span>Ngày nhập {hienNgay(ngay)}</span></p>
         {ngay !== ngayVN() && <p className="xn-canh">⚠ Ngày nhập không phải hôm nay.</p>}
         <ul className="xn-ds">
-          {tt.map(({ d, thanhTien, noVo, sau, canhBao }) => (
+          {tt.map(({ d, thanhTien, daySau, canhBao }) => (
             <li key={d.SanPhamId} className={canhBao.length ? 'co-canh' : ''}>
               <div className="xn-dong">
                 <strong>{d.Ten}</strong>
                 <span className="xn-so">{dinhDangSo(d.SoLuong)} {d.DonVi.toLowerCase()}</span>
               </div>
               {d.DonGia != null && <p className="ghi-chu">{dinhDangSo(d.SoLuong)} × {dinhDangSo(d.DonGia)}đ = {dinhDangSo(thanhTien)}đ</p>}
-              {d.CoVo && (
-                <p className="ghi-chu">
-                  Trả NCC {dinhDangSo(d.VoTra)} vỏ → {noVo > 0 ? `nợ NCC thêm ${dinhDangSo(noVo)} vỏ` : noVo < 0 ? `bớt nợ NCC ${dinhDangSo(-noVo)} vỏ` : 'nợ vỏ không đổi'}
-                </p>
-              )}
-              <p className="ghi-chu">Kho sau khi lưu: {dinhDangSo(sau.Day)} đầy{d.CoVo ? ` · ${dinhDangSo(sau.VoRong)} vỏ rỗng` : ''}</p>
+              <p className="ghi-chu">Kho sau khi lưu: {dinhDangSo(daySau)} {d.DonVi.toLowerCase()}</p>
               {canhBao.map((c) => <p key={c} className="xn-canh">⚠ {c}</p>)}
             </li>
           ))}
+          {(vo.coVo > 0 || vo.tra > 0) && (
+            <li className={vo.canhBao.length ? 'co-canh' : ''}>
+              <div className="xn-dong">
+                <strong>Vỏ trả NCC</strong>
+                <span className="xn-so">{dinhDangSo(vo.tra)} vỏ</span>
+              </div>
+              <p className="ghi-chu">
+                Nhận {dinhDangSo(vo.coVo)} bình có vỏ → {vo.noThem > 0 ? `nợ NCC thêm ${dinhDangSo(vo.noThem)} vỏ` : vo.noThem < 0 ? `bớt nợ NCC ${dinhDangSo(-vo.noThem)} vỏ` : 'nợ vỏ không đổi'}
+              </p>
+              <p className="ghi-chu">Vỏ rỗng trong kho sau khi lưu: {dinhDangSo(vo.khoSau)}</p>
+              {vo.canhBao.map((c) => <p key={c} className="xn-canh">⚠ {c}</p>)}
+            </li>
+          )}
         </ul>
         {tong > 0 && <p className="xn-tong">Tổng tiền hàng <strong>{dinhDangSo(tong)}đ</strong></p>}
         {ghiChu.trim() && <p className="ghi-chu">Ghi chú: {ghiChu}</p>}
@@ -168,7 +177,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu, phieuGan }:
         <div className="bang-nhap-dau"><span>Sản phẩm</span><span>Số nhập</span><span>Giá nhập</span><span>Vỏ trả NCC</span></div>
         {sanPham.map((s) => (
           <div key={s.id} className="bang-nhap-dong">
-            <span>{String(s.Ten)}<small>{s.CoVo ? `vỏ rỗng trong kho: ${ton.get(s.id)?.VoRong ?? 0}` : String(s.DonVi ?? '').toLowerCase()}</small></span>
+            <span>{String(s.Ten)}<small>{String(s.DonVi ?? '').toLowerCase()}{s.CoVo ? ' · có vỏ' : ''}</small></span>
             <input inputMode="numeric" aria-label={`Số nhập ${String(s.Ten)}`} placeholder="0" value={sl[s.id] ?? ''}
               onChange={(e) => setSl({ ...sl, [s.id]: e.target.value.replace(/\D/g, '') })} />
             <input inputMode="numeric" aria-label={`Giá nhập ${String(s.Ten)}`} placeholder="—" value={gia[s.id] ? dinhDangSo(soVao(gia[s.id])) : ''}
@@ -181,7 +190,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu, phieuGan }:
           </div>
         ))}
       </div>
-      <p className="ghi-chu">Vỏ trả NCC tự điền bằng số nhập (đổi 1-1). Trả ít hơn → công ty nợ NCC thêm vỏ; trả nhiều hơn → bớt nợ vỏ.</p>
+      <p className="ghi-chu">Vỏ rỗng trong kho: <strong>{dinhDangSo(voKho)}</strong> (vỏ chung mọi loại bình). Vỏ trả NCC tự điền bằng số nhập (đổi 1-1). Trả ít hơn → công ty nợ NCC thêm vỏ; trả nhiều hơn → bớt nợ vỏ.</p>
       {tong > 0 && <p>Tổng tiền hàng: <strong>{dinhDangSo(tong)}đ</strong></p>}
       <label>Ghi chú<textarea rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>
       {phieu && (
@@ -225,9 +234,11 @@ function HuyPhieu({ phieu, xong, dong }: { phieu: CoId<PhieuNhap>; xong: (t: str
 }
 
 // ── Tồn đầu kỳ / điều chỉnh (Admin) ───────────────────────────────────
-function FormDatTon({ sp, ton, xong, huy }: { sp: CoId<BanGhi>; ton?: TonKho; xong: (t: string) => void; huy: () => void }) {
+/** `sp.id === VO` → đặt số vỏ rỗng chung; còn lại → hàng đầy của sản phẩm. */
+function FormDatTon({ sp, ton, voKho, xong, huy }: { sp: CoId<BanGhi>; ton?: TonKho; voKho: number; xong: (t: string) => void; huy: () => void }) {
+  const laVo = sp.id === VO
   const [day, setDay] = useState(String(ton?.Day ?? ''))
-  const [voRong, setVoRong] = useState(String(ton?.VoRong ?? ''))
+  const [voRong, setVoRong] = useState(String(voKho))
   const [lyDo, setLyDo] = useState(ton ? '' : 'Tồn đầu kỳ')
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
@@ -235,8 +246,8 @@ function FormDatTon({ sp, ton, xong, huy }: { sp: CoId<BanGhi>; ton?: TonKho; xo
     setLoi(null)
     setBan(true)
     try {
-      await goi('datTonKho', { SanPhamId: sp.id, Day: soVao(day), VoRong: sp.CoVo ? soVao(voRong) : 0, LyDo: lyDo })
-      xong(`Đã đặt tồn ${String(sp.Ten)}.`)
+      await goi('datTonKho', { SanPhamId: sp.id, Day: laVo ? 0 : soVao(day), VoRong: laVo ? soVao(voRong) : 0, LyDo: lyDo })
+      xong(laVo ? `Đã đặt số vỏ rỗng trong kho: ${soVao(voRong)}.` : `Đã đặt tồn ${String(sp.Ten)}.`)
     } catch (e) {
       setLoi(loiMayChu(e))
       setBan(false)
@@ -244,9 +255,10 @@ function FormDatTon({ sp, ton, xong, huy }: { sp: CoId<BanGhi>; ton?: TonKho; xo
   }
   return (
     <div className="form-dm">
-      <label>Hàng đầy trong kho<input inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value.replace(/\D/g, ''))} /></label>
-      {sp.CoVo === true && (
-        <label>Vỏ rỗng trong kho<input inputMode="numeric" value={voRong} onChange={(e) => setVoRong(e.target.value.replace(/\D/g, ''))} /></label>
+      {laVo ? (
+        <label>Vỏ rỗng trong kho (mọi loại bình)<input inputMode="numeric" value={voRong} onChange={(e) => setVoRong(e.target.value.replace(/\D/g, ''))} /></label>
+      ) : (
+        <label>Hàng đầy trong kho<input inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value.replace(/\D/g, ''))} /></label>
       )}
       <label>Lý do *<input value={lyDo} onChange={(e) => setLyDo(e.target.value)} placeholder="Tồn đầu kỳ / kiểm kho ngày…" /></label>
       {loi && <p className="loi" role="alert">{loi}</p>}
@@ -272,8 +284,7 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
   const duocSua = (p: PhieuNhap) => laAdmin || (vaiTro === 'ThuKho' && Date.now() - (p.TaoLuc?.toMillis() ?? Date.parse(p.Ngay + 'T00:00:00+07:00')) <= SUA_TRONG_MS)
 
   const { ds: spRaw } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
-  const { ds: tonRaw, loi: loiTon } = useNghe<TonKho>(() => collection(db, 'TonKho'), [])
-  const { ds: noVo } = useNghe<NoVo>(() => collection(db, 'NoVoNCC'), [])
+  const { ds: tonRaw } = useNghe<TonKho>(() => collection(db, 'TonKho'), [])
   const { ds: nccRaw } = useNghe<BanGhi>(() => collection(db, 'NhaCungCap'), [])
   const { ds: phieu, loi: loiPhieu } = useNghe<PhieuNhap>(
     () => query(collection(db, 'PhieuNhap'), where('Ngay', '>=', ngayVN(-30))), [],
@@ -282,13 +293,14 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
   const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive').sort((a, b) => String(a.Ten).localeCompare(String(b.Ten), 'vi'))
   const ncc = (nccRaw ?? []).filter((n) => n.TrangThai !== 'Inactive')
   const ton = new Map((tonRaw ?? []).map((t) => [t.id, t]))
-  const noVoCon = (noVo ?? []).filter((n) => n.SoVo !== 0)
+  // Vỏ chung: cộng mọi tài liệu (dữ liệu cũ còn ghi vỏ theo từng sản phẩm).
+  const voKho = (tonRaw ?? []).reduce((n, t) => n + (t.VoRong ?? 0), 0)
 
   const xong = (t: string) => { setTin(t); setMoNhap(false); setDatTon(null); setSuaPhieu(null); setHuyPhieu(null) }
   const dangSua = (phieu ?? []).find((p) => p.id === suaPhieu)
 
   return (
-    <div className="man">
+    <div className={'man' + (muc === 'ton' ? ' man-rong' : '')}>
       <div className="hang-nut nho">
         {duocNhap && <button className={muc === 'xuat' ? '' : 'nut-vien'} onClick={() => setMuc('xuat')}>Xuất kho</button>}
         <button className={muc === 'ton' ? '' : 'nut-vien'} onClick={() => setMuc('ton')}>Tồn kho</button>
@@ -301,47 +313,20 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
       {(muc === 'ton' || muc === 'nhap') && duocNhap && !moNhap && !(dangSua && muc === 'nhap') && (
         <button onClick={() => { setMoNhap(true); setTin(null) }}>+ Nhập hàng</button>
       )}
-      {moNhap && <FormNhap sanPham={sanPham} ncc={ncc} ton={ton} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
+      {moNhap && <FormNhap sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
 
       {muc === 'ton' && !moNhap && (
-        <>
-          <section className="the the-rong">
-            <h2>Tồn kho</h2>
-            {loiTon && <p className="loi">{loiTon}</p>}
-            <table className="bang-ton">
-              <thead><tr><th>Sản phẩm</th><th>Hàng đầy</th><th>Vỏ rỗng</th></tr></thead>
-              <tbody>
-                {sanPham.map((s) => {
-                  const t = ton.get(s.id)
-                  return [
-                    <tr key={s.id} onClick={() => laAdmin && setDatTon(datTon === s.id ? null : s.id)} className={laAdmin ? 'bam-duoc' : ''}>
-                      <td>{String(s.Ten)}</td>
-                      <td>{t ? dinhDangSo(t.Day) : <span className="ghi-chu">chưa có</span>}</td>
-                      <td>{s.CoVo ? dinhDangSo(t?.VoRong ?? 0) : '—'}</td>
-                    </tr>,
-                    datTon === s.id && (
-                      <tr key={s.id + '-dat'}><td colSpan={3}>
-                        <FormDatTon sp={s} ton={t} xong={xong} huy={() => setDatTon(null)} />
-                      </td></tr>
-                    ),
-                  ]
-                })}
-              </tbody>
-            </table>
-            {laAdmin && <p className="ghi-chu">Bấm vào một dòng để đặt tồn đầu kỳ hoặc điều chỉnh sau kiểm kho (có ghi vết).</p>}
-          </section>
-          <section className="the the-rong">
-            <h2>Vỏ công ty đang nợ nhà cung cấp</h2>
-            {noVoCon.length === 0 && <p className="ghi-chu">Không nợ vỏ.</p>}
-            {noVoCon.map((n) => (
-              <p key={n.id}>{n.TenNCC} · {n.Ten}: <strong>{n.SoVo > 0 ? `nợ ${dinhDangSo(n.SoVo)} vỏ` : `NCC nợ lại ${dinhDangSo(-n.SoVo)} vỏ`}</strong></p>
-            ))}
-          </section>
-        </>
+        <TonKhoHienTai
+          goiY={laAdmin ? 'bấm một dòng (hoặc ô Vỏ rỗng) để đặt tồn / điều chỉnh sau kiểm kho' : undefined}
+          bam={laAdmin ? (id) => setDatTon(datTon === id ? null : id) : undefined}
+          moRong={(id) => datTon !== id ? null : id === VO
+            ? <FormDatTon sp={{ id: VO, Ten: TEN_VO } as CoId<BanGhi>} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />
+            : sanPham.some((s) => s.id === id) && <FormDatTon sp={sanPham.find((s) => s.id === id)!} ton={ton.get(id)} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />}
+        />
       )}
 
       {dangSua && muc === 'nhap' && (
-        <FormNhap key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} xong={xong} huy={() => setSuaPhieu(null)} />
+        <FormNhap key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
       )}
       {muc === 'nhap' && !moNhap && !dangSua && (
         <section className="the the-rong">
@@ -358,7 +343,7 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
                   <div className="dong-nv-than">
                     {p.Dong.map((d) => (
                       <p key={d.SanPhamId} className="ghi-chu">
-                        {d.Ten}: nhập {d.SoLuong}{d.DonGia != null && ` × ${dinhDangSo(d.DonGia)}đ`}{d.CoVo && ` · trả ${d.VoTra} vỏ`}
+                        {d.Ten}: nhập {d.SoLuong}{d.DonGia != null && ` × ${dinhDangSo(d.DonGia)}đ`}{d.CoVo && d.VoTra > 0 && ` · trả ${d.VoTra} vỏ`}
                       </p>
                     ))}
                     {p.TongTien > 0 && <p>Tổng: <strong>{dinhDangSo(p.TongTien)}đ</strong></p>}

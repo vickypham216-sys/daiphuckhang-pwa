@@ -1,0 +1,158 @@
+// Tồn kho hiện tại — chỉ xem (đặt tồn qua `moRong` ở tab Kho). Mẫu: màn Tồn
+// kho của Mia Water. Số tính ở src/lib/tonKho.ts.
+import { useMemo, useState, type ReactNode } from 'react'
+import { collection, query, where } from 'firebase/firestore'
+import { db } from '../lib/firebase'
+import { useNghe } from '../lib/nghe'
+import { dinhDangSo } from '../lib/so'
+import { ngayVN } from '../lib/donHang'
+import { taiXlsx } from '../lib/xuatExcel'
+import { dongTon, hangDonCho, hangTrenXe, khopTinhTrang, tomTheoDonVi, type TheoSp, type TinhTrang } from '../lib/tonKho'
+import { VO } from '../../functions/src/vo'
+
+interface SP { Ten: string; DonVi?: string; CoVo?: boolean; TrangThai?: string }
+type Dong = { sp: SP & { id: string } } & ReturnType<typeof dongTon>
+
+const TT: [TinhTrang, string][] = [['tatca', 'Tất cả'], ['con', 'Còn hàng'], ['het', 'Hết hàng'], ['am', 'Tồn âm'], ['vuot', 'Đơn chờ vượt tồn']]
+const so = (n: number) => (n < 0 ? '−' : '') + dinhDangSo(Math.abs(n))
+
+/**
+ * `bam(id)` khi bấm một dòng (id = VO cho dòng vỏ); `moRong(id)` vẽ thêm dưới
+ * dòng đó (vd. form đặt tồn của Admin).
+ */
+export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string) => void; moRong?: (id: string) => ReactNode; goiY?: string }) {
+  const [tt, setTt] = useState<TinhTrang>('tatca')
+  const [chiDangBan, setChiDangBan] = useState(true)
+  const [tim, setTim] = useState('')
+
+  const { ds: spRaw } = useNghe<SP>(() => collection(db, 'SanPham'), [])
+  const { ds: ton, loi } = useNghe<{ Day?: number; VoRong?: number }>(() => collection(db, 'TonKho'), [])
+  const { ds: trenXe } = useNghe<{ Hang?: TheoSp }>(() => collection(db, 'TrenXe'), [])
+  const { ds: noVo } = useNghe<{ NCCId: string; TenNCC: string; SoVo: number }>(() => collection(db, 'NoVoNCC'), [])
+  const { ds: chuyen } = useNghe<{ XeId: string; TrangThai: string }>(
+    () => query(collection(db, 'Chuyen'), where('TrangThai', 'in', ['LapKeHoach', 'DaXuatKho', 'DangGiao', 'VeKho'])), [])
+  const { ds: don } = useNghe<{ TrangThai: string; ChuyenId?: string | null; Dong: { SanPhamId: string; SoLuong: number }[] }>(
+    () => query(collection(db, 'DonHang'), where('TrangThai', 'in', ['Moi', 'DaGan'])), [])
+  const [tu] = useState(() => ngayVN(-7))
+  const { ds: giao } = useNghe<{ ChuyenId: string; Dong: { SanPhamId: string; SoLuong: number }[] }>(
+    () => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tu)), [tu])
+
+  const xe = useMemo(() => hangTrenXe(trenXe ?? [], chuyen ?? [], giao ?? []), [trenXe, chuyen, giao])
+  const cho = useMemo(() => hangDonCho(don ?? [], chuyen ?? []), [don, chuyen])
+  const daTai = !!spRaw && !!ton
+  const xeDaTai = !!trenXe && !!chuyen && !!giao
+  const tonMap = new Map((ton ?? []).map((t) => [t.id, t]))
+
+  const coSo: Dong[] = (spRaw ?? [])
+    .filter((s) => !chiDangBan || s.TrangThai !== 'Inactive')
+    .sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
+    .map((s) => ({ sp: s, ...dongTon(s.id, tonMap.get(s.id)?.Day ?? 0, xe, cho) }))
+  const dem = Object.fromEntries(TT.map(([m]) => [m, coSo.filter((d) => khopTinhTrang(d, m)).length])) as Record<TinhTrang, number>
+  const q = tim.trim().toLowerCase()
+  const ds = coSo.filter((d) => khopTinhTrang(d, tt) && (!q || `${d.sp.Ten} ${d.sp.DonVi ?? ''}`.toLowerCase().includes(q)))
+  const dvt = (d: Dong) => String(d.sp.DonVi ?? '').toLowerCase()
+  const tongKho = tomTheoDonVi(coSo.map((d) => ({ so: d.ton, dvt: dvt(d) })))
+  const tongXe = tomTheoDonVi(coSo.map((d) => ({ so: d.xe, dvt: dvt(d) })))
+  const caXe = tomTheoDonVi(coSo.map((d) => ({ so: d.ton + d.xe, dvt: dvt(d) })))
+  const voKho = (ton ?? []).reduce((n, t) => n + (t.VoRong ?? 0), 0)
+  const noNcc = new Map<string, { ten: string; so: number }>()
+  for (const n of noVo ?? []) {
+    const c = noNcc.get(n.NCCId) ?? { ten: n.TenNCC, so: 0 }
+    c.so += n.SoVo
+    noNcc.set(n.NCCId, c)
+  }
+  const tongNoNcc = [...noNcc.values()].reduce((s, n) => s + n.so, 0)
+
+  function xuat() {
+    taiXlsx(`Ton kho ${ngayVN()}`, 'Tồn kho', ['Tên hàng', 'Trong kho', 'Trên xe', 'Đơn chờ xuất', 'Có thể bán', 'ĐVT'],
+      [...ds.map((d) => [d.sp.Ten, d.ton, d.xe, d.cho, d.coTheBan, d.sp.DonVi ?? '']), ['Vỏ rỗng (chung)', voKho, null, null, null, 'vỏ']])
+  }
+
+  return (
+    <div className="tk-luoi">
+      <aside className="tk-loc">
+        <section className="the">
+          <h3>Tình trạng</h3>
+          <div className="tk-chon">
+            {TT.map(([m, ten]) => (
+              <button key={m} className={tt === m ? 'dang-chon' : ''} aria-pressed={tt === m} onClick={() => setTt(m)}>
+                <span>{ten}</span>{daTai && <b className={(m === 'am' || m === 'vuot') && dem[m] > 0 ? 'chu-loi' : ''}>{dem[m]}</b>}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="the">
+          <h3>Mặt hàng</h3>
+          <div className="tk-chon">
+            <button className={chiDangBan ? 'dang-chon' : ''} aria-pressed={chiDangBan} onClick={() => setChiDangBan(true)}><span>Đang bán</span></button>
+            <button className={!chiDangBan ? 'dang-chon' : ''} aria-pressed={!chiDangBan} onClick={() => setChiDangBan(false)}><span>Cả hàng ngưng bán</span></button>
+          </div>
+        </section>
+      </aside>
+
+      <div className="tk-chinh">
+        <input type="search" className="tk-tim" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="🔍 Tìm tên hàng…" aria-label="Tìm mặt hàng" />
+
+        <section className="the the-rong">
+          <div className="tk-o">
+            <div className="o-so-mot tk-an-hep"><span>Còn hàng</span><strong>{daTai ? dem.con : '—'}</strong></div>
+            <div className="o-so-mot tk-an-hep"><span>Hết hàng</span><strong className={dem.het ? 'chu-loi' : ''}>{daTai ? dem.het : '—'}</strong></div>
+            <div className="o-so-mot tk-an-hep"><span>Tồn âm / đơn chờ vượt</span><strong className={dem.am + dem.vuot ? 'chu-loi' : ''}>{daTai ? `${dem.am} / ${dem.vuot}` : '—'}</strong></div>
+            <div className="o-so-mot"><span>Trong kho</span><strong>{daTai ? tongKho : '—'}</strong></div>
+            <div className="o-so-mot"><span>Đang trên xe</span><strong>{daTai && xeDaTai ? tongXe : '—'}</strong>
+              {daTai && xeDaTai && coSo.some((d) => d.xe) && <small>cộng cả xe: {caXe}</small>}</div>
+            <div className={"o-so-mot" + (bam ? " bam-duoc" : "")} onClick={() => bam?.(VO)}><span>Vỏ rỗng trong kho</span><strong>{daTai ? `${dinhDangSo(voKho)} vỏ` : '—'}</strong>
+              {tongNoNcc !== 0 && <small>đang nợ NCC {dinhDangSo(tongNoNcc)} vỏ</small>}</div>
+          </div>
+          <div className="tk-dem">
+            <span className="ghi-chu">Đang hiện <b>{ds.length}</b> mặt hàng{goiY ? ` · ${goiY}` : ''}</span>
+            <button className="nut-vien" disabled={!daTai || ds.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
+          </div>
+        </section>
+
+        <section className="the the-rong">
+          <h2>Hàng trong kho</h2>
+          <p className="ghi-chu">Có thể bán = trong kho trừ hàng của đơn đang chờ xuất kho.</p>
+          {loi && <p className="loi">{loi}</p>}
+          {!daTai ? <p>Đang tải…</p> : (
+            <table className="bang-ton tk-bang">
+              <thead><tr>
+                <th>Tên hàng</th><th>Trong kho</th><th className="tk-an-hep">Trên xe</th><th className="tk-an-hep">Đơn chờ</th><th>Có thể bán</th><th className="tk-an-hep">ĐVT</th>
+              </tr></thead>
+              <tbody>
+                {ds.length === 0 && <tr><td colSpan={6} className="ghi-chu">Không có mặt hàng nào khớp.</td></tr>}
+                {ds.map((d) => [
+                  <tr key={d.id} className={bam ? 'bam-duoc' : ''} onClick={() => bam?.(d.id)}>
+                    <td>
+                      <strong>{d.sp.Ten}</strong>
+                      <small className="ghi-chu tk-phu">{[d.sp.DonVi, d.sp.CoVo && 'có vỏ', d.sp.TrangThai === 'Inactive' && 'ngưng bán'].filter(Boolean).join(' · ')}</small>
+                      {(d.xe !== 0 || d.cho !== 0) && (
+                        <small className="ghi-chu tk-chi-hep">{[d.xe && `trên xe ${so(d.xe)}`, d.cho && `đơn chờ ${so(d.cho)}`].filter(Boolean).join(' · ')}</small>
+                      )}
+                    </td>
+                    <td><strong className={d.ton < 0 ? 'chu-loi' : d.ton === 0 ? 'ghi-chu' : ''}>{so(d.ton)}</strong></td>
+                    <td className="tk-an-hep">{!xeDaTai ? '…' : d.xe ? <>{so(d.xe)}<small className="ghi-chu tk-phu">cả xe {so(d.ton + d.xe)}</small></> : <span className="ghi-chu">—</span>}</td>
+                    <td className="tk-an-hep">{d.cho ? so(d.cho) : <span className="ghi-chu">—</span>}</td>
+                    <td className={d.coTheBan < 0 ? 'chu-loi' : ''}>{so(d.coTheBan)}</td>
+                    <td className="tk-an-hep tk-dvt">{dvt(d)}</td>
+                  </tr>,
+                  moRong?.(d.id) && <tr key={d.id + '-mo'}><td colSpan={6}>{moRong(d.id)}</td></tr>,
+                ])}
+              </tbody>
+            </table>
+          )}
+          {daTai && moRong?.(VO) && <div className="tk-mo-vo">{moRong(VO)}</div>}
+        </section>
+
+        {noNcc.size > 0 && tongNoNcc !== 0 && (
+          <section className="the the-rong">
+            <h2>Vỏ đang nợ nhà cung cấp</h2>
+            {[...noNcc].filter(([, n]) => n.so !== 0).map(([id, n]) => (
+              <p key={id}>{n.ten}: <strong>{n.so > 0 ? `nợ ${dinhDangSo(n.so)} vỏ` : `NCC nợ lại ${dinhDangSo(-n.so)} vỏ`}</strong></p>
+            ))}
+          </section>
+        )}
+      </div>
+    </div>
+  )
+}

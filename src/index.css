@@ -598,3 +598,43 @@ label > * { min-width: 0; }
 .xn-so { font-size: 1.25rem; font-weight: 700; color: var(--chinh); white-space: nowrap; }
 .xn-canh { margin: 0; color: #8a5a00; }
 .xn-tong { display: flex; justify-content: space-between; margin: 0; font-size: 1.05rem; }
+.dong-vo-chung td { border-top: 2px solid var(--vien, #e3e8f0); background: var(--nhat); }
+
+/* Tồn kho hiện tại (mẫu Mia Water, 07/12/2026) */
+.tk-luoi { display: grid; gap: 16px; align-items: start; }
+.tk-loc { display: grid; gap: 12px; }
+.tk-loc h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.tk-chon { display: flex; gap: 6px; overflow-x: auto; }
+.tk-chon button { flex-shrink: 0; display: flex; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 12px; background: var(--the); color: var(--chu); border: 1px solid var(--vien); border-radius: var(--bo-nhan); font-weight: 500; white-space: nowrap; }
+.tk-chon button b { color: var(--chu-phu); font-weight: 600; }
+.tk-chon button.dang-chon { background: var(--nhat); color: var(--chinh); border-color: var(--chinh); }
+.tk-chon button.dang-chon b { color: var(--chinh); }
+.tk-chinh { display: grid; gap: 16px; min-width: 0; }
+.tk-tim { width: 100%; min-height: 48px; border-radius: 999px; padding: 0 18px; }
+.tk-o { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tk-dem { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.tk-bang td small { display: block; }
+.tk-bang td:first-child small { margin-top: 2px; }
+.tk-bang .tk-dvt { text-align: left !important; padding-left: 14px; }
+.tk-bang th:last-child.tk-an-hep { text-align: left; padding-left: 14px; }
+.tk-mo-vo { margin-top: 12px; }
+.tk-chi-hep { display: block; }
+.tk-an-hep { display: none; }
+@media (min-width: 640px) {
+  .tk-an-hep { display: revert; }
+  .tk-o .tk-an-hep { display: grid; }
+  .tk-chi-hep { display: none !important; }
+  .tk-o { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .tk-luoi { grid-template-columns: 260px minmax(0, 1fr); }
+  .tk-chon { flex-direction: column; overflow: visible; }
+  .tk-chon button { border: 0; background: transparent; }
+  .tk-o { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.tk-nut-ct { justify-self: start; }
+@media (max-width: 1023px) {
+  .tk-loc .the { padding: 10px 12px; }
+  .tk-loc h3 { display: none; }
+}
+.canh-bao-ton { grid-column: 1 / -1; margin: 0; padding: 6px 10px; border-radius: var(--bo-o); background: var(--vang-nen); color: var(--vang-chu); font-size: 0.85rem; }

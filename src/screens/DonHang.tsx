@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { addDoc, collection, doc, increment, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { dinhDangSo, docSo } from '../lib/so'
+import { useCoTheBan } from '../lib/dungTonKho'
+import { canhBaoLenDon, conChoDon } from '../lib/tonKho'
 import {
   TEN_TRANG_THAI_DON,
   hienNgay,
@@ -62,12 +64,14 @@ function ChonKhach({ khach, chon }: { khach: CoId<BanGhi>[]; chon: (k: CoId<BanG
 }
 
 // Khớp khi MỌI từ gõ vào đều có trong tên (không dấu): "kiem up" → "Lavie Kiềm Úp 19L".
+const soAm = (n: number) => (n < 0 ? '−' : '') + dinhDangSo(Math.abs(n))
+
 export function khopTen(ten: string, tim: string) {
   const t = boDau(ten)
   return boDau(tim).split(/\s+/).filter(Boolean).every((w) => t.includes(w))
 }
 
-function ChonSanPham({ ds, them }: { ds: CoId<BanGhi>[]; them: (id: string) => void }) {
+function ChonSanPham({ ds, them, coTheBan }: { ds: CoId<BanGhi>[]; them: (id: string) => void; coTheBan?: (id: string) => number }) {
   const [tim, setTim] = useState('')
   const q = tim.trim()
   const kq = q ? ds.filter((s) => khopTen(String(s.Ten), q)).slice(0, 8) : []
@@ -99,6 +103,7 @@ function ChonSanPham({ ds, them }: { ds: CoId<BanGhi>[]; them: (id: string) => v
                 <small>
                   {String(s.DonVi ?? '').toLowerCase()}
                   {s.CoVo ? ' · có vỏ' : ''} · {dinhDangSo(Number(s.GiaBan ?? 0))}đ
+                  {coTheBan && <span className={coTheBan(s.id) <= 0 ? 'chu-loi' : ''}> · có thể bán {soAm(coTheBan(s.id))}</span>}
                 </small>
               </button>
             </li>
@@ -160,6 +165,10 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
       : ''
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
+  // Có thể bán = tồn − đơn chờ xuất (lib/tonKho.ts). Sửa đơn: cộng lại phần của chính đơn này.
+  const tk = useCoTheBan()
+  const cuaDau = useMemo(() => tk?.cuaDon(dau) ?? {}, [tk, dau])
+  const duocBan = tk ? (id: string) => conChoDon(tk.coTheBan(id), cuaDau[id] ?? 0) : undefined
 
   // Sản phẩm đã ngưng nhưng có trong đơn cũ vẫn phải hiện để sửa được đơn.
   const dsSp = useMemo(() => {
@@ -323,7 +332,8 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
           <div key={s.id} className={'bang-sp-dong' + (Number(sl[s.id] || 0) > 0 ? ' co-sl' : '')}>
             <span>
               {String(s.Ten)}
-              <small>{String(s.DonVi ?? '').toLowerCase()}{s.CoVo ? ' · có vỏ' : ''}</small>
+              <small>{String(s.DonVi ?? '').toLowerCase()}{s.CoVo ? ' · có vỏ' : ''}
+                {duocBan && <> · có thể bán <b className={duocBan(s.id) <= 0 ? 'chu-loi' : ''}>{soAm(duocBan(s.id))}</b></>}</small>
             </span>
             <input
               id={`sl-${s.id}`}
@@ -345,6 +355,10 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
             <button type="button" className="nut-xoa-dong" aria-label={`Bỏ ${String(s.Ten)} khỏi đơn`} title="Bỏ sản phẩm khỏi đơn" onClick={() => boSp(s.id)}>
               <Icon ten="thungrac" co={20} />
             </button>
+            {duocBan && (() => {
+              const cb = canhBaoLenDon(Number(sl[s.id] || 0), duocBan(s.id), String(s.DonVi ?? '').toLowerCase())
+              return cb && <p className="canh-bao-ton" role="status">⚠ {cb}</p>
+            })()}
           </div>
         ))}
         {vuaBo && !daChon.includes(vuaBo.id) && (
@@ -358,7 +372,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
         {sanPham.length === 0 ? (
           <p className="ghi-chu">Chưa có sản phẩm. Admin thêm ở Danh mục → Sản phẩm.</p>
         ) : (
-          <ChonSanPham ds={conLai} them={themSp} />
+          <ChonSanPham ds={conLai} them={themSp} coTheBan={duocBan} />
         )}
         <div className="bang-sp-tong">
           Tổng: <strong>{dinhDangSo(tongTien(dong))}đ</strong>

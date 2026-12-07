@@ -18,6 +18,12 @@ assert.match(kiemTraPhieuThu(p({ TienMat: 1.5 }), no, gia)!, /nguyên/)
 assert.equal(tienHoanCoc({ b: 2 }, { b: 70000 }, 100000), 100000)
 
 assert.deepEqual(apPhieuThu(no, p({ TienMat: 200000, ChuyenKhoan: 100000, TraVo: { b: 4 }, HoanCocVo: { b: 1 }, TienHoanCoc: 50000 })),
-  { NoTien: 200000, NoVo: {}, CocVo: { b: 1 }, TienCoc: 50000 })
-assert.deepEqual(tacDongChuyen(p({ TienMat: 200000, TraVo: { b: 3 }, HoanCocVo: { b: 1 }, TienHoanCoc: 50000 })), { TienMat: 150000, VoRong: { b: 4 } })
+  { NoTien: 200000, NoVo: {}, CocVo: { VO: 1 }, TienCoc: 50000 })
+assert.deepEqual(tacDongChuyen(p({ TienMat: 200000, TraVo: { b: 3 }, HoanCocVo: { b: 1 }, TienHoanCoc: 50000 })), { TienMat: 150000, VoRong: { VO: 4 } })
+
+// VỎ CHUNG: nợ cũ theo 2 sản phẩm {a: 3, b: 4} = 7 vỏ; khách trả 6 vỏ (khoá VO) được, 8 thì không.
+const no2: CongNo = { NoTien: 0, NoVo: { a: 3, b: 4 }, CocVo: {}, TienCoc: 0 }
+assert.equal(kiemTraPhieuThu(p({ TraVo: { VO: 6 } }), no2, {}), null)
+assert.match(kiemTraPhieuThu(p({ TraVo: { VO: 8 } }), no2, {})!, /chỉ đang nợ 7 vỏ/)
+assert.deepEqual(apPhieuThu(no2, p({ TraVo: { VO: 6 } })).NoVo, { VO: 1 })
 console.log("thuNoLogic: OK")

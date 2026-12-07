@@ -10,17 +10,26 @@ const ds = [
 ]
 // Trên xe: để lại 3 bình + xuất 30 = 33; vỏ rỗng để lại 4.
 const pc = soPhaiCo({ Hang: { b: 33, t: 2 }, VoRong: { b: 4 } }, ds)
-assert.deepEqual(pc, { Day: { b: 14, t: 1 }, VoRong: { b: 22 }, TienMat: 465000 })
+assert.deepEqual(pc, { Day: { b: 14, t: 1 }, VoRong: { VO: 22 }, TienMat: 465000 })
 assert.deepEqual(chenhLech(pc.Day, { b: 13, t: 1 }), { b: -1 })
 assert.deepEqual(chenhLech({ b: 5 }, { b: 5, x: 2 }), { x: 2 })
 
 const cn = congNoTuPhieu(ds, (ph, sp) => ph.Dong.find((d) => d.SanPhamId === sp)?.SoLuong ?? 0)
 // k1: lần 2 giao 2, thu 5 → trả 3 vỏ nợ cũ
-assert.deepEqual(cn.k1, { TenKhach: "A", NoTien: 0, NoVo: { b: -3 }, CocVo: {}, TienCoc: 0 })
-assert.deepEqual(cn.k2, { TenKhach: "B", NoTien: 138000, NoVo: { b: 1 }, CocVo: { b: 2 }, TienCoc: 100000 })
+assert.deepEqual(cn.k1, { TenKhach: "A", NoTien: 0, NoVo: { VO: -3 }, CocVo: {}, TienCoc: 0 })
+assert.deepEqual(cn.k2, { TenKhach: "B", NoTien: 138000, NoVo: { VO: 1 }, CocVo: { VO: 2 }, TienCoc: 100000 })
 assert.equal(Object.keys(cn).length, 2) // khách lẻ bỏ qua
 
 assert.deepEqual(cong({ b: 2 }, { b: -3, t: 1 }), { b: -1, t: 1 })
+
+// VỎ CHUNG: phiếu mới một dòng VO. Giao 5 bình A + 3 bình B (có vỏ) + 2 thùng, thu 6 vỏ → nợ 2.
+// Vỏ trên xe cũ ghi theo sản phẩm {a: 2, b: 1} được cộng gộp.
+const moi = p({ KhachHangId: "k3", Dong: [{ SanPhamId: "a", SoLuong: 5, CoVo: true }, { SanPhamId: "bb", SoLuong: 3, CoVo: true }, { SanPhamId: "t", SoLuong: 2, CoVo: false }],
+  Vo: [{ SanPhamId: "VO", VoThu: 6, NoVo: 2, CocVo: 0, GiaCocVo: 0 }] })
+assert.deepEqual(soPhaiCo({ VoRong: { a: 2, b: 1 } }, [moi]).VoRong, { VO: 9 })
+assert.deepEqual(congNoTuPhieu([moi]).k3.NoVo, { VO: 2 })
+// Thu dư (10 vỏ cho 8 bình) → trả bớt nợ cũ 2.
+assert.deepEqual(congNoTuPhieu([{ ...moi, Vo: [{ SanPhamId: "VO", VoThu: 10, NoVo: 0, CocVo: 0, GiaCocVo: 0 }] }]).k3.NoVo, { VO: -2 })
 
 assert.equal(batBuocDem(false, ["a"], ["a"]), true)
 assert.equal(batBuocDem(true, ["a", "b"], ["b", "a"]), false)

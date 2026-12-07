@@ -7,10 +7,15 @@
 // Chênh lệch = số đếm − số phải có (âm = thiếu). App KHÔNG tự trừ ai: Admin
 // xử lý tay (Vicky chốt 20/11/2026).
 
+import { VO, soCoVo, tongVo, voMap } from './vo'
+
+// VỎ CHUNG (07/12/2026): vỏ rỗng / nợ vỏ / cọc vỏ luôn ghi vào khoá VO; dữ
+// liệu cũ theo từng sản phẩm được cộng gộp khi đọc.
+
 export interface PhieuTinh {
   KhachHangId: string | null
   TenKhach: string
-  Dong: { SanPhamId: string; SoLuong: number }[]
+  Dong: { SanPhamId: string; SoLuong: number; CoVo?: boolean }[]
   Vo: { SanPhamId: string; VoThu: number; NoVo: number; CocVo: number; GiaCocVo: number }[]
   TT: { TienMat: number; ChuyenKhoan: number; GhiNo: number }
 }
@@ -19,14 +24,14 @@ export type TheoSp = Record<string, number>
 
 export function soPhaiCo(trenXe: { Hang?: TheoSp; VoRong?: TheoSp }, phieu: PhieuTinh[]) {
   const Day: TheoSp = { ...(trenXe.Hang ?? {}) }
-  const VoRong: TheoSp = { ...(trenXe.VoRong ?? {}) }
+  let vo = tongVo(trenXe.VoRong)
   let TienMat = 0
   for (const p of phieu) {
     for (const d of p.Dong) Day[d.SanPhamId] = (Day[d.SanPhamId] ?? 0) - d.SoLuong
-    for (const v of p.Vo) VoRong[v.SanPhamId] = (VoRong[v.SanPhamId] ?? 0) + v.VoThu
+    for (const v of p.Vo) vo += v.VoThu
     TienMat += p.TT.TienMat
   }
-  return { Day, VoRong, TienMat }
+  return { Day, VoRong: voMap(vo), TienMat }
 }
 
 /** dem − phaiCo theo từng sản phẩm (hợp khoá của cả hai). Bỏ dòng bằng 0. */
@@ -49,8 +54,13 @@ export interface CongNoThem {
   TienCoc: number
 }
 
-/** Công nợ phát sinh theo khách từ các phiếu giao (khách lẻ — không id — bỏ qua). */
-export function congNoTuPhieu(phieu: PhieuTinh[], soGiao: (p: PhieuTinh, spId: string) => number): Record<string, CongNoThem> {
+/** Số đã giao ứng với một dòng vỏ: dòng VO = mọi hàng có vỏ; dòng cũ = sản phẩm đó. */
+export function soGiaoTheoVo(p: PhieuTinh, spId: string): number {
+  return spId === VO ? soCoVo(p.Dong) : p.Dong.find((d) => d.SanPhamId === spId)?.SoLuong ?? 0
+}
+
+/** Công nợ phát sinh theo khách từ các phiếu giao (khách lẻ — không id — bỏ qua). Vỏ ghi khoá VO. */
+export function congNoTuPhieu(phieu: PhieuTinh[], soGiao: (p: PhieuTinh, spId: string) => number = soGiaoTheoVo): Record<string, CongNoThem> {
   const kq: Record<string, CongNoThem> = {}
   for (const p of phieu) {
     if (!p.KhachHangId) continue
@@ -59,9 +69,9 @@ export function congNoTuPhieu(phieu: PhieuTinh[], soGiao: (p: PhieuTinh, spId: s
     for (const v of p.Vo) {
       const du = Math.max(0, v.VoThu - soGiao(p, v.SanPhamId)) // trả vỏ cũ
       const no = v.NoVo - du
-      if (no !== 0) c.NoVo[v.SanPhamId] = (c.NoVo[v.SanPhamId] ?? 0) + no
+      if (no !== 0) c.NoVo = voMap(tongVo(c.NoVo) + no)
       if (v.CocVo > 0) {
-        c.CocVo[v.SanPhamId] = (c.CocVo[v.SanPhamId] ?? 0) + v.CocVo
+        c.CocVo = voMap(tongVo(c.CocVo) + v.CocVo)
         c.TienCoc += v.CocVo * v.GiaCocVo
       }
     }

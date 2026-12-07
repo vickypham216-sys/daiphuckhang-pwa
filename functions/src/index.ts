@@ -10,11 +10,12 @@
 // tiếp thì khoá Auth và ghi hồ sơ trong cùng một lượt.
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { kiemTraNhanVienMoi, MAT_KHAU_TOI_THIEU } from "./nhanVienLogic";
-import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Ton } from "./khoLogic";
+import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Kho } from "./khoLogic";
+import { TEN_VO, VO, gopVo, tongVo } from "./vo";
 import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
@@ -131,6 +132,45 @@ export const doiTrangThaiNhanVien = onCall(async (req) => {
 // ── KHO ──────────────────────────────────────────────────────────────────
 // Tồn kho / vỏ / nợ vỏ NCC chỉ máy chủ ghi. Xem khoLogic.ts.
 
+// ── VỎ CHUNG (07/12/2026, xem vo.ts) ─────────────────────────────────────
+// Kho vỏ rỗng: TonKho/VO.VoRong. Dữ liệu cũ còn VoRong ở TonKho/{sp} → đọc
+// thì cộng hết, ghi thì dồn về TonKho/VO và đặt các chỗ cũ về 0.
+// Nợ vỏ NCC: NoVoNCC/{ncc}__VO. Tài liệu cũ {ncc}__{sp} → cộng dồn rồi xoá.
+// (Phải ĐỌC hết trước khi GHI trong transaction.)
+
+interface SoVoKho { tong: number; cu: DocumentReference[] }
+async function docVoKho(tx: Transaction): Promise<SoVoKho> {
+  const snap = await tx.get(db().collection("TonKho"));
+  let tong = 0;
+  const cu: DocumentReference[] = [];
+  for (const d of snap.docs) {
+    const v = Number(d.data().VoRong ?? 0);
+    tong += v;
+    if (d.id !== VO && v !== 0) cu.push(d.ref);
+  }
+  return { tong, cu };
+}
+function ghiVoKho(tx: Transaction, k: SoVoKho, so: number) {
+  if (so === k.tong && k.cu.length === 0) return;
+  tx.set(db().collection("TonKho").doc(VO), { SanPhamId: VO, Ten: TEN_VO, CoVo: true, VoRong: so, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
+  for (const r of k.cu) tx.set(r, { VoRong: 0 }, { merge: true });
+}
+
+interface SoNoVoNcc { tong: number; cu: DocumentReference[] }
+async function docNoVoNcc(tx: Transaction, nccIds: string[]): Promise<Record<string, SoNoVoNcc>> {
+  const kq: Record<string, SoNoVoNcc> = {};
+  for (const id of new Set(nccIds)) {
+    const snap = await tx.get(db().collection("NoVoNCC").where("NCCId", "==", id));
+    kq[id] = { tong: snap.docs.reduce((s, d) => s + Number(d.data().SoVo ?? 0), 0), cu: snap.docs.filter((d) => d.id !== maNoVo(id)).map((d) => d.ref) };
+  }
+  return kq;
+}
+function ghiNoVoNcc(tx: Transaction, nccId: string, tenNcc: string, k: SoNoVoNcc, so: number) {
+  if (so === k.tong && k.cu.length === 0) return;
+  tx.set(db().collection("NoVoNCC").doc(maNoVo(nccId)), { NCCId: nccId, TenNCC: tenNcc, SanPhamId: VO, Ten: TEN_VO, SoVo: so, CapNhat: FieldValue.serverTimestamp() });
+  for (const r of k.cu) tx.delete(r);
+}
+
 /**
  * Nhập hàng từ nhà cung cấp. Một transaction: đọc tồn + nợ vỏ, kiểm tra đủ
  * vỏ rỗng để trả NCC, ghi phiếu + tồn mới + nợ vỏ mới. Hai thủ kho nhập cùng
@@ -159,15 +199,11 @@ export const nhapHang = onCall(async (req) => {
       if (!dong[i].CoVo && dong[i].VoTra > 0) throw new HttpsError("invalid-argument", `${dong[i].Ten} không có vỏ.`);
     });
     const refTon = dong.map((d) => db().collection("TonKho").doc(d.SanPhamId));
-    const refNo = dong.map((d) => db().collection("NoVoNCC").doc(maNoVo(nccId, d.SanPhamId)));
-    const [snapTon, snapNo] = await Promise.all([Promise.all(refTon.map((r) => tx.get(r))), Promise.all(refNo.map((r) => tx.get(r)))]);
-    const ton: Record<string, Ton> = {};
-    const noVo: Record<string, number> = {};
-    dong.forEach((d, i) => {
-      ton[d.SanPhamId] = { Day: snapTon[i].data()?.Day ?? 0, VoRong: snapTon[i].data()?.VoRong ?? 0 };
-      noVo[d.SanPhamId] = snapNo[i].data()?.SoVo ?? 0;
-    });
-    const kq = tinhNhap(dong, ton, noVo);
+    const snapTon = await Promise.all(refTon.map((r) => tx.get(r)));
+    const vo = await docVoKho(tx);
+    const no = await docNoVoNcc(tx, [nccId]);
+    const kho: Kho = { Day: Object.fromEntries(dong.map((d, i) => [d.SanPhamId, snapTon[i].data()?.Day ?? 0])), Vo: vo.tong, NoVo: { [nccId]: no[nccId].tong } };
+    const kq = tinhNhap(dong, nccId, kho);
     if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
 
     const tenNcc = String(ncc.data()?.Ten ?? "");
@@ -175,10 +211,9 @@ export const nhapHang = onCall(async (req) => {
       Ngay: ngay, NCCId: nccId, TenNCC: tenNcc, Dong: dong, TongTien: tongTienNhap(dong),
       GhiChu: ghiChu || null, TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp(),
     });
-    dong.forEach((d, i) => {
-      tx.set(refTon[i], { SanPhamId: d.SanPhamId, Ten: d.Ten, CoVo: d.CoVo, ...kq.ton[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() }, { merge: true });
-      if (d.CoVo) tx.set(refNo[i], { NCCId: nccId, TenNCC: tenNcc, SanPhamId: d.SanPhamId, Ten: d.Ten, SoVo: kq.noVo[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() });
-    });
+    dong.forEach((d, i) => tx.set(refTon[i], { SanPhamId: d.SanPhamId, Ten: d.Ten, CoVo: d.CoVo, Day: kq.Day[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() }, { merge: true }));
+    ghiVoKho(tx, vo, kq.Vo);
+    ghiNoVoNcc(tx, nccId, tenNcc, no[nccId], kq.NoVo[nccId] ?? no[nccId].tong);
   });
   return { id: refPhieu.id };
 });
@@ -238,31 +273,22 @@ export const suaPhieuNhap = onCall(async (req) => {
     }
     const dongCu = (cu.Dong ?? []) as DongNhap[];
     const spIds = [...new Set([...dongCu, ...(moi?.Dong ?? [])].map((d) => d.SanPhamId))];
-    const khoaNo = [...new Set([
-      ...dongCu.filter((d) => d.CoVo).map((d) => maNoVo(cu.NCCId, d.SanPhamId)),
-      ...(moi?.Dong ?? []).filter((d) => d.CoVo).map((d) => maNoVo(moi!.NCCId, d.SanPhamId)),
-    ])];
-    const [snapTon, snapNo] = await Promise.all([
-      Promise.all(spIds.map((id) => tx.get(db().collection("TonKho").doc(id)))),
-      Promise.all(khoaNo.map((k) => tx.get(db().collection("NoVoNCC").doc(k)))),
-    ]);
-    const ton: Record<string, Ton> = {};
-    spIds.forEach((id, i) => (ton[id] = { Day: snapTon[i].data()?.Day ?? 0, VoRong: snapTon[i].data()?.VoRong ?? 0 }));
-    const noVo: Record<string, number> = {};
-    khoaNo.forEach((k, i) => (noVo[k] = snapNo[i].data()?.SoVo ?? 0));
-    const kq = tinhSuaNhap({ NCCId: cu.NCCId, Dong: dongCu }, moi && { NCCId: moi.NCCId, Dong: moi.Dong }, ton, noVo);
+    const nccIds = [...new Set([cu.NCCId as string, ...(moi ? [moi.NCCId] : [])])];
+    const snapTon = await Promise.all(spIds.map((id) => tx.get(db().collection("TonKho").doc(id))));
+    const vo = await docVoKho(tx);
+    const no = await docNoVoNcc(tx, nccIds);
+    const kho: Kho = {
+      Day: Object.fromEntries(spIds.map((id, i) => [id, snapTon[i].data()?.Day ?? 0])),
+      Vo: vo.tong, NoVo: Object.fromEntries(nccIds.map((id) => [id, no[id].tong])),
+    };
+    const kq = tinhSuaNhap({ NCCId: cu.NCCId, Dong: dongCu }, moi && { NCCId: moi.NCCId, Dong: moi.Dong }, kho);
     if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
 
-    const tenSp = Object.fromEntries([...dongCu, ...(moi?.Dong ?? [])].map((d) => [d.SanPhamId, d.Ten]));
-    for (const [id, t] of Object.entries(kq.ton))
-      tx.set(db().collection("TonKho").doc(id), { ...t, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
-    for (const [k, so] of Object.entries(kq.noVo)) {
-      const [nccId, spId] = k.split("__");
-      tx.set(db().collection("NoVoNCC").doc(k), {
-        NCCId: nccId, TenNCC: nccId === moi?.NCCId ? tenNcc : String(cu.TenNCC ?? ""), SanPhamId: spId, Ten: tenSp[spId] ?? "",
-        SoVo: so, CapNhat: FieldValue.serverTimestamp(),
-      }, { merge: true });
-    }
+    for (const [id, n] of Object.entries(kq.Day))
+      tx.set(db().collection("TonKho").doc(id), { Day: n, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
+    ghiVoKho(tx, vo, kq.Vo);
+    for (const id of nccIds)
+      ghiNoVoNcc(tx, id, id === moi?.NCCId ? tenNcc : String(cu.TenNCC ?? ""), no[id], kq.NoVo[id] ?? no[id].tong);
     tx.set(db().collection("PhieuNhapSua").doc(), {
       PhieuId: phieuId, Loai: huy ? "Huy" : "Sua", Truoc: cu,
       Sau: moi ? { NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), GhiChu: moi.GhiChu || null } : null,
@@ -294,16 +320,25 @@ export const datTonKho = onCall(async (req) => {
   if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do (vd: tồn đầu kỳ, kiểm kho ngày…).");
 
   await db().runTransaction(async (tx) => {
+    // Vỏ chung: SanPhamId = VO → đặt số vỏ rỗng trong kho (Day bỏ qua).
+    if (spId === VO) {
+      const vo = await docVoKho(tx);
+      ghiVoKho(tx, { ...vo, tong: Number.NaN }, voRong);
+      tx.set(db().collection("DieuChinhTon").doc(), {
+        SanPhamId: VO, Ten: TEN_VO, Truoc: { Day: 0, VoRong: vo.tong }, Sau: { Day: 0, VoRong: voRong },
+        LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp(),
+      });
+      return;
+    }
     const sp = await tx.get(db().collection("SanPham").doc(spId));
     if (!sp.exists) throw new HttpsError("not-found", "Không tìm thấy sản phẩm.");
-    const coVo = sp.data()?.CoVo === true;
-    if (!coVo && voRong > 0) throw new HttpsError("invalid-argument", "Sản phẩm này không có vỏ.");
+    if (voRong > 0) throw new HttpsError("invalid-argument", "Vỏ rỗng giờ là số chung — điều chỉnh ở dòng \"Vỏ rỗng\".");
     const refTon = db().collection("TonKho").doc(spId);
     const cu = (await tx.get(refTon)).data();
-    tx.set(refTon, { SanPhamId: spId, Ten: sp.data()?.Ten ?? "", CoVo: coVo, Day: day, VoRong: voRong, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
+    tx.set(refTon, { SanPhamId: spId, Ten: sp.data()?.Ten ?? "", CoVo: sp.data()?.CoVo === true, Day: day, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
     tx.set(db().collection("DieuChinhTon").doc(), {
       SanPhamId: spId, Ten: sp.data()?.Ten ?? "",
-      Truoc: { Day: cu?.Day ?? 0, VoRong: cu?.VoRong ?? 0 }, Sau: { Day: day, VoRong: voRong },
+      Truoc: { Day: cu?.Day ?? 0, VoRong: 0 }, Sau: { Day: day, VoRong: 0 },
       LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp(),
     });
   });
@@ -498,18 +533,19 @@ export const ketThucChuyen = onCall(async (req) => {
       pc.TienMat += td.TienMat;
       pc.VoRong = cong(pc.VoRong, td.VoRong);
     }
-    const dDay = demDay ?? pc.Day, dVo = demVo ?? pc.VoRong;
+    const dDay = demDay ?? pc.Day, dVo = demVo ? gopVo(demVo) : pc.VoRong;
     const clDay = chenhLech(pc.Day, dDay), clVo = chenhLech(pc.VoRong, dVo);
 
-    const cn = congNoTuPhieu(phieu, (p, sp) => p.Dong.find((d) => d.SanPhamId === sp)?.SoLuong ?? 0);
+    const cn = congNoTuPhieu(phieu);
     const khThu = phieuThu.map((t) => String(t.data().KhachHangId));
     for (const [i, id] of khThu.entries())
       cn[id] ??= { TenKhach: String(phieuThu[i].data().TenKhach ?? ""), NoTien: 0, NoVo: {}, CocVo: {}, TienCoc: 0 };
     const refCn = Object.keys(cn).map((id) => db().collection("CongNoKhach").doc(id));
     const snapCn = await Promise.all(refCn.map((r) => tx.get(r)));
-    const spIds = [...new Set([...Object.keys(dDay), ...Object.keys(dVo)])].filter((k) => (dDay[k] ?? 0) > 0 || (dVo[k] ?? 0) > 0);
+    const spIds = Object.keys(dDay).filter((k) => (dDay[k] ?? 0) > 0);
     const refTon = deLai ? [] : spIds.map((id) => db().collection("TonKho").doc(id));
     const snapTon = await Promise.all(refTon.map((r) => tx.get(r)));
+    const voKho = deLai ? null : await docVoKho(tx);
 
     // ── ghi ──
     if (deLai) {
@@ -518,8 +554,9 @@ export const ketThucChuyen = onCall(async (req) => {
     } else {
       spIds.forEach((id, i) => {
         const t = snapTon[i].data() ?? {};
-        tx.set(refTon[i], { Day: (t.Day ?? 0) + (dDay[id] ?? 0), VoRong: (t.VoRong ?? 0) + (dVo[id] ?? 0), CapNhat: FieldValue.serverTimestamp() }, { merge: true });
+        tx.set(refTon[i], { Day: (t.Day ?? 0) + (dDay[id] ?? 0), CapNhat: FieldValue.serverTimestamp() }, { merge: true });
       });
+      ghiVoKho(tx, voKho!, voKho!.tong + tongVo(dVo));
       // Ghi đè (không merge): map Hang/VoRong phải về rỗng, merge sẽ giữ khoá cũ.
       tx.set(refXe, { XeId: cd.XeId, BienSo: cd.BienSo, Hang: {}, VoRong: {}, CapNhat: FieldValue.serverTimestamp() });
     }
@@ -527,8 +564,8 @@ export const ketThucChuyen = onCall(async (req) => {
       const cu = snapCn[i].data() ?? {};
       let moi: CongNo = {
         NoTien: (cu.NoTien ?? 0) + them.NoTien,
-        NoVo: cong(cu.NoVo, them.NoVo),
-        CocVo: cong(cu.CocVo, them.CocVo),
+        NoVo: gopVo(cong(cu.NoVo, them.NoVo)),
+        CocVo: gopVo(cong(cu.CocVo, them.CocVo)),
         TienCoc: (cu.TienCoc ?? 0) + them.TienCoc,
       };
       for (const t of phieuThu) if (t.data().KhachHangId === id) moi = apPhieuThu(moi, t.data() as PhieuThuSo);
@@ -565,13 +602,12 @@ export const nhapCongNoDauKy = onCall(async (req) => {
   if (!Array.isArray(vao) || vao.length === 0) throw new HttpsError("invalid-argument", "Không có dòng nào.");
   if (vao.length > 300) throw new HttpsError("invalid-argument", "Tối đa 300 dòng mỗi lần.");
 
-  const sp = await db().collection("SanPham").get();
-  const spVo = new Set(sp.docs.filter((d) => d.data().CoVo === true).map((d) => d.id));
   const so = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 1e12;
+  // Vỏ chung: chỉ nhận khoá VO.
   const theoSp = (m: unknown): Record<string, number> => {
     const kq: Record<string, number> = {};
     for (const [k, v] of Object.entries((m ?? {}) as Record<string, unknown>)) {
-      if (!spVo.has(k)) throw new HttpsError("invalid-argument", "Có cột vỏ của sản phẩm không có vỏ.");
+      if (k !== VO) throw new HttpsError("invalid-argument", "Bảng đầu kỳ cũ (nợ vỏ theo từng sản phẩm) — tải lại app rồi dán lại.");
       if (!so(v)) throw new HttpsError("invalid-argument", "Số vỏ không hợp lệ.");
       if (v) kq[k] = v as number;
     }
@@ -591,8 +627,8 @@ export const nhapCongNoDauKy = onCall(async (req) => {
       const Ten = typeof x.Ten === "string" ? x.Ten.trim().slice(0, 120) : "";
       const sdt = typeof x.SoDienThoai === "string" && /^0\d{9}$/.test(x.SoDienThoai) ? x.SoDienThoai : null;
       if (!Ten) { kq.loi.push({ dong: stt, loi: "Thiếu tên." }); continue; }
-      if (![x.NoTien, x.TienCoc].every(so)) { kq.loi.push({ dong: stt, loi: "Số tiền không hợp lệ." }); continue; }
-      const moi: SoDauKy = { NoTien: x.NoTien as number, NoVo: theoSp(x.NoVo), CocVo: theoSp(x.CocVo), TienCoc: x.TienCoc as number };
+      if (!so(x.NoTien)) { kq.loi.push({ dong: stt, loi: "Số tiền không hợp lệ." }); continue; }
+      const moi: SoDauKy = { NoTien: x.NoTien as number, NoVo: theoSp(x.NoVo), CocVo: {}, TienCoc: 0 };
 
       const tim = timKhach({ Ten, SoDienThoai: sdt }, dsKh);
       if (tim && "nhieu" in tim) { kq.loi.push({ dong: stt, loi: `Có nhiều khách tên "${Ten}" — thêm SĐT để phân biệt.` }); continue; }
@@ -636,6 +672,8 @@ export const thuNoVanPhong = onCall(async (req) => {
     TienMat: req.data?.TienMat ?? 0, ChuyenKhoan: req.data?.ChuyenKhoan ?? 0,
     TraVo: req.data?.TraVo ?? {}, HoanCocVo: req.data?.HoanCocVo ?? {}, TienHoanCoc: req.data?.TienHoanCoc ?? 0,
   };
+  for (const m of [p.TraVo, p.HoanCocVo])
+    if (typeof m !== "object" || m === null || Object.values(m).some((v) => typeof v !== "number")) throw new HttpsError("invalid-argument", "Số vỏ không hợp lệ.");
   const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
   const ref = db().collection("PhieuThu").doc();
   await db().runTransaction(async (tx) => {

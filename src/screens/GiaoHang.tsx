@@ -23,6 +23,7 @@ import {
   type DongGiao,
   type VoGiao,
 } from '../../functions/src/giaoLogic'
+import { TEN_VO, VO, soCoVo } from '../../functions/src/vo'
 
 const so = (s: string | undefined) => {
   const n = docSo(s ?? '')
@@ -77,19 +78,15 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     .map((d) => ({ ...d, SoLuong: khongGiao ? 0 : so(sl[d.SanPhamId]), DonGia: gia[d.SanPhamId] !== undefined ? so(gia[d.SanPhamId]) : d.GiaDon }))
     .filter((d) => !taiCho || d.SoLuong > 0)
 
-  // ── Vỏ ─────────────────────────────────────────────────────────────
-  const [voThu, setVoThu] = useState<Record<string, string>>({})
-  /** Cách xử lý vỏ thiếu theo sản phẩm. */
-  const [cachVo, setCachVo] = useState<Record<string, 'no' | 'coc'>>({})
-  const vo: VoGiao[] = dong
-    .filter((d) => d.CoVo)
-    .map((d) => {
-      const thu = voThu[d.SanPhamId] !== undefined ? so(voThu[d.SanPhamId]) : d.SoLuong
-      const thieu = voThieu(d.SoLuong, thu)
-      const giaCoc = Number(spTheoId.get(d.SanPhamId)?.GiaCocVo ?? 0)
-      const coc = cachVo[d.SanPhamId] === 'coc' && giaCoc > 0
-      return { SanPhamId: d.SanPhamId, Ten: d.Ten, VoThu: thu, NoVo: coc ? 0 : thieu, CocVo: coc ? thieu : 0, GiaCocVo: giaCoc }
-    })
+  // ── Vỏ (chung mọi loại bình, không cọc — vo.ts) ───────────────────
+  // Một ô "vỏ rỗng thu về" cho cả lần giao; thiếu → khách nợ vỏ, dư → trừ nợ cũ.
+  const [voThuGo, setVoThuGo] = useState<string | undefined>(undefined)
+  const giaoCoVo = soCoVo(dong)
+  const voThuSo = voThuGo !== undefined ? so(voThuGo) : giaoCoVo
+  const coDongVo = dong.some((d) => d.CoVo)
+  const vo: VoGiao[] = coDongVo || voThuSo > 0
+    ? [{ SanPhamId: VO, Ten: TEN_VO, VoThu: voThuSo, NoVo: voThieu(giaoCoVo, voThuSo), CocVo: 0, GiaCocVo: 0 }]
+    : []
 
   // ── Tiền ───────────────────────────────────────────────────────────
   const can = phaiThu(dong, vo)
@@ -127,7 +124,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       ChuyenId: c.id, Ngay: c.Ngay, XeId: c.XeId, BienSo: c.BienSo, SoChuyen: c.SoChuyen,
       DonId: don?.id ?? null, TaiCho: taiCho,
       KhachHangId: don?.KhachHangId ?? kh?.id ?? null, TenKhach: tenKhach, DiaChi: don?.DiaChi ?? kh?.DiaChi ?? '',
-      Dong: dong, Vo: vo.filter((v) => dong.find((d) => d.SanPhamId === v.SanPhamId)!.SoLuong > 0 || v.VoThu > 0),
+      Dong: dong, Vo: vo.filter((v) => giaoCoVo > 0 || v.VoThu > 0),
       TT, TienHang: can - tienCoc(vo), TienCoc: tienCoc(vo), PhaiThu: can,
       KhongGiao: khongGiao,
       KhachBaoSai: !taiCho && khachBaoSai, KhachNoiDaDat: !taiCho && khachBaoSai ? khachNoi.trim() : null,
@@ -146,7 +143,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     xong(khongGiao ? `Đã ghi: không giao được cho ${tenKhach}.` : `Đã ghi giao ${tenKhach}.`)
   }
 
-  const coVo = vo.length > 0
+  const coVo = coDongVo
   return (
     <div className="form-giao">
       <h3>{taiCho ? 'Đơn tại chỗ' : `Giao: ${don!.TenKhach}`}</h3>
@@ -221,30 +218,12 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       {!khongGiao && coVo && (
         <div className="khoi-vo">
           <h3>Vỏ</h3>
-          {vo.map((v) => {
-            const d = dong.find((x) => x.SanPhamId === v.SanPhamId)!
-            const thieu = voThieu(d.SoLuong, v.VoThu)
-            return (
-              <div key={v.SanPhamId} className="dong-vo">
-                <label>{v.Ten}: vỏ rỗng thu về
-                  <input inputMode="numeric" aria-label={`Vỏ thu ${v.Ten}`} value={voThu[v.SanPhamId] ?? String(d.SoLuong)}
-                    onChange={(e) => setVoThu({ ...voThu, [v.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
-                </label>
-                {v.VoThu > d.SoLuong && <p className="ghi-chu">Thu dư {v.VoThu - d.SoLuong} vỏ — trừ vào nợ vỏ cũ của khách.</p>}
-                {thieu > 0 && (
-                  <div className="hang-nut nho">
-                    <button type="button" className={cachVo[v.SanPhamId] !== 'coc' ? '' : 'nut-vien'} onClick={() => setCachVo({ ...cachVo, [v.SanPhamId]: 'no' })}>
-                      Nợ {thieu} vỏ
-                    </button>
-                    <button type="button" disabled={!(v.GiaCocVo > 0)} className={cachVo[v.SanPhamId] === 'coc' ? '' : 'nut-vien'}
-                      onClick={() => setCachVo({ ...cachVo, [v.SanPhamId]: 'coc' })}>
-                      Thu cọc {v.GiaCocVo > 0 ? `${dinhDangSo(thieu * v.GiaCocVo)}đ` : '(chưa có giá cọc)'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )
-          })}
+          <label>Vỏ rỗng thu về <small className="ghi-chu">(giao {giaoCoVo} bình có vỏ · vỏ mọi loại bình đều được)</small>
+            <input inputMode="numeric" aria-label="Vỏ thu" value={voThuGo ?? String(giaoCoVo)}
+              onChange={(e) => setVoThuGo(e.target.value.replace(/\D/g, ''))} />
+          </label>
+          {voThuSo > giaoCoVo && <p className="ghi-chu">Thu dư {voThuSo - giaoCoVo} vỏ — trừ vào nợ vỏ cũ của khách.</p>}
+          {voThuSo < giaoCoVo && <p className="ghi-chu">Thiếu {giaoCoVo - voThuSo} vỏ → <strong>ghi nợ vỏ</strong> cho khách.</p>}
         </div>
       )}
 

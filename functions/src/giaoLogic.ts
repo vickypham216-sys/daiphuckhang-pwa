@@ -5,10 +5,15 @@
 //  - Tài xế ĐƯỢC giảm giá, bắt buộc lý do; Admin soát mỗi tối.
 //  - Giao ít hơn đơn: được, bắt buộc lý do (hàng còn trên xe).
 //  - Vỏ thiếu: tuỳ khách — NỢ VỎ hoặc THU CỌC, chọn mỗi lần giao.
+//    → 07/12/2026: VỎ CHUNG (vo.ts), KHÔNG CỌC. Phiếu mới có MỘT dòng vỏ
+//      SanPhamId = VO: thiếu = Σ giao hàng có vỏ − vỏ thu → ghi nợ hết.
+//      Phiếu cũ (một dòng vỏ mỗi sản phẩm, có thể có cọc) vẫn đọc/kiểm được.
 //  - Thu tiền: tiền mặt, chuyển khoản (QR; kế toán xác nhận), ghi nợ.
 //
 // PhieuGiao là SỔ GỐC, KHÔNG SỬA: tài xế ghi khi giao (kể cả mất sóng), máy
 // chủ cộng dồn công nợ / hàng trên xe ở bước kết thúc chuyến.
+
+import { VO, soCoVo } from './vo'
 
 export interface DongGiao {
   SanPhamId: string
@@ -85,7 +90,16 @@ export function kiemTraPhieuGiao(p: {
   }
   if (coGiamGia(p.Dong) && !p.LyDoGiamGia?.trim()) return 'Có giảm giá — cần ghi lý do.'
 
+  const voChung = p.Vo.filter((v) => v.SanPhamId === VO)
+  if (voChung.length && p.Vo.length > 1) return 'Phiếu chỉ có một dòng vỏ chung.'
+  for (const v of voChung) {
+    if (![v.VoThu, v.NoVo, v.CocVo].every(nguyen)) return 'Số vỏ phải là số nguyên không âm.'
+    if (v.CocVo > 0) return 'Không thu cọc vỏ — vỏ thiếu ghi nợ cho khách.'
+    const thieu = voThieu(soCoVo(p.Dong), v.VoThu)
+    if (v.NoVo !== thieu) return `Thiếu ${thieu} vỏ — phải ghi nợ vỏ ${thieu} (đang ${v.NoVo}).`
+  }
   for (const v of p.Vo) {
+    if (v.SanPhamId === VO) continue
     const d = p.Dong.find((x) => x.SanPhamId === v.SanPhamId)
     if (!d || !d.CoVo) return `${v.Ten}: sản phẩm này không có vỏ.`
     if (![v.VoThu, v.NoVo, v.CocVo].every(nguyen)) return `${v.Ten}: số vỏ phải là số nguyên không âm.`
