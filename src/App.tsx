@@ -138,6 +138,7 @@ const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
   { ten: 'Đối tác', muc: [
     { ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', icon: 'khach', man: 'khach' },
     { ten: 'Nhà cung cấp', mo: 'Nơi nhập hàng, đổi vỏ', icon: 'ncc', tim: 'ncc', man: 'ncc' },
+    { ten: 'Công nợ NCC', mo: 'Nợ tiền, nợ vỏ nhà cung cấp; trả tiền NCC', icon: 'noncc', tim: 'tra ncc nha cung cap no tien', man: 'ketoan', con: 'noncc' },
     { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', icon: 'congno', tim: 'thu nợ vỏ đầu kỳ', man: 'ketoan', con: 'no' },
   ] },
   { ten: 'Tiền', muc: [

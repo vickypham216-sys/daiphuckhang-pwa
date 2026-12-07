@@ -20,6 +20,7 @@ interface TonKho { Ten: string; CoVo: boolean; Day: number; VoRong: number }
 interface DongNhap { SanPhamId: string; Ten: string; DonVi: string; CoVo: boolean; SoLuong: number; DonGia: number | null; VoTra: number }
 interface PhieuNhap {
   Ngay: string; NCCId: string; TenNCC: string; Dong: DongNhap[]; TongTien: number; GhiChu: string | null; TenNguoiTao: string
+  TraTienMat?: number; TraChuyenKhoan?: number
   TaoLuc?: { toMillis(): number }; SoLanSua?: number; TenNguoiSua?: string; LyDoSua?: string
 }
 /** Thủ kho sửa/huỷ phiếu trong 7 ngày (khớp máy chủ: suaPhieuNhap). */
@@ -42,7 +43,9 @@ const soVao = (s: string) => {
 }
 
 // ── Nhập hàng ───────────────────────────────────────────────────────────
-function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phieuGan }: {
+function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phieuGan, laAdmin }: {
+  /** Admin: ghi được tiền đã trả NCC lúc nhập (07/12/2026). Thủ kho = ghi nợ hết. */
+  laAdmin: boolean
   sanPham: CoId<BanGhi>[]; ncc: CoId<BanGhi>[]; ton: Map<string, TonKho>; voKho: number; xong: (t: string) => void; huy: () => void
   /** Phiếu 30 ngày gần đây — để cảnh báo số / giá bất thường. */
   phieuGan: CoId<PhieuNhap>[]
@@ -63,6 +66,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
   const [vo, setVo] = useState<Record<string, string>>(() => theoSp((d) => String(d.VoTra)))
   const [ghiChu, setGhiChu] = useState(phieu?.GhiChu ?? '')
   const [lyDo, setLyDo] = useState('')
+  const [traTM, setTraTM] = useState(chuoiSo(phieu?.TraTienMat))
+  const [traCK, setTraCK] = useState(chuoiSo(phieu?.TraChuyenKhoan))
+  const tra = laAdmin ? { TraTienMat: soVao(traTM), TraChuyenKhoan: soVao(traCK) } : {}
+  const daTra = (tra.TraTienMat ?? 0) + (tra.TraChuyenKhoan ?? 0)
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
   // Bước xác nhận: xem tóm tắt trước khi ghi vào kho.
@@ -98,10 +105,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
     setBan(true)
     try {
       if (phieu) {
-        await goi('suaPhieuNhap', { PhieuId: phieu.id, NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: ghiChu, LyDo: lyDo })
+        await goi('suaPhieuNhap', { PhieuId: phieu.id, NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: ghiChu, LyDo: lyDo, ...tra })
         return xong('Đã sửa phiếu nhập — tồn kho và nợ vỏ NCC đã tính lại.')
       }
-      await goi('nhapHang', { NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: ghiChu })
+      await goi('nhapHang', { NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: ghiChu, ...tra })
       xong(`Đã nhập ${dong.map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ')}.`)
     } catch (e) {
       setLoi(loiMayChu(e))
@@ -147,6 +154,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
           )}
         </ul>
         {tong > 0 && <p className="xn-tong">Tổng tiền hàng <strong>{dinhDangSo(tong)}đ</strong></p>}
+        {laAdmin && <p className="ghi-chu">{daTra > 0
+          ? <>Trả NCC ngay: <strong>{[tra.TraTienMat ? `${dinhDangSo(tra.TraTienMat)}đ tiền mặt` : '', tra.TraChuyenKhoan ? `${dinhDangSo(tra.TraChuyenKhoan)}đ chuyển khoản` : ''].filter(Boolean).join(' + ')}</strong> (trừ sổ quỹ){tong > daTra && ` · ghi nợ ${dinhDangSo(tong - daTra)}đ`}</>
+          : 'Chưa trả tiền — ghi nợ NCC.'}</p>}
+        {laAdmin && tong > 0 && daTra > tong && <p className="xn-canh">⚠ Trả nhiều hơn tiền hàng {dinhDangSo(daTra - tong)}đ (trả cả nợ cũ?).</p>}
         {ghiChu.trim() && <p className="ghi-chu">Ghi chú: {ghiChu}</p>}
         {phieu && <p className="ghi-chu">Lý do sửa: {lyDo}</p>}
         {soCanhBao > 0 && <p className="xn-canh"><strong>Có {soCanhBao} điểm cần xem lại.</strong> Đúng rồi thì vẫn lưu được.</p>}
@@ -193,6 +204,14 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
       </div>
       <p className="ghi-chu">Vỏ rỗng trong kho: <strong>{dinhDangSo(voKho)}</strong> (vỏ chung mọi loại bình). Vỏ trả NCC tự điền bằng số nhập (đổi 1-1). Trả ít hơn → công ty nợ NCC thêm vỏ; trả nhiều hơn → bớt nợ vỏ.</p>
       {tong > 0 && <p>Tổng tiền hàng: <strong>{dinhDangSo(tong)}đ</strong></p>}
+      {laAdmin && (
+        <fieldset className="tra-ncc">
+          <legend>Đã trả NCC lúc nhập <small className="ghi-chu">(bỏ trống = ghi nợ; trả sau ở Công nợ NCC)</small></legend>
+          <label>Tiền mặt (két)<input inputMode="numeric" aria-label="Trả NCC tiền mặt" placeholder="0" value={traTM ? dinhDangSo(soVao(traTM)) : ''} onChange={(e) => setTraTM(e.target.value.replace(/\D/g, ''))} /></label>
+          <label>Chuyển khoản<input inputMode="numeric" aria-label="Trả NCC chuyển khoản" placeholder="0" value={traCK ? dinhDangSo(soVao(traCK)) : ''} onChange={(e) => setTraCK(e.target.value.replace(/\D/g, ''))} /></label>
+          {tong > 0 && <button type="button" className="nut-lien" onClick={() => { setTraTM(String(tong)); setTraCK('') }}>Trả đủ {dinhDangSo(tong)}đ tiền mặt</button>}
+        </fieldset>
+      )}
       <label>Ghi chú<textarea rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>
       {phieu && (
         <label>Lý do sửa *<input value={lyDo} placeholder="VD: nhập nhầm số lượng, thực tế 80 bình" onChange={(e) => setLyDo(e.target.value)} /></label>
@@ -319,7 +338,7 @@ export default function Kho({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; muc
       {(muc === 'ton' || muc === 'nhap') && duocNhap && !moNhap && !(dangSua && muc === 'nhap') && (
         <button onClick={() => { setMoNhap(true); setTin(null) }}>+ Nhập hàng</button>
       )}
-      {moNhap && <FormNhap sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
+      {moNhap && <FormNhap laAdmin={laAdmin} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
 
       {muc === 'ton' && !moNhap && (
         <TonKhoHienTai
@@ -332,7 +351,7 @@ export default function Kho({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; muc
       )}
 
       {dangSua && muc === 'nhap' && (
-        <FormNhap key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
+        <FormNhap laAdmin={laAdmin} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
       )}
       {muc === 'nhap' && !moNhap && !dangSua && (
         <section className="the the-rong">
@@ -352,7 +371,7 @@ export default function Kho({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; muc
                         {d.Ten}: nhập {d.SoLuong}{d.DonGia != null && ` × ${dinhDangSo(d.DonGia)}đ`}{d.CoVo && d.VoTra > 0 && ` · trả ${d.VoTra} vỏ`}
                       </p>
                     ))}
-                    {p.TongTien > 0 && <p>Tổng: <strong>{dinhDangSo(p.TongTien)}đ</strong></p>}
+                    {p.TongTien > 0 && <p>Tổng: <strong>{dinhDangSo(p.TongTien)}đ</strong>{(p.TraTienMat ?? 0) + (p.TraChuyenKhoan ?? 0) > 0 && <span className="ghi-chu"> · đã trả {dinhDangSo((p.TraTienMat ?? 0) + (p.TraChuyenKhoan ?? 0))}đ</span>}</p>}
                     {p.GhiChu && <p className="ghi-chu">Ghi chú: {p.GhiChu}</p>}
                     <p className="ghi-chu">Người nhập: {p.TenNguoiTao}</p>
                     {!!p.SoLanSua && <p className="ghi-chu">✎ Đã sửa {p.SoLanSua} lần · lần cuối: {p.TenNguoiSua} — {p.LyDoSua}</p>}

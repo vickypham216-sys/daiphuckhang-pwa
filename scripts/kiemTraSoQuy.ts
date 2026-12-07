@@ -56,4 +56,9 @@ assert.equal(ca.dong[ca.dong.length - 1].Ngay, '2026-12-05')
 // Kiểm quỹ: bỏ trống CK = không kiểm CK
 assert.deepEqual(tinhKiemQuy({ TienMat: 2400, ChuyenKhoan: null }, { TienMat: 2410, ChuyenKhoan: 2370 }),
   { DemTienMat: 2400, DemChuyenKhoan: 2370, TheoSoTienMat: 2410, TheoSoChuyenKhoan: 2370, ChenhLechTienMat: -10, ChenhLechChuyenKhoan: 0 })
+// Trả NCC: lúc nhập (TM + CK) và trả sau
+const ncc = dungSoQuy({ ...n, chuyen: [], giao: [], thu: [], chiPhi: [], kiem: [],
+  nhap: [{ id: 'n1', Ngay: '2026-12-06', TenNCC: 'Lavie', TraTienMat: 700, TraChuyenKhoan: 0 }, { id: 'n2', Ngay: '2026-12-06', TenNCC: 'Aqua' }],
+  traNCC: [{ id: 'r1', Ngay: '2026-12-07', TenNCC: 'Lavie', TienMat: 0, ChuyenKhoan: 400, GhiChu: 'trả nợ T11' }] })
+assert.deepEqual(ncc.map((x) => `${x.Ma}:${x.Quy}:${x.SoTien}:${x.DienGiai}`), ['n1:TienMat:-700:Lavie — trả lúc nhập hàng', 'r1:ChuyenKhoan:-400:Lavie · trả nợ T11'])
 console.log('kiemTraSoQuy: OK')
