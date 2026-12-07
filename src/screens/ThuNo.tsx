@@ -76,7 +76,7 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
     setBan(true)
     try {
       await goi('thuNoVanPhong', { ...p, KhachHangId: khId, GhiChu: ghiChu })
-      xong(`Đã thu nợ ${String(kh.Ten)}: ${tom}.`)
+      xong(`Đã thu nợ ${String(kh.Ten)}: ${tom}.${so(traVo) > 0 ? ` Đã cộng ${so(traVo)} vỏ vào kho.` : ''}`)
     } catch (e) {
       setLoi(loiMayChu(e))
       setBan(false)
@@ -113,6 +113,7 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
           {noVo > 0 && (
             <label>Thu vỏ nợ <small className="ghi-chu">(mọi loại bình)</small>
               <input inputMode="numeric" aria-label="Thu vỏ nợ" placeholder={`tối đa ${noVo}`} value={traVo} onChange={(e) => setTraVo(e.target.value.replace(/\D/g, ''))} />
+              {!c && <small className="ghi-chu">Vỏ thu ở văn phòng được cộng ngay vào vỏ rỗng trong kho — nhớ chuyển vỏ xuống kho.</small>}
             </label>
           )}
           <label>Ghi chú<input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>

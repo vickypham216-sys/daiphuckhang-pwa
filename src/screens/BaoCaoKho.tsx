@@ -44,6 +44,7 @@ const COT_KHO: DinhNghiaCot<DongKho>[] = [
   { ma: 'dauRong', ten: 'Vỏ rỗng đầu kỳ', lay: vo((d) => d.x.dauRong) },
   { ma: 'voTraNCC', ten: 'Vỏ trả NCC', lay: vo((d) => d.x.voTraNCC) },
   { ma: 'voVe', ten: 'Vỏ xe mang về', lay: vo((d) => d.x.voVe) },
+  { ma: 'voVanPhong', ten: 'Vỏ khách trả văn phòng', lay: vo((d) => d.x.voVanPhong) },
   { ma: 'dieuChinhRong', ten: 'Điều chỉnh (vỏ)', lay: vo((d) => d.x.dieuChinhRong) },
   { ma: 'cuoiRong', ten: 'Vỏ rỗng cuối kỳ', lay: vo((d) => d.x.cuoiRong) },
 ]
@@ -99,14 +100,16 @@ function ChiTietKho() {
     () => query(collection(db, 'DoiSoatChuyen'), where('Ngay', '>=', tu)), [tu])
   const { ds: dc } = useNghe<{ SanPhamId: string; Truoc: { Day: number; VoRong: number }; Sau: { Day: number; VoRong: number }; Luc?: Timestamp }>(
     () => query(collection(db, 'DieuChinhTon'), where('Luc', '>=', Timestamp.fromDate(new Date(tu + 'T00:00:00+07:00')))), [tu])
+  const { ds: thuVp } = useNghe<{ Ngay?: string; Nguon?: string; VoVaoKho?: number }>(
+    () => query(collection(db, 'PhieuThu'), where('Ngay', '>=', tu)), [tu])
 
   const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive').sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
   const tonMap = new Map((ton ?? []).map((t) => [t.id, t]))
   const bd = useMemo(() => bienDongTu(nhap ?? [], xuat ?? [], ds ?? [],
-    (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) }))), [nhap, xuat, ds, dc])
+    (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), thuVp ?? []), [nhap, xuat, ds, dc, thuVp])
   const dsKy = (ds ?? []).filter((d) => d.Ngay >= ky.tu && d.Ngay <= ky.den)
   const hh = haoHut(dsKy)
-  const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds
+  const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds || !thuVp
   const { cot, chon, luu } = useCot('tonkho', COT_KHO)
   // Hàng đầy theo sản phẩm (không tính vỏ); vỏ là MỘT số chung.
   const canHang = (id: string) => canVo(id, tonMap.get(id), xe ?? [], [], [])
@@ -177,6 +180,7 @@ function ChiTietKho() {
             <Dong nhan="Vỏ rỗng đầu kỳ" so={xVo.dauRong} dam />
             <Dong nhan="Trả nhà cung cấp" so={-xVo.voTraNCC} dau />
             <Dong nhan="Xe mang về" so={xVo.voVe} dau />
+            {xVo.voVanPhong !== 0 && <Dong nhan="Khách trả ở văn phòng" so={xVo.voVanPhong} dau />}
             {xVo.dieuChinhRong !== 0 && <Dong nhan="Điều chỉnh" so={xVo.dieuChinhRong} dau />}
             <Dong nhan="Vỏ rỗng cuối kỳ" so={xVo.cuoiRong} dam />
           </section>
