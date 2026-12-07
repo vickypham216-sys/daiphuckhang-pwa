@@ -218,6 +218,8 @@ service cloud.firestore {
         && (d.NhanVienId == null || (d.NhanVienId is string && n.GanVoi == 'nhanvien'))
         && (d.GhiChu == null || (d.GhiChu is string && d.GhiChu.size() <= 300))
         && (n.BatBuocGhiChu != true || (d.GhiChu is string && d.GhiChu.size() > 0))
+        // Sổ quỹ: chi từ quỹ nào. Phiếu cũ không có = tiền mặt.
+        && (!('HinhThuc' in d) || d.HinhThuc in ['TienMat', 'ChuyenKhoan'])
         && d.TaoBoi is string;
     }
     match /ChiPhi/{id} {
@@ -236,6 +238,28 @@ service cloud.firestore {
         && d.TrangThai in ['Active', 'Inactive']
         && d.GanVoi in ['xe', 'nhanvien', 'khong']
         && d.BatBuocGhiChu is bool;
+    }
+    // ── SỔ QUỸ (07/12/2026, theo Mia): không lưu số dư — app cộng từ chứng từ.
+    // SoQuy/DauKy: số dư đầu kỳ (Admin khai). KiemQuy: đếm thật vs sổ, chênh
+    // lệch thành dòng thu/chi. Phiếu kiểm quỹ là SỔ GỐC: không sửa, không xoá.
+    match /SoQuy/{id} {
+      allow read: if vaiTro() in ['Admin', 'KeToan'];
+      allow write: if laAdmin() && id == 'DauKy'
+        && request.resource.data.TienMat is int && request.resource.data.TienMat >= 0
+        && request.resource.data.ChuyenKhoan is int && request.resource.data.ChuyenKhoan >= 0
+        && request.resource.data.TuNgay is string && request.resource.data.TuNgay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    match /KiemQuy/{id} {
+      allow read: if vaiTro() in ['Admin', 'KeToan'];
+      allow create: if laAdmin()
+        && request.resource.data.Ngay is string && request.resource.data.Ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.DemTienMat is int && request.resource.data.DemTienMat >= 0
+        && request.resource.data.DemChuyenKhoan is int && request.resource.data.DemChuyenKhoan >= 0
+        && request.resource.data.TheoSoTienMat is int && request.resource.data.TheoSoChuyenKhoan is int
+        && request.resource.data.ChenhLechTienMat == request.resource.data.DemTienMat - request.resource.data.TheoSoTienMat
+        && request.resource.data.ChenhLechChuyenKhoan == request.resource.data.DemChuyenKhoan - request.resource.data.TheoSoChuyenKhoan
+        && request.resource.data.TaoBoi == request.auth.uid;
+      allow update, delete: if false;
     }
     match /DanhMucChiPhi/{ma} {
       allow read: if vaiTro() in ['Admin', 'KeToan'];

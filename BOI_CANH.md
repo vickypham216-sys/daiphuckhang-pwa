@@ -779,3 +779,12 @@ Vicky: *"làm danh mục chi phí như Mia"*. Nhóm chi phí chuyển từ mã n
 - Màn Quản trị → Hệ thống → Danh mục chi phí (`src/screens/DanhMucChiPhi.tsx`, KeToan muc `dmcp`): thêm (mã tự sinh từ tên, không dấu), đổi tên, ngưng / dùng lại; cột tháng này, từ đầu năm, số khoản, dùng lần cuối.
 - Rules: chỉ Admin ghi; Admin + Kế toán đọc; KHÔNG xoá; GanVoi + BatBuocGhiChu khoá sau khi tạo. `chiPhiHopLe` giờ đọc nhóm từ danh mục: nhóm phải tồn tại; phiếu mới / đổi nhóm thì nhóm phải đang dùng (sửa phiếu cũ của nhóm đã ngưng vẫn được); xe / nhân viên / ghi chú theo nhóm.
 - Danh mục trống → Admin bấm "Nạp 4 nhóm có sẵn" (Xang, SuaXe, Luong, Khac — đúng mã cũ nên phiếu cũ giữ tên nhóm). Chưa nạp thì KHÔNG ghi được chi phí (rules chặn).
+
+## Sổ quỹ (07/12/2026, theo Mia)
+Vicky: *"làm sổ quỹ như Mia"*. Màn Quản trị → Tiền → Sổ quỹ (Kế toán: tab Kế toán → Sổ quỹ). Logic `src/lib/soQuy.ts`, test `scripts/kiemTraSoQuy.ts`.
+- **Không lưu số dư** — cộng lại từ chứng từ mỗi lần mở: đầu kỳ + thu − chi. Hai quỹ: Tiền mặt (két), Chuyển khoản (tài khoản).
+- Nguồn: THU tiền mặt = `Chuyen.NopTien` đã nộp (đúng số kế toán đếm, ngày = lúc xác nhận) + PhieuThu văn phòng; THU CK = PhieuGiao / PhieuThu có CK **đã xác nhận**; CHI = ChiPhi theo `HinhThuc` (mới: Tiền mặt / Chuyển khoản; phiếu cũ = tiền mặt) + hoàn cọc vỏ văn phòng; KiemQuy chênh lệch (thừa = thu, thiếu = chi, mỗi quỹ một dòng).
+- `SoQuy/DauKy` {TienMat, ChuyenKhoan, TuNgay}: Admin khai; chưa khai thì màn cảnh báo, không cho kiểm quỹ. Chứng từ trước TuNgay không cộng.
+- `KiemQuy`: Admin ghi; rules kiểm ChenhLech = Dem − TheoSo; không sửa / xoá. Ô bỏ trống = không kiểm quỹ đó.
+- Admin + Kế toán xem; Thủ kho, Sales, tài xế không thấy.
+- **CHƯA CÓ:** tiền trả nhà cung cấp (phiếu nhập chưa ghi đã trả bao nhiêu, bằng gì) → kiểm quỹ sau mỗi đợt trả NCC sẽ báo THIẾU. Phiếu thu văn phòng trước 07/12 (không có `Ngay`) không vào sổ.
