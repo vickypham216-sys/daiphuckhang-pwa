@@ -16,8 +16,10 @@ import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/
 import { kiemTraNhanVienMoi, MAT_KHAU_TOI_THIEU } from "./nhanVienLogic";
 import { docTraTien, loiHuyCoTien } from "./traNccLogic";
 import { dungDongNhatKy, soSanh } from "./nhatKyLogic";
+import { tinhQuyen } from "./quyenLogic";
 import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Kho } from "./khoLogic";
-import { TEN_VO, VO, gopVo, tongVo } from "./vo";
+import { TEN_VO, VO, gopVo, tongVo, voMap } from "./vo";
+import { docYeuCau, tinhTatToan } from "./tatToanVoLogic";
 import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
@@ -47,15 +49,20 @@ async function batBuocLaAdmin(req: CallableRequest): Promise<string> {
   return uid;
 }
 
-/** Người gọi phải đang hoạt động và có một trong các vai trò. Trả {uid, HoTen}. */
-async function batBuocVaiTro(req: CallableRequest, vaiTro: string[]): Promise<{ uid: string; HoTen: string; VaiTro: string }> {
+/**
+ * Người gọi phải đang hoạt động và có quyền `ma` (ba tầng — quyenLogic.ts).
+ * Trả thêm `coQuyen` để hỏi các quyền khác trong cùng lần gọi.
+ */
+async function batBuocQuyen(req: CallableRequest, ma: string): Promise<{ uid: string; HoTen: string; VaiTro: string; coQuyen: (m: string) => boolean }> {
   const uid = req.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Chưa đăng nhập.");
   const hs = (await db().collection("NguoiDung").doc(uid).get()).data();
-  if (!hs || hs.TrangThai === "Inactive" || !vaiTro.includes(hs.VaiTro)) {
-    throw new HttpsError("permission-denied", "Tài khoản này không được làm việc này.");
-  }
-  return { uid, HoTen: String(hs.HoTen ?? ""), VaiTro: String(hs.VaiTro) };
+  const mau = hs?.VaiTro && hs.VaiTro !== "Admin" && !Array.isArray(hs.Quyen)
+    ? (await db().collection("VaiTro").doc(String(hs.VaiTro)).get()).data()?.Quyen
+    : null;
+  const q = tinhQuyen(hs, mau);
+  if (!q.ds.has(ma)) throw new HttpsError("permission-denied", "Tài khoản này chưa được giao việc này — nhờ Admin cấp quyền.");
+  return { uid, HoTen: String(hs?.HoTen ?? ""), VaiTro: String(hs?.VaiTro ?? ""), coQuyen: (m) => q.ds.has(m) };
 }
 
 const laNgay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -193,7 +200,7 @@ function ghiNoVoNcc(tx: Transaction, nccId: string, tenNcc: string, k: SoNoVoNcc
  * lúc thì Firestore chạy lại transaction, không cộng sai.
  */
 export const nhapHang = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin", "ThuKho"]);
+  const nguoi = await batBuocQuyen(req, "nhaphang");
   const nccId = req.data?.NCCId;
   if (typeof nccId !== "string" || !nccId) throw new HttpsError("invalid-argument", "Chưa chọn nhà cung cấp.");
   const ngay = req.data?.Ngay;
@@ -202,7 +209,7 @@ export const nhapHang = onCall(async (req) => {
   if (typeof dong === "string") throw new HttpsError("invalid-argument", dong);
   const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
   // Tiền trả NCC ngay lúc nhập (07/12/2026): chỉ Admin; Thủ kho = ghi nợ hết.
-  const tra = docTraTien(req.data, nguoi.VaiTro === "Admin");
+  const tra = docTraTien(req.data, nguoi.coQuyen("trancc"));
   if (typeof tra === "string") throw new HttpsError("invalid-argument", tra);
 
   const refPhieu = db().collection("PhieuNhap").doc();
@@ -247,7 +254,7 @@ const THU_KHO_SUA_TRONG_MS = 7 * 24 * 3600 * 1000;
  * (báo cáo XNT tự bỏ qua) + vết. Chặn nếu hàng của phiếu đã xuất đi.
  */
 export const suaPhieuNhap = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin", "ThuKho"]);
+  const nguoi = await batBuocQuyen(req, "nhaphang");
   const phieuId = req.data?.PhieuId;
   if (typeof phieuId !== "string" || !phieuId) throw new HttpsError("invalid-argument", "Thiếu phiếu nhập.");
   const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
@@ -264,8 +271,8 @@ export const suaPhieuNhap = onCall(async (req) => {
     moi = { NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "" };
   }
   const laAdmin = nguoi.VaiTro === "Admin";
-  // Tiền đã trả: Admin gửi thì ghi theo số mới; Thủ kho sửa thì GIỮ số cũ.
-  const coTra = laAdmin && !huy && (req.data?.TraTienMat !== undefined || req.data?.TraChuyenKhoan !== undefined);
+  // Tiền đã trả: người có quyền trả NCC gửi thì ghi theo số mới; người khác sửa thì GIỮ số cũ.
+  const coTra = nguoi.coQuyen("trancc") && !huy && (req.data?.TraTienMat !== undefined || req.data?.TraChuyenKhoan !== undefined);
   const traMoi = coTra ? docTraTien(req.data, true) : null;
   if (typeof traMoi === "string") throw new HttpsError("invalid-argument", traMoi);
 
@@ -338,7 +345,7 @@ export const suaPhieuNhap = onCall(async (req) => {
  * nào, ai, vì sao — không có vết thì sau này không truy được sai lệch.
  */
 export const datTonKho = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin"]);
+  const nguoi = await batBuocQuyen(req, "datton");
   const spId = req.data?.SanPhamId;
   const day = req.data?.Day;
   const voRong = req.data?.VoRong ?? 0;
@@ -382,7 +389,7 @@ export const datTonKho = onCall(async (req) => {
 // Một transaction: trừ hàng đầy, cộng vỏ còn dùng được, trừ vỏ rỗng hỏng,
 // ghi PhieuHuy (sổ gốc, không sửa). Xem huyLogic.ts.
 export const xuatHuy = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin"]);
+  const nguoi = await batBuocQuyen(req, "xuathuy");
   const ngay = req.data?.Ngay;
   if (!laNgay(ngay)) throw new HttpsError("invalid-argument", "Ngày huỷ không hợp lệ.");
   const p = docPhieuHuy(req.data);
@@ -418,7 +425,7 @@ export const xuatHuy = onCall(async (req) => {
 // Chuyến: LapKeHoach → (xuatKho) DaXuatKho → (nhanHang, tài xế) DangGiao.
 
 export const xuatKho = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin", "ThuKho"]);
+  const nguoi = await batBuocQuyen(req, "xuatkho");
   const chuyenId = req.data?.ChuyenId;
   if (typeof chuyenId !== "string" || !chuyenId) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
   const vao = docDongXuat(req.data?.Dong);
@@ -492,7 +499,7 @@ export const xuatKho = onCall(async (req) => {
  * PhieuXuatHuy để còn vết.
  */
 export const huyXuatKho = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin", "ThuKho"]);
+  const nguoi = await batBuocQuyen(req, "xuatkho");
   const chuyenId = req.data?.ChuyenId;
   const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
   if (typeof chuyenId !== "string" || !chuyenId) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
@@ -549,7 +556,7 @@ export const nhanHang = onCall(async (req) => {
 // chênh lệch, trả kho hoặc để lại trên xe, cộng công nợ khách, chốt chuyến.
 
 export const ketThucChuyen = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin", "ThuKho"]);
+  const nguoi = await batBuocQuyen(req, "xuatkho");
   const chuyenId = req.data?.ChuyenId;
   if (typeof chuyenId !== "string" || !chuyenId) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
   const deLai = req.data?.DeLai === true;
@@ -667,7 +674,7 @@ export const ketThucChuyen = onCall(async (req) => {
 // sinh qua chuyến. Mỗi lần ghi để lại vết DieuChinhCongNo.
 
 export const nhapCongNoDauKy = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin"]);
+  const nguoi = await batBuocQuyen(req, "dauky");
   const vao = req.data?.Dong;
   if (!Array.isArray(vao) || vao.length === 0) throw new HttpsError("invalid-argument", "Không có dòng nào.");
   if (vao.length > 300) throw new HttpsError("invalid-argument", "Tối đa 300 dòng mỗi lần.");
@@ -735,7 +742,7 @@ export const nhapCongNoDauKy = onCall(async (req) => {
 
 /** Kế toán / Admin thu nợ tại văn phòng — áp vào công nợ ngay. */
 export const thuNoVanPhong = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin", "KeToan"]);
+  const nguoi = await batBuocQuyen(req, "thuno");
   const khId = req.data?.KhachHangId;
   if (typeof khId !== "string" || !khId) throw new HttpsError("invalid-argument", "Thiếu khách.");
   const p: PhieuThuSo = {
@@ -778,7 +785,7 @@ export const thuNoVanPhong = onCall(async (req) => {
  * (không có trong danh sách) → chỉ đánh dấu, Admin xử lý.
  */
 export const xacNhanCK = onCall(async (req) => {
-  const nguoi = await batBuocVaiTro(req, ["Admin", "KeToan"]);
+  const nguoi = await batBuocQuyen(req, "thuno");
   const loai = req.data?.Loai;
   const id = req.data?.Id;
   const thay = req.data?.Thay === true;
@@ -799,4 +806,45 @@ export const xacNhanCK = onCall(async (req) => {
     }
   });
   return { ok: true };
+});
+
+// ── TẤT TOÁN VỎ (07/12/2026) — khách nghỉ: thu vỏ về kho, phần mất đền hoặc
+// xoá nợ. Một transaction: đọc nợ + kho, ghi phiếu, nợ vỏ về 0, nợ tiền +đền,
+// kho vỏ +số trả. Xem tatToanVoLogic.ts.
+export const tatToanVo = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "tattoanvo");
+  const y = docYeuCau(req.data);
+  if (typeof y === "string") throw new HttpsError("invalid-argument", y);
+  const ref = db().collection("PhieuTatToanVo").doc();
+  let kq: { VoTra: number; VoMat: number; TienDen: number } | null = null;
+  await db().runTransaction(async (tx) => {
+    const refCn = db().collection("CongNoKhach").doc(y.KhachHangId);
+    const refKh = db().collection("KhachHang").doc(y.KhachHangId);
+    const [cn, kh] = await Promise.all([tx.get(refCn), tx.get(refKh)]);
+    if (!cn.exists) throw new HttpsError("not-found", "Khách không có sổ công nợ.");
+    const no = cn.data()!;
+    const noVo = tongVo(no.NoVo);
+    const t = tinhTatToan(noVo, y);
+    if (typeof t === "string") throw new HttpsError("failed-precondition", t);
+    const voKho = t.VoTra > 0 ? await docVoKho(tx) : null;
+    const tenKhach = String(kh.data()?.Ten ?? no.TenKhach ?? "");
+    const noTien = Number(no.NoTien ?? 0);
+    tx.set(ref, {
+      Ngay: new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10),
+      KhachHangId: y.KhachHangId, TenKhach: tenKhach, NoVoTruoc: noVo, ...t,
+      XuLy: y.XuLy, DonGiaDen: y.DonGiaDen, NoTienTruoc: noTien, NoTienSau: noTien + t.TienDen,
+      CocCu: Number(no.TienCoc ?? 0), NgungKhach: y.NgungKhach && kh.exists, GhiChu: y.GhiChu || null,
+      TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp(),
+    });
+    // Ghi đè cả document: map NoVo phải mất mọi khoá (vỏ chung, dữ liệu cũ theo sản phẩm).
+    tx.set(refCn, { ...no, NoVo: voMap(0), NoTien: noTien + t.TienDen, CapNhat: FieldValue.serverTimestamp() });
+    if (voKho) ghiVoKho(tx, voKho, voKho.tong + t.VoTra);
+    if (y.NgungKhach && kh.exists && kh.data()?.TrangThai !== "Inactive") {
+      tx.update(refKh, { TrangThai: "Inactive", SuaLuc: FieldValue.serverTimestamp(), SuaBoi: nguoi.uid });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "trangthai", BoSuuTap: "KhachHang", MaDoiTuong: y.KhachHangId, TenDoiTuong: tenKhach,
+        MoTa: "Ngưng khách (tất toán vỏ)", ThayDoi: [{ Truong: "TrangThai", Cu: "Active", Moi: "Inactive" }] });
+    }
+    kq = t;
+  });
+  return { id: ref.id, ...kq! };
 });

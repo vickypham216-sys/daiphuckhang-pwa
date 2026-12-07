@@ -4,6 +4,7 @@
 // màn này chỉ đọc và gửi yêu cầu. Cần mạng.
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot, query, where, type Query, type CollectionReference } from 'firebase/firestore'
+import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { dinhDangSo, docSo } from '../lib/so'
@@ -291,17 +292,19 @@ function FormDatTon({ sp, ton, voKho, xong, huy }: { sp: CoId<BanGhi>; ton?: Ton
 }
 
 // ── Màn chính ───────────────────────────────────────────────────────────
-export default function Kho({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; mucBanDau?: string; chiMuc?: boolean }) {
-  const laAdmin = vaiTro === 'Admin'
-  const duocNhap = laAdmin || vaiTro === 'ThuKho'
-  const [muc, setMuc] = useState<'ton' | 'xuat' | 'nhap' | 'huy'>((mucBanDau as 'ton') ?? (duocNhap ? 'xuat' : 'ton'))
+export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?: boolean }) {
+  const { co, laAdmin } = useQuyen()
+  const duocNhap = co('nhaphang')
+  const duocXuat = co('xuatkho')
+  const traNcc = co('trancc')
+  const [muc, setMuc] = useState<'ton' | 'xuat' | 'nhap' | 'huy'>((mucBanDau as 'ton') ?? (duocXuat ? 'xuat' : 'ton'))
   const [moNhap, setMoNhap] = useState(false)
   const [datTon, setDatTon] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
   const [moPhieu, setMoPhieu] = useState<string | null>(null)
   const [suaPhieu, setSuaPhieu] = useState<string | null>(null)
   const [huyPhieu, setHuyPhieu] = useState<string | null>(null)
-  const duocSua = (p: PhieuNhap) => laAdmin || (vaiTro === 'ThuKho' && Date.now() - (p.TaoLuc?.toMillis() ?? Date.parse(p.Ngay + 'T00:00:00+07:00')) <= SUA_TRONG_MS)
+  const duocSua = (p: PhieuNhap) => laAdmin || (duocNhap && Date.now() - (p.TaoLuc?.toMillis() ?? Date.parse(p.Ngay + 'T00:00:00+07:00')) <= SUA_TRONG_MS)
 
   const { ds: spRaw } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
   const { ds: tonRaw } = useNghe<TonKho>(() => collection(db, 'TonKho'), [])
@@ -322,7 +325,7 @@ export default function Kho({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; muc
   return (
     <div className={'man' + (muc === 'ton' ? ' man-rong' : '')}>
       {!chiMuc && <div className="hang-nut nho">
-        {duocNhap && <button className={muc === 'xuat' ? '' : 'nut-vien'} onClick={() => setMuc('xuat')}>Xuất kho</button>}
+        {duocXuat && <button className={muc === 'xuat' ? '' : 'nut-vien'} onClick={() => setMuc('xuat')}>Xuất kho</button>}
         <button className={muc === 'ton' ? '' : 'nut-vien'} onClick={() => setMuc('ton')}>Tồn kho</button>
         <button className={muc === 'nhap' ? '' : 'nut-vien'} onClick={() => setMuc('nhap')}>Phiếu nhập</button>
         <button className={muc === 'huy' ? '' : 'nut-vien'} onClick={() => setMuc('huy')}>Xuất huỷ</button>
@@ -331,19 +334,19 @@ export default function Kho({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; muc
 
       {muc === 'xuat' && <XuatKho sanPham={sanPham} ton={ton} />}
       {muc === 'huy' && (
-        <XuatHuy laAdmin={laAdmin} voKho={voKho} tonDay={new Map([...ton].map(([k, t]) => [k, t.Day ?? 0]))}
+        <XuatHuy laAdmin={co('xuathuy')} voKho={voKho} tonDay={new Map([...ton].map(([k, t]) => [k, t.Day ?? 0]))}
           sanPham={sanPham.map((s) => ({ id: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? ''), CoVo: s.CoVo === true }))} />
       )}
 
       {(muc === 'ton' || muc === 'nhap') && duocNhap && !moNhap && !(dangSua && muc === 'nhap') && (
         <button onClick={() => { setMoNhap(true); setTin(null) }}>+ Nhập hàng</button>
       )}
-      {moNhap && <FormNhap laAdmin={laAdmin} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
+      {moNhap && <FormNhap laAdmin={traNcc} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
 
       {muc === 'ton' && !moNhap && (
         <TonKhoHienTai
-          goiY={laAdmin ? 'bấm một dòng (hoặc ô Vỏ rỗng) để đặt tồn / điều chỉnh sau kiểm kho' : undefined}
-          bam={laAdmin ? (id) => setDatTon(datTon === id ? null : id) : undefined}
+          goiY={co('datton') ? 'bấm một dòng (hoặc ô Vỏ rỗng) để đặt tồn / điều chỉnh sau kiểm kho' : undefined}
+          bam={co('datton') ? (id) => setDatTon(datTon === id ? null : id) : undefined}
           moRong={(id) => datTon !== id ? null : id === VO
             ? <FormDatTon sp={{ id: VO, Ten: TEN_VO } as CoId<BanGhi>} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />
             : sanPham.some((s) => s.id === id) && <FormDatTon sp={sanPham.find((s) => s.id === id)!} ton={ton.get(id)} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />}
@@ -351,7 +354,7 @@ export default function Kho({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; muc
       )}
 
       {dangSua && muc === 'nhap' && (
-        <FormNhap laAdmin={laAdmin} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
+        <FormNhap laAdmin={traNcc} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
       )}
       {muc === 'nhap' && !moNhap && !dangSua && (
         <section className="the the-rong">

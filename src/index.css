@@ -718,3 +718,18 @@ label > * { min-width: 0; }
 .nk-chi-tiet { padding: 0 4px 12px; overflow-x: auto; }
 .nk-chi-tiet td { overflow-wrap: anywhere; vertical-align: top; }
 .nk-cu { text-decoration: line-through; opacity: 0.7; }
+
+/* Phân quyền */
+.pq-bang { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
+.pq-nhom { border: 1px solid var(--vien-nhat); border-radius: 10px; padding: 8px 10px; margin: 0; min-width: 0; }
+.pq-nhom legend { font-weight: 600; padding: 0 4px; }
+.pq-o { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; min-height: 44px; cursor: pointer; }
+.pq-o input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.pq-o span { display: flex; flex-direction: column; }
+.pq-o small { color: var(--chu-phu); font-size: 0.8rem; }
+
+/* Tất toán vỏ */
+.tt-form { display: grid; gap: 10px; }
+.tt-xuly { border: 1px solid var(--vien-nhat); border-radius: 10px; padding: 8px 10px; margin: 0; display: grid; gap: 6px; }
+.tt-xuly legend { font-weight: 600; padding: 0 4px; }
+.tt-xem { margin: 0; }

@@ -804,3 +804,18 @@ Vicky: *"làm các phần còn thiếu khác trước đi"* (lãi lỗ: Vicky c�
 - Máy chủ ghi trong transaction: sửa / huỷ phiếu nhập, đặt tồn, huỷ phiếu xuất, ngưng / mở nhân viên, đặt lại mật khẩu (không ghi mật khẩu).
 - KHÔNG ghi: chứng từ mới; gán / gỡ đơn khỏi chuyến, đổi thứ tự (điều phối — vận hành hằng ngày, quá nhiều dòng); nhận tiền tài xế, xác nhận CK (đã mang tên người làm trên chứng từ). Không dùng trigger Firestore (vướng Eventarc, xem mục Nhân viên).
 - Sửa trên Firebase Console (Admin SDK / chủ project) KHÔNG để lại nhật ký — rules không áp cho Console.
+
+## Phân quyền chi tiết (07/12/2026, theo Mia)
+Vicky: *"làm tất toán vỏ và phân quyền chi tiết"*. Màn Quản trị › Hệ thống › Phân quyền (chỉ Admin). Logic + bảng mã quyền: `functions/src/quyenLogic.ts` (dùng chung app + functions).
+- **Ba tầng, trên đè dưới:** `NguoiDung.Quyen` (quyền riêng 1 người) → `VaiTro/{vai trò}.Quyen` (mẫu cả vai trò) → `MAC_DINH`. Mảng rỗng `[]` = không quyền gì; `null`/không có = rơi xuống tầng dưới. Tài khoản Inactive: không quyền. Admin luôn đủ quyền.
+- **Mặc định = đúng quyền trước 07/12** → deploy không ai mất / thêm quyền: DieuPhoi donhang,khach,dieuphoi · Sales donhang,khach · KeToan kho,ketoan,nhantien,thuno,baocao · ThuKho kho,nhaphang,xuatkho,baocao · TaiXe/PhuXe: không (việc trên đường đi theo chuyến được gán). `firestore.rules` có bản sao `macDinhQuyen` — test `quyenLogic.test.ts` đọc rules so với `MAC_DINH`, và mọi `coQuyen('x')` trong rules phải là mã có thật.
+- **Hiệu lực ở MÁY CHỦ:** rules `coQuyen()` (đọc NguoiDung + VaiTro mỗi request), functions `batBuocQuyen()`. App chỉ ẩn / hiện tab, nút theo `useQuyen().co`. Tab Quản trị hiện cho người không phải Admin khi họ được giao một mục không mở được từ tab của mình (vd Thủ kho được "Ghi chi phí").
+- **Chỉ Admin, không giao được:** Nhân viên, Phân quyền, Nhật ký thay đổi, Tài khoản nhận tiền, Số dư đầu kỳ sổ quỹ (ai có những quyền này tự nâng mình hoặc đổi nơi nhận tiền được). Sửa ngoài 7 ngày phiếu nhập: vẫn chỉ Admin.
+- Mọi lần đổi quyền (vai trò / từng người) bắt buộc kèm Nhật ký thay đổi ("Thêm quyền" / "Bỏ quyền").
+- **Biết trước:** quyền "Xem kho" đi kèm các việc kho chỉ do màn Phân quyền tự tick — rules không ép. App bản cũ còn trong cache có thể bị từ chối vài thao tác cho tới khi cập nhật. Console Firebase vượt qua mọi quyền.
+
+## Tất toán vỏ (07/12/2026)
+Khách **nghỉ hẳn** còn nợ vỏ. Màn Quản trị › Đối tác › Tất toán vỏ (= Kế toán › Tất toán vỏ). Quyền `tattoanvo` — mặc định CHỈ Admin. Logic `functions/src/tatToanVoLogic.ts`, function `tatToanVo` (1 transaction).
+- Nhập số vỏ khách trả lại (≤ nợ) → kho vỏ rỗng +, nợ vỏ về 0. Phần còn lại = vỏ mất, người làm CHỌN lúc tất toán: **Đền** (nhập đơn giá/vỏ, cộng vào NoTien, thu như nợ thường) hoặc **Xoá nợ** (bắt buộc ghi lý do). App KHÔNG đặt sẵn giá đền — chưa có quy định chung.
+- Tuỳ chọn ngưng khách (mặc định bật; ghi nhật ký). Khách còn cọc vỏ cũ: app chỉ cảnh báo, không hoàn cọc.
+- Lưu `PhieuTatToanVo` (không sửa / xoá; đọc: ketoan, tattoanvo, kho). Báo cáo XNT vỏ: VoTra cộng vào dòng "Khách trả ở văn phòng".

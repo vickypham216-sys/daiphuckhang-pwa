@@ -9,6 +9,8 @@ import SoQuy from './SoQuy'
 import CongNoNCC from './CongNoNCC'
 import { collection, doc, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
+import { useQuyen } from '../lib/quyen'
+import TatToanVo from './TatToanVo'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
@@ -130,7 +132,8 @@ function NopTien({ uid, tenToi }: { uid: string; tenToi: string }) {
 
 interface CongNo { TenKhach: string; NoTien: number; NoVo: Record<string, number>; CocVo: Record<string, number>; TienCoc: number }
 
-function CongNoKhach({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid: string; tenToi: string }) {
+function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
+  const { co } = useQuyen()
   const [moNhap, setMoNhap] = useState(false)
   const [thu, setThu] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
@@ -155,8 +158,8 @@ function CongNoKhach({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid: string; 
     <section className="the the-rong">
       {tin && <p className="tin-tot">{tin}</p>}
       <div className="hang-nut">
-        <button onClick={() => { setThu('moi'); setTin(null) }}>+ Thu nợ</button>
-        {laAdmin && <button className="nut-vien" onClick={() => setMoNhap(true)}>Nhập đầu kỳ (Excel)</button>}
+        {co('thuno') && <button onClick={() => { setThu('moi'); setTin(null) }}>+ Thu nợ</button>}
+        {co('dauky') && <button className="nut-vien" onClick={() => setMoNhap(true)}>Nhập đầu kỳ (Excel)</button>}
       </div>
       <h2>Công nợ khách ({coNo.length}) · nợ tiền {dinhDangSo(tong)}đ · nợ vỏ {dinhDangSo(tongNoVo)}</h2>
       {loi && <p className="loi">{loi}</p>}
@@ -165,7 +168,7 @@ function CongNoKhach({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid: string; 
         <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th>{coCoc && <th>Cọc (cũ)</th>}</tr></thead>
         <tbody>
           {coNo.map((c) => (
-            <tr key={c.id} className="bam-duoc" onClick={() => { setThu(c.id); setTin(null) }}>
+            <tr key={c.id} className={co('thuno') ? 'bam-duoc' : ''} onClick={() => { if (co('thuno')) { setThu(c.id); setTin(null) } }}>
               <td>{c.TenKhach}</td>
               <td>{dinhDangSo(c.NoTien)}</td>
               <td>{tongVo(c.NoVo) ? dinhDangSo(tongVo(c.NoVo)) : '—'}</td>
@@ -257,29 +260,42 @@ function TaiKhoanCK() {
   )
 }
 
-export default function KeToan({ uid, tenToi, laAdmin, mucBanDau, chiMuc }: { uid: string; tenToi: string; laAdmin: boolean; mucBanDau?: string; chiMuc?: boolean }) {
-  const [muc, setMuc] = useState<'tien' | 'ck' | 'no' | 'soat' | 'tk' | 'cp' | 'dmcp' | 'soquy' | 'noncc'>((mucBanDau as 'tien') ?? 'tien')
+type MucKT = 'tien' | 'ck' | 'no' | 'soat' | 'tk' | 'cp' | 'dmcp' | 'soquy' | 'noncc' | 'ttvo'
+
+export default function KeToan({ uid, tenToi, mucBanDau, chiMuc }: { uid: string; tenToi: string; mucBanDau?: string; chiMuc?: boolean }) {
+  const { co, laAdmin } = useQuyen()
+  // Mục con theo quyền — cùng điều kiện với mục tương ứng trong menu Quản trị (App.tsx NHOM_QT).
+  const nut: [MucKT, string, boolean][] = [
+    ['tien', 'Tiền mặt', co('nhantien')],
+    ['ck', 'Chuyển khoản', co('thuno')],
+    ['no', 'Công nợ', co('ketoan') || co('thuno') || co('dauky')],
+    ['soat', 'Soát giảm giá', co('ketoan')],
+    ['cp', 'Chi phí', co('ketoan') || co('chiphi')],
+    ['soquy', 'Sổ quỹ', co('ketoan') || co('kiemquy')],
+    ['noncc', 'Nợ NCC', co('ketoan') || co('trancc')],
+    ['ttvo', 'Tất toán vỏ', co('tattoanvo')],
+    ['tk', 'Tài khoản nhận CK', laAdmin],
+  ]
+  const duoc = (m: string) => m === 'dmcp' ? co('ketoan') || co('dmcp') : nut.some(([x, , c]) => x === m && c)
+  const [muc, setMuc] = useState<MucKT>(() => (mucBanDau && duoc(mucBanDau) ? mucBanDau : nut.find(([, , c]) => c)?.[0] ?? 'tien') as MucKT)
   return (
     <div className="man">
       {!chiMuc && <div className="hang-nut nho">
-        <button className={muc === 'tien' ? '' : 'nut-vien'} onClick={() => setMuc('tien')}>Tiền mặt</button>
-        <button className={muc === 'ck' ? '' : 'nut-vien'} onClick={() => setMuc('ck')}>Chuyển khoản</button>
-        <button className={muc === 'no' ? '' : 'nut-vien'} onClick={() => setMuc('no')}>Công nợ</button>
-        <button className={muc === 'soat' ? '' : 'nut-vien'} onClick={() => setMuc('soat')}>Soát giảm giá</button>
-        <button className={muc === 'cp' ? '' : 'nut-vien'} onClick={() => setMuc('cp')}>Chi phí</button>
-        <button className={muc === 'soquy' ? '' : 'nut-vien'} onClick={() => setMuc('soquy')}>Sổ quỹ</button>
-        <button className={muc === 'noncc' ? '' : 'nut-vien'} onClick={() => setMuc('noncc')}>Nợ NCC</button>
-        {laAdmin && <button className={muc === 'tk' ? '' : 'nut-vien'} onClick={() => setMuc('tk')}>Tài khoản nhận CK</button>}
+        {nut.filter(([, , c]) => c).map(([m, ten]) => (
+          <button key={m} className={muc === m ? '' : 'nut-vien'} onClick={() => setMuc(m)}>{ten}</button>
+        ))}
       </div>}
-      {muc === 'tien' && <NopTien uid={uid} tenToi={tenToi} />}
-      {muc === 'ck' && <ChuyenKhoan />}
-      {muc === 'no' && <CongNoKhach laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}
-      {muc === 'soat' && <SoatNgay />}
-      {muc === 'cp' && <ChiPhi laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}
+      {!duoc(muc) && <p className="ghi-chu">Tài khoản này chưa được giao mục này.</p>}
+      {muc === 'tien' && duoc(muc) && <NopTien uid={uid} tenToi={tenToi} />}
+      {muc === 'ck' && duoc(muc) && <ChuyenKhoan />}
+      {muc === 'no' && duoc(muc) && <CongNoKhach uid={uid} tenToi={tenToi} />}
+      {muc === 'soat' && duoc(muc) && <SoatNgay />}
+      {muc === 'cp' && duoc(muc) && <ChiPhi uid={uid} tenToi={tenToi} />}
       {muc === 'tk' && laAdmin && <TaiKhoanCK />}
-      {muc === 'dmcp' && <DanhMucChiPhi laAdmin={laAdmin} uid={uid} />}
-      {muc === 'noncc' && <CongNoNCC laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}
-      {muc === 'soquy' && <SoQuy laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}
+      {muc === 'dmcp' && duoc(muc) && <DanhMucChiPhi uid={uid} />}
+      {muc === 'noncc' && duoc(muc) && <CongNoNCC uid={uid} tenToi={tenToi} />}
+      {muc === 'soquy' && duoc(muc) && <SoQuy uid={uid} tenToi={tenToi} />}
+      {muc === 'ttvo' && duoc(muc) && <TatToanVo />}
     </div>
   )
 }

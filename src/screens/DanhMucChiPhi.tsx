@@ -8,8 +8,12 @@ import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import { TEN_GAN_VOI, kiemTraNhomMoi, maTuTen, thongKeNhom, xepNhom, type ChiPhi, type GanVoi, type NhomCP } from '../lib/chiPhi'
 import { ghiNhom, napNhomCoSan, useDanhMucChiPhi } from '../lib/dungChiPhi'
+import { useQuyen } from '../lib/quyen'
 
-export default function DanhMucChiPhi({ laAdmin, uid }: { laAdmin: boolean; uid: string }) {
+export default function DanhMucChiPhi({ uid }: { uid: string }) {
+  const { co } = useQuyen()
+  const laAdmin = co('dmcp') // thêm / đổi tên / ngưng nhóm
+  const napDuoc = co('dmcp') || co('chiphi')
   const { ds, loi: loiTai } = useDanhMucChiPhi()
   const homNay = ngayVN()
   const dauNam = homNay.slice(0, 4) + '-01-01', dauThang = homNay.slice(0, 7) + '-01'
@@ -34,8 +38,8 @@ export default function DanhMucChiPhi({ laAdmin, uid }: { laAdmin: boolean; uid:
       {loiTai && <p className="loi">{loiTai}</p>}
       {ds && ds.length === 0 && (
         <section className="the the-rong">
-          <p>Chưa có nhóm chi phí nào — màn <b>Chi phí</b> sẽ không ghi được.{laAdmin && ' Bấm nút dưới để nạp 4 nhóm có sẵn (Xăng, Sửa xe, Lương, Khác), rồi thêm bớt tuỳ ý.'}</p>
-          {laAdmin && <button disabled={ban} onClick={() => chay(() => napNhomCoSan(new Set(), uid), 'Đã nạp 4 nhóm có sẵn.')}>{ban ? 'Đang nạp…' : 'Nạp 4 nhóm có sẵn'}</button>}
+          <p>Chưa có nhóm chi phí nào — màn <b>Chi phí</b> sẽ không ghi được.{napDuoc && ' Bấm nút dưới để nạp 4 nhóm có sẵn (Xăng, Sửa xe, Lương, Khác), rồi thêm bớt tuỳ ý.'}</p>
+          {napDuoc && <button disabled={ban} onClick={() => chay(() => napNhomCoSan(new Set(), uid), 'Đã nạp 4 nhóm có sẵn.')}>{ban ? 'Đang nạp…' : 'Nạp 4 nhóm có sẵn'}</button>}
         </section>
       )}
       {laAdmin && !moThem && ds && ds.length > 0 && <button onClick={() => { setMoThem(true); setTin(null) }}>+ Thêm nhóm chi phí</button>}

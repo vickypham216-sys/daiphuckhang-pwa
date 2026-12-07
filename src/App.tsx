@@ -5,6 +5,8 @@ import { dangNhap, dangXuat, guiEmailDatLaiMatKhau, usePhienDangNhap } from './l
 import { DUOI_EMAIL_NOI_BO, emailDangNhap } from '../functions/src/nhanVienLogic'
 import NhanVien from './screens/NhanVien'
 import NhatKyThayDoi from './screens/NhatKyThayDoi'
+import PhanQuyen from './screens/PhanQuyen'
+import { CungCapQuyen, useTinhQuyen } from './lib/quyen'
 import DanhMuc from './screens/DanhMuc'
 import DonHang from './screens/DonHang'
 import DieuPhoi from './screens/DieuPhoi'
@@ -115,59 +117,63 @@ function ThongBao({ tieuDe, noiDung }: { tieuDe: string; noiDung: string }) {
   )
 }
 
-type Man = 'trangchu' | 'danhmuc' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kho' | 'dieuphoi' | 'donhang' | 'khach' | 'sanpham' | 'xe' | 'nhanvien' | 'nhatky'
+type Man = 'trangchu' | 'danhmuc' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kho' | 'dieuphoi' | 'donhang' | 'khach' | 'sanpham' | 'xe' | 'nhanvien' | 'nhatky' | 'phanquyen'
 
 // QUẢN TRỊ (Admin, 07/12/2026 — đổi tên từ "Danh mục", sắp theo nhóm như menu
 // Quản trị của Mia Water). Mỗi mục mở một màn đã có: màn con của Quản trị
 // (danh mục, báo cáo) có nút "‹ Quản trị"; mục thuộc tab khác (Kho, Kế toán,
 // Đơn hàng) thì nhảy sang tab đó, mở đúng mục con. Kế toán, Thủ kho không có
 // Quản trị nên vẫn giữ tab Báo cáo riêng.
-type MucQT = { ten: string; mo: string; icon: string; tim?: string; man: Man; con?: string }
+// q: quyền cần (một trong các mã; 'admin' = chỉ Admin). Người không phải Admin
+// thấy tab Quản trị khi có ít nhất một mục KHÔNG mở được từ tab của họ.
+type MucQT = { ten: string; mo: string; icon: string; tim?: string; man: Man; con?: string; q: string[] }
 const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
   { ten: 'Bán hàng', muc: [
-    { ten: 'Đơn đặt hàng', mo: 'Lên đơn, sửa, huỷ đơn', icon: 'donhang', man: 'donhang' },
-    { ten: 'Hoá đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', icon: 'hoadon', tim: 'bill phiếu giao', man: 'baocao', con: 'hd' },
-    { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu trong ngày', icon: 'giamgia', man: 'ketoan', con: 'soat' },
+    { ten: 'Đơn đặt hàng', mo: 'Lên đơn, sửa, huỷ đơn', icon: 'donhang', man: 'donhang', q: ['donhang'] },
+    { ten: 'Hoá đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', icon: 'hoadon', tim: 'bill phiếu giao', man: 'baocao', con: 'hd', q: ['baocao'] },
+    { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu trong ngày', icon: 'giamgia', man: 'ketoan', con: 'soat', q: ['ketoan'] },
   ] },
   { ten: 'Hàng hoá', muc: [
-    { ten: 'Sản phẩm', mo: 'Đơn vị, giá bán, có vỏ', icon: 'sanpham', tim: 'mặt hàng giá', man: 'sanpham' },
-    { ten: 'Tồn kho', mo: 'Còn bao nhiêu, trên xe, có thể bán; đặt tồn đầu kỳ', icon: 'kho', tim: 'kiểm kho vỏ rỗng đầu kỳ', man: 'kho', con: 'ton' },
-    { ten: 'Nhập hàng', mo: 'Phiếu nhập NCC, trả vỏ, sửa / huỷ phiếu', icon: 'nhaphang', tim: 'phiếu nhập', man: 'kho', con: 'nhap' },
-    { ten: 'Xuất kho', mo: 'Xuất lên xe theo chuyến, chốt chuyến', icon: 'xuatkho', tim: 'chốt chuyến đối soát', man: 'kho', con: 'xuat' },
-    { ten: 'Xuất huỷ / vỡ', mo: 'Hàng vỡ, hỏng, hết hạn; vỏ rỗng hỏng', icon: 'thungrac', tim: 'huy vo hong het han', man: 'kho', con: 'huy' },
+    { ten: 'Sản phẩm', mo: 'Đơn vị, giá bán, có vỏ', icon: 'sanpham', tim: 'mặt hàng giá', man: 'sanpham', q: ['sanpham'] },
+    { ten: 'Tồn kho', mo: 'Còn bao nhiêu, trên xe, có thể bán; đặt tồn đầu kỳ', icon: 'kho', tim: 'kiểm kho vỏ rỗng đầu kỳ', man: 'kho', con: 'ton', q: ['kho'] },
+    { ten: 'Nhập hàng', mo: 'Phiếu nhập NCC, trả vỏ, sửa / huỷ phiếu', icon: 'nhaphang', tim: 'phiếu nhập', man: 'kho', con: 'nhap', q: ['kho'] },
+    { ten: 'Xuất kho', mo: 'Xuất lên xe theo chuyến, chốt chuyến', icon: 'xuatkho', tim: 'chốt chuyến đối soát', man: 'kho', con: 'xuat', q: ['xuatkho'] },
+    { ten: 'Xuất huỷ / vỡ', mo: 'Hàng vỡ, hỏng, hết hạn; vỏ rỗng hỏng', icon: 'thungrac', tim: 'huy vo hong het han', man: 'kho', con: 'huy', q: ['kho'] },
   ] },
   { ten: 'Đối tác', muc: [
-    { ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', icon: 'khach', man: 'khach' },
-    { ten: 'Nhà cung cấp', mo: 'Nơi nhập hàng, đổi vỏ', icon: 'ncc', tim: 'ncc', man: 'ncc' },
-    { ten: 'Công nợ NCC', mo: 'Nợ tiền, nợ vỏ nhà cung cấp; trả tiền NCC', icon: 'noncc', tim: 'tra ncc nha cung cap no tien', man: 'ketoan', con: 'noncc' },
-    { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', icon: 'congno', tim: 'thu nợ vỏ đầu kỳ', man: 'ketoan', con: 'no' },
+    { ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', icon: 'khach', man: 'khach', q: ['khach'] },
+    { ten: 'Nhà cung cấp', mo: 'Nơi nhập hàng, đổi vỏ', icon: 'ncc', tim: 'ncc', man: 'ncc', q: ['ncc'] },
+    { ten: 'Công nợ NCC', mo: 'Nợ tiền, nợ vỏ nhà cung cấp; trả tiền NCC', icon: 'noncc', tim: 'tra ncc nha cung cap no tien', man: 'ketoan', con: 'noncc', q: ['ketoan', 'trancc'] },
+    { ten: 'Tất toán vỏ', mo: 'Khách nghỉ: thu vỏ về, đền hoặc xoá nợ vỏ', icon: 'hopvo', tim: 'khach nghi dong so vo mat den vo', man: 'ketoan', con: 'ttvo', q: ['tattoanvo'] },
+    { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', icon: 'congno', tim: 'thu nợ vỏ đầu kỳ', man: 'ketoan', con: 'no', q: ['ketoan', 'thuno', 'dauky'] },
   ] },
   { ten: 'Tiền', muc: [
-    { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', icon: 'tienmat', tim: 'nộp tiền mặt quỹ', man: 'ketoan', con: 'tien' },
-    { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', icon: 'chuyenkhoan', tim: 'ck ngân hàng', man: 'ketoan', con: 'ck' },
-    { ten: 'Sổ quỹ', mo: 'Thu chi tiền mặt, chuyển khoản; kiểm quỹ', icon: 'soquy', tim: 'quy ket tien mat kiem quy ton quy dau ky', man: 'ketoan', con: 'soquy' },
-    { ten: 'Chi phí', mo: 'Xăng, sửa xe, lương, khác', icon: 'chiphi', tim: 'xang sua xe luong chi dien thue khac', man: 'ketoan', con: 'cp' },
+    { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', icon: 'tienmat', tim: 'nộp tiền mặt quỹ', man: 'ketoan', con: 'tien', q: ['nhantien'] },
+    { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', icon: 'chuyenkhoan', tim: 'ck ngân hàng', man: 'ketoan', con: 'ck', q: ['thuno'] },
+    { ten: 'Sổ quỹ', mo: 'Thu chi tiền mặt, chuyển khoản; kiểm quỹ', icon: 'soquy', tim: 'quy ket tien mat kiem quy ton quy dau ky', man: 'ketoan', con: 'soquy', q: ['ketoan', 'kiemquy'] },
+    { ten: 'Chi phí', mo: 'Xăng, sửa xe, lương, khác', icon: 'chiphi', tim: 'xang sua xe luong chi dien thue khac', man: 'ketoan', con: 'cp', q: ['ketoan', 'chiphi'] },
   ] },
   { ten: 'Báo cáo', muc: [
-    { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'doanhthu', man: 'baocao', con: 'dt' },
-    { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', icon: 'baocao', tim: 'khách ngủ nợ vỏ', man: 'baocao', con: 'khach' },
-    { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn theo kỳ, cân vỏ, hao hụt', icon: 'hopvo', tim: 'xnt hao hụt', man: 'baocao', con: 'kho' },
+    { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'doanhthu', man: 'baocao', con: 'dt', q: ['baocao'] },
+    { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', icon: 'baocao', tim: 'khách ngủ nợ vỏ', man: 'baocao', con: 'khach', q: ['baocao'] },
+    { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn theo kỳ, cân vỏ, hao hụt', icon: 'hopvo', tim: 'xnt hao hụt', man: 'baocao', con: 'kho', q: ['baocao'] },
   ] },
   { ten: 'Hệ thống', muc: [
-    { ten: 'Nhân viên', mo: 'Tài khoản, vai trò, mật khẩu', icon: 'nhanvien', tim: 'người dùng tài khoản quyền', man: 'nhanvien' },
-    { ten: 'Nhật ký thay đổi', mo: 'Ai sửa, huỷ, xoá gì — lúc nào, từ gì thành gì', icon: 'nhatky', tim: 'change log lich su sua audit truy vet', man: 'nhatky' },
-    { ten: 'Xe', mo: 'Biển số, sức chở', icon: 'xe', man: 'xe' },
-    { ten: 'Danh mục chi phí', mo: 'Thêm, đổi tên, ngưng nhóm chi phí', icon: 'danhmuc', tim: 'nhom chi phi xang luong', man: 'ketoan', con: 'dmcp' },
-    { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', icon: 'nganhang', tim: 'qr ngân hàng', man: 'ketoan', con: 'tk' },
+    { ten: 'Nhân viên', mo: 'Tài khoản, vai trò, mật khẩu', icon: 'nhanvien', tim: 'người dùng tài khoản quyền', man: 'nhanvien', q: ['admin'] },
+    { ten: 'Phân quyền', mo: 'Mỗi vai trò, mỗi người được làm gì', icon: 'khoa', tim: 'quyen vai tro cap quyen han che', man: 'phanquyen', q: ['admin'] },
+    { ten: 'Nhật ký thay đổi', mo: 'Ai sửa, huỷ, xoá gì — lúc nào, từ gì thành gì', icon: 'nhatky', tim: 'change log lich su sua audit truy vet', man: 'nhatky', q: ['admin'] },
+    { ten: 'Xe', mo: 'Biển số, sức chở', icon: 'xe', man: 'xe', q: ['xe'] },
+    { ten: 'Danh mục chi phí', mo: 'Thêm, đổi tên, ngưng nhóm chi phí', icon: 'danhmuc', tim: 'nhom chi phi xang luong', man: 'ketoan', con: 'dmcp', q: ['ketoan', 'dmcp'] },
+    { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', icon: 'nganhang', tim: 'qr ngân hàng', man: 'ketoan', con: 'tk', q: ['admin'] },
   ] },
 ]
 const boDau = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
 /** Menu Quản trị (Admin). */
-function MenuQuanTri({ mo }: { mo: (m: MucQT) => void }) {
+function MenuQuanTri({ mo, duoc }: { mo: (m: MucQT) => void; duoc: (m: MucQT) => boolean }) {
   const [tim, setTim] = useState('')
   const q = boDau(tim.trim())
-  const nhom = NHOM_QT.map((n) => ({ ...n, muc: n.muc.filter((m) => !q || boDau(`${m.ten} ${m.mo} ${m.tim ?? ''}`).includes(q)) })).filter((n) => n.muc.length)
+  const nhom = NHOM_QT.map((n) => ({ ...n, muc: n.muc.filter((m) => duoc(m) && (!q || boDau(`${m.ten} ${m.mo} ${m.tim ?? ''}`).includes(q))) })).filter((n) => n.muc.length)
   return (
     <div className="man man-rong qt">
       <div className="qt-tim">
@@ -217,6 +223,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-giaodien', vaiTroHs === 'TaiXe' || vaiTroHs === 'PhuXe' ? 'taixe' : 'admin')
   }, [vaiTroHs])
+  const quyen = useTinhQuyen(phien.hoSo)
 
   if (phien.dangTai)
     return (
@@ -235,32 +242,36 @@ export default function App() {
     return <ThongBao tieuDe="Tài khoản đã ngưng" noiDung="Liên hệ Admin nếu đây là nhầm lẫn." />
 
   const vaiTro = phien.hoSo.VaiTro
-  const laAdmin = vaiTro === 'Admin'
-  // Tab theo vai trò. Khách hàng: Sales, Điều phối cũng thêm/sửa được — họ là
-  // người gặp khách mới. Xe, Sản phẩm (giá): chỉ Admin.
-  // Tài xế / phụ xe: không có Trang chủ — mở app là vào thẳng chuyến của mình
-  // (MIA: app tài xế càng ít tab càng tốt).
+  const { laAdmin, co } = quyen
+  const laTaiXe = vaiTro === 'TaiXe' || vaiTro === 'PhuXe'
+  // Tab theo QUYỀN (phân quyền chi tiết, 07/12/2026) — mặc định ra đúng bộ tab
+  // cũ của từng vai trò. Tài xế / phụ xe: không có Tổng quan — mở app là vào
+  // thẳng chuyến của mình. Admin: Báo cáo, Khách hàng nằm trong Quản trị.
   const tab: { ma: Man; ten: string; icon: string }[] = [
-    ...(vaiTro === 'TaiXe' || vaiTro === 'PhuXe' ? [] : [{ ma: 'trangchu' as Man, ten: 'Tổng quan', icon: 'trangchu' }]),
-    ...(laAdmin || vaiTro === 'DieuPhoi' ? [{ ma: 'dieuphoi' as Man, ten: 'Điều phối', icon: 'dieuphoi' }] : []),
-    ...(vaiTro === 'TaiXe' || vaiTro === 'PhuXe' ? [{ ma: 'chuyen' as Man, ten: 'Chuyến của tôi', icon: 'chuyen' }] : []),
-    ...(laAdmin || vaiTro === 'Sales' || vaiTro === 'DieuPhoi' ? [{ ma: 'donhang' as Man, ten: 'Đơn hàng', icon: 'donhang' }] : []),
-    ...(laAdmin || vaiTro === 'ThuKho' || vaiTro === 'KeToan' ? [{ ma: 'kho' as Man, ten: 'Kho', icon: 'kho' }] : []),
-    ...(laAdmin || vaiTro === 'KeToan' ? [{ ma: 'ketoan' as Man, ten: 'Kế toán', icon: 'ketoan' }] : []),
-    ...(vaiTro === 'KeToan' || vaiTro === 'ThuKho' ? [{ ma: 'baocao' as Man, ten: 'Báo cáo', icon: 'baocao' }] : []),
-    ...(vaiTro === 'Sales' || vaiTro === 'DieuPhoi' ? [{ ma: 'khach' as Man, ten: 'Khách hàng', icon: 'khach' }] : []),
-    ...(laAdmin ? [{ ma: 'danhmuc' as Man, ten: 'Quản trị', icon: 'danhmuc' }] : []),
+    ...(laTaiXe ? [] : [{ ma: 'trangchu' as Man, ten: 'Tổng quan', icon: 'trangchu' }]),
+    ...(co('dieuphoi') ? [{ ma: 'dieuphoi' as Man, ten: 'Điều phối', icon: 'dieuphoi' }] : []),
+    ...(laTaiXe ? [{ ma: 'chuyen' as Man, ten: 'Chuyến của tôi', icon: 'chuyen' }] : []),
+    ...(co('donhang') ? [{ ma: 'donhang' as Man, ten: 'Đơn hàng', icon: 'donhang' }] : []),
+    ...(co('kho') ? [{ ma: 'kho' as Man, ten: 'Kho', icon: 'kho' }] : []),
+    ...(co('ketoan') || co('nhantien') || co('thuno') ? [{ ma: 'ketoan' as Man, ten: 'Kế toán', icon: 'ketoan' }] : []),
+    ...(!laAdmin && co('baocao') ? [{ ma: 'baocao' as Man, ten: 'Báo cáo', icon: 'baocao' }] : []),
+    ...(!laAdmin && co('khach') ? [{ ma: 'khach' as Man, ten: 'Khách hàng', icon: 'khach' }] : []),
   ]
-  // Màn con của Quản trị (Admin, gồm cả Báo cáo): không có nút riêng trên dải tab — nút
-  // "Quản trị" sáng khi đang ở đó, và có "‹ Quản trị" để quay về.
-  const conDanhMuc: Man[] = ['baocao', 'khach', 'sanpham', 'xe', 'nhanvien', 'ncc', 'nhatky']
-  const trongDanhMuc = laAdmin && man != null && (qt != null || conDanhMuc.includes(man))
+  const duocMuc = (m: MucQT) => m.q.some((x) => (x === 'admin' ? laAdmin : co(x)))
+  // Quản trị: Admin luôn có; người khác có khi được giao một mục KHÔNG mở được từ tab của mình.
+  const coQT = laAdmin || NHOM_QT.some((n) => n.muc.some((m) => duocMuc(m) && !tab.some((t) => t.ma === m.man)))
+  if (coQT) tab.push({ ma: 'danhmuc', ten: 'Quản trị', icon: 'danhmuc' })
+  // Màn con của Quản trị: không có nút riêng trên dải tab — nút "Quản trị"
+  // sáng khi đang ở đó, và có "‹ Quản trị" để quay về.
+  const conDanhMuc: Man[] = ['baocao', 'khach', 'sanpham', 'xe', 'nhanvien', 'ncc', 'nhatky', 'phanquyen']
+  const trongDanhMuc = coQT && man != null && (qt != null || (conDanhMuc.includes(man) && !tab.some((t) => t.ma === man)))
   const chiMuc = trongDanhMuc && qt != null
-  const manMacDinh: Man = vaiTro === 'TaiXe' || vaiTro === 'PhuXe' ? 'chuyen' : 'trangchu'
+  const manMacDinh: Man = laTaiXe ? 'chuyen' : 'trangchu'
   const manHien: Man = man && (tab.some((t) => t.ma === man) || trongDanhMuc) ? man : manMacDinh
   const nutSang: Man = trongDanhMuc ? 'danhmuc' : manHien
 
   return (
+    <CungCapQuyen q={quyen}>
     <div className="app">
       <header className="app-header">
         <div className="app-header-row">
@@ -310,35 +321,38 @@ export default function App() {
       )}
       <main className={'noi-dung' + (tab.length > 1 ? ' co-tabbar' : '')}>
         {manHien === 'baocao' ? (
-          <BaoCao key={'bc' + lanDi} vaiTro={vaiTro} mucBanDau={mucDi} chiMuc={chiMuc} />
+          <BaoCao key={'bc' + lanDi} mucBanDau={mucDi} chiMuc={chiMuc} />
         ) : manHien === 'ketoan' ? (
-          <KeToan key={'kt' + lanDi} uid={phien.uid} tenToi={phien.hoSo.HoTen} laAdmin={laAdmin} mucBanDau={mucDi} chiMuc={chiMuc} />
+          <KeToan key={'kt' + lanDi} uid={phien.uid} tenToi={phien.hoSo.HoTen} mucBanDau={mucDi} chiMuc={chiMuc} />
         ) : manHien === 'chuyen' ? (
           <ChuyenCuaToi uid={phien.uid} tenToi={phien.hoSo.HoTen} />
         ) : manHien === 'kho' ? (
-          <Kho key={'kho' + lanDi} vaiTro={vaiTro} mucBanDau={mucDi} chiMuc={chiMuc} />
+          <Kho key={'kho' + lanDi} mucBanDau={mucDi} chiMuc={chiMuc} />
         ) : manHien === 'dieuphoi' ? (
           <DieuPhoi uid={phien.uid} />
         ) : manHien === 'donhang' ? (
-          <DonHang uid={phien.uid} tenToi={phien.hoSo.HoTen} duocGan={laAdmin || vaiTro === 'DieuPhoi'} />
+          <DonHang uid={phien.uid} tenToi={phien.hoSo.HoTen} duocGan={co('dieuphoi')} />
         ) : manHien === 'nhanvien' ? (
           <NhanVien uidToi={phien.uid} emailToi={phien.email} />
+        ) : manHien === 'phanquyen' ? (
+          <PhanQuyen />
         ) : manHien === 'nhatky' ? (
           <NhatKyThayDoi />
         ) : manHien === 'xe' ? (
-          <DanhMuc key="xe" ch={XE} uid={phien.uid} duocSua={laAdmin} />
+          <DanhMuc key="xe" ch={XE} uid={phien.uid} duocSua={co('xe')} />
         ) : manHien === 'sanpham' ? (
-          <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={laAdmin} />
+          <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={co('sanpham')} />
         ) : manHien === 'danhmuc' ? (
-          <MenuQuanTri mo={moQT} />
+          <MenuQuanTri mo={moQT} duoc={duocMuc} />
         ) : manHien === 'ncc' ? (
-          <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={laAdmin} />
+          <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={co('ncc')} />
         ) : manHien === 'khach' ? (
-          <DanhMuc key="kh" ch={KHACH_HANG} uid={phien.uid} duocSua />
+          <DanhMuc key="kh" ch={KHACH_HANG} uid={phien.uid} duocSua={co('khach')} />
         ) : (
-          <TongQuan vaiTro={vaiTro} di={di} />
+          <TongQuan di={di} />
         )}
       </main>
     </div>
+    </CungCapQuyen>
   )
 }

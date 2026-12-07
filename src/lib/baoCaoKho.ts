@@ -12,6 +12,7 @@
 //       DoiSoatChuyen  (trả về kho, DeLai = false) đầy +Dem.Day, vỏ rỗng +Dem.VoRong
 //       DieuChinhTon   đầy Sau−Trước, vỏ rỗng Sau−Trước
 //       PhieuThu       (văn phòng, từ 07/12/2026) vỏ rỗng +VoVaoKho
+//       PhieuTatToanVo (khách nghỉ, từ 07/12/2026) vỏ rỗng +VoTra — gộp vào 'thuvp'
 //       PhieuHuy       đầy −SoLuong, vỏ rỗng +VoDoi (giữ vỏ − vỏ hỏng)
 //     Thêm chứng từ mới đổi TonKho mà quên thêm vào đây là XNT lệch.
 
