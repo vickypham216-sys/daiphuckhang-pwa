@@ -12,6 +12,7 @@
 //       DoiSoatChuyen  (trả về kho, DeLai = false) đầy +Dem.Day, vỏ rỗng +Dem.VoRong
 //       DieuChinhTon   đầy Sau−Trước, vỏ rỗng Sau−Trước
 //       PhieuThu       (văn phòng, từ 07/12/2026) vỏ rỗng +VoVaoKho
+//       PhieuHuy       đầy −SoLuong, vỏ rỗng +VoDoi (giữ vỏ − vỏ hỏng)
 //     Thêm chứng từ mới đổi TonKho mà quên thêm vào đây là XNT lệch.
 
 //
@@ -22,7 +23,7 @@
 import { VO, tongVo } from '../../functions/src/vo'
 
 export type TheoSp = Record<string, number>
-export type LoaiBienDong = 'nhap' | 'xuat' | 'trave' | 'dieuchinh' | 'thuvp'
+export type LoaiBienDong = 'nhap' | 'xuat' | 'trave' | 'dieuchinh' | 'thuvp' | 'huy'
 export interface BienDong { ngay: string; sp: string; day: number; voRong: number; loai: LoaiBienDong }
 
 export interface CanVo {
@@ -76,8 +77,8 @@ export function canVoChung(
 }
 
 export interface XNT {
-  dauDay: number; nhap: number; xuat: number; traVe: number; dieuChinhDay: number; cuoiDay: number
-  dauRong: number; voTraNCC: number; voVe: number; voVanPhong: number; dieuChinhRong: number; cuoiRong: number
+  dauDay: number; nhap: number; xuat: number; traVe: number; huy: number; dieuChinhDay: number; cuoiDay: number
+  dauRong: number; voTraNCC: number; voVe: number; voVanPhong: number; voHuy: number; dieuChinhRong: number; cuoiRong: number
 }
 
 export function xnt(sp: string, hienTai: { Day?: number; VoRong?: number } | undefined, bd: BienDong[], tu: string, den: string): XNT {
@@ -87,11 +88,11 @@ export function xnt(sp: string, hienTai: { Day?: number; VoRong?: number } | und
   const cuoiDay = (hienTai?.Day ?? 0) - sau.reduce((s, b) => s + b.day, 0)
   const cuoiRong = (hienTai?.VoRong ?? 0) - sau.reduce((s, b) => s + b.voRong, 0)
   const tong = (loai: LoaiBienDong, k: 'day' | 'voRong') => trong.filter((b) => b.loai === loai).reduce((s, b) => s + b[k], 0)
-  const nhap = tong('nhap', 'day'), xuat = 0 - tong('xuat', 'day'), traVe = tong('trave', 'day'), dieuChinhDay = tong('dieuchinh', 'day')
-  const voTraNCC = 0 - tong('nhap', 'voRong'), voVe = tong('trave', 'voRong'), voVanPhong = tong('thuvp', 'voRong'), dieuChinhRong = tong('dieuchinh', 'voRong')
+  const nhap = tong('nhap', 'day'), xuat = 0 - tong('xuat', 'day'), traVe = tong('trave', 'day'), huy = 0 - tong('huy', 'day'), dieuChinhDay = tong('dieuchinh', 'day')
+  const voTraNCC = 0 - tong('nhap', 'voRong'), voVe = tong('trave', 'voRong'), voVanPhong = tong('thuvp', 'voRong'), voHuy = tong('huy', 'voRong'), dieuChinhRong = tong('dieuchinh', 'voRong')
   return {
-    dauDay: cuoiDay - nhap + xuat - traVe - dieuChinhDay, nhap, xuat, traVe, dieuChinhDay, cuoiDay,
-    dauRong: cuoiRong + voTraNCC - voVe - voVanPhong - dieuChinhRong, voTraNCC, voVe, voVanPhong, dieuChinhRong, cuoiRong,
+    dauDay: cuoiDay - nhap + xuat - traVe + huy - dieuChinhDay, nhap, xuat, traVe, huy, dieuChinhDay, cuoiDay,
+    dauRong: cuoiRong + voTraNCC - voVe - voVanPhong - voHuy - dieuChinhRong, voTraNCC, voVe, voVanPhong, voHuy, dieuChinhRong, cuoiRong,
   }
 }
 
@@ -102,6 +103,7 @@ export function bienDongTu(
   doiSoat: { Ngay: string; DeLai: boolean; Dem: { Day: TheoSp; VoRong: TheoSp } | null }[],
   dieuChinh: { ngay: string; SanPhamId: string; Truoc: { Day: number; VoRong: number }; Sau: { Day: number; VoRong: number } }[],
   thuVanPhong: { Ngay?: string; Nguon?: string; VoVaoKho?: number }[] = [],
+  phieuHuy: { Ngay: string; Dong: { SanPhamId: string; SoLuong: number }[]; VoDoi?: number }[] = [],
 ): BienDong[] {
   const kq: BienDong[] = []
   const them = (b: BienDong) => { if (b.day || b.voRong) kq.push(b) }
@@ -121,6 +123,10 @@ export function bienDongTu(
   }
   for (const t of thuVanPhong)
     if (t.Nguon === 'VanPhong' && t.Ngay) them({ ngay: t.Ngay, sp: VO, day: 0, voRong: t.VoVaoKho ?? 0, loai: 'thuvp' })
+  for (const p of phieuHuy) {
+    for (const d of p.Dong) them({ ngay: p.Ngay, sp: d.SanPhamId, day: 0 - d.SoLuong, voRong: 0, loai: 'huy' })
+    them({ ngay: p.Ngay, sp: VO, day: 0, voRong: p.VoDoi ?? 0, loai: 'huy' })
+  }
   return kq
 }
 

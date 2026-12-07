@@ -39,11 +39,13 @@ const COT_KHO: DinhNghiaCot<DongKho>[] = [
   { ma: 'nhap', ten: 'Nhập NCC', macDinh: true, lay: hang((d) => d.x.nhap) },
   { ma: 'xuat', ten: 'Xuất lên xe', macDinh: true, lay: hang((d) => d.x.xuat) },
   { ma: 'traVe', ten: 'Xe trả về', lay: hang((d) => d.x.traVe) },
+  { ma: 'huy', ten: 'Xuất huỷ / vỡ', lay: hang((d) => d.x.huy) },
   { ma: 'dieuChinhDay', ten: 'Điều chỉnh (đầy)', lay: hang((d) => d.x.dieuChinhDay) },
   { ma: 'cuoiDay', ten: 'Tồn cuối kỳ', macDinh: true, lay: hang((d) => d.x.cuoiDay) },
   { ma: 'dauRong', ten: 'Vỏ rỗng đầu kỳ', lay: vo((d) => d.x.dauRong) },
   { ma: 'voTraNCC', ten: 'Vỏ trả NCC', lay: vo((d) => d.x.voTraNCC) },
   { ma: 'voVe', ten: 'Vỏ xe mang về', lay: vo((d) => d.x.voVe) },
+  { ma: 'voHuy', ten: 'Vỏ huỷ (+ giữ lại / − hỏng)', lay: vo((d) => d.x.voHuy) },
   { ma: 'voVanPhong', ten: 'Vỏ khách trả văn phòng', lay: vo((d) => d.x.voVanPhong) },
   { ma: 'dieuChinhRong', ten: 'Điều chỉnh (vỏ)', lay: vo((d) => d.x.dieuChinhRong) },
   { ma: 'cuoiRong', ten: 'Vỏ rỗng cuối kỳ', lay: vo((d) => d.x.cuoiRong) },
@@ -100,16 +102,18 @@ function ChiTietKho() {
     () => query(collection(db, 'DoiSoatChuyen'), where('Ngay', '>=', tu)), [tu])
   const { ds: dc } = useNghe<{ SanPhamId: string; Truoc: { Day: number; VoRong: number }; Sau: { Day: number; VoRong: number }; Luc?: Timestamp }>(
     () => query(collection(db, 'DieuChinhTon'), where('Luc', '>=', Timestamp.fromDate(new Date(tu + 'T00:00:00+07:00')))), [tu])
+  const { ds: huy } = useNghe<{ Ngay: string; Dong: { SanPhamId: string; SoLuong: number }[]; VoDoi?: number }>(
+    () => query(collection(db, 'PhieuHuy'), where('Ngay', '>=', tu)), [tu])
   const { ds: thuVp } = useNghe<{ Ngay?: string; Nguon?: string; VoVaoKho?: number }>(
     () => query(collection(db, 'PhieuThu'), where('Ngay', '>=', tu)), [tu])
 
   const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive').sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
   const tonMap = new Map((ton ?? []).map((t) => [t.id, t]))
   const bd = useMemo(() => bienDongTu(nhap ?? [], xuat ?? [], ds ?? [],
-    (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), thuVp ?? []), [nhap, xuat, ds, dc, thuVp])
+    (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), thuVp ?? [], huy ?? []), [nhap, xuat, ds, dc, thuVp, huy])
   const dsKy = (ds ?? []).filter((d) => d.Ngay >= ky.tu && d.Ngay <= ky.den)
   const hh = haoHut(dsKy)
-  const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds || !thuVp
+  const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds || !thuVp || !huy
   const { cot, chon, luu } = useCot('tonkho', COT_KHO)
   // Hàng đầy theo sản phẩm (không tính vỏ); vỏ là MỘT số chung.
   const canHang = (id: string) => canVo(id, tonMap.get(id), xe ?? [], [], [])
@@ -181,6 +185,7 @@ function ChiTietKho() {
             <Dong nhan="Trả nhà cung cấp" so={-xVo.voTraNCC} dau />
             <Dong nhan="Xe mang về" so={xVo.voVe} dau />
             {xVo.voVanPhong !== 0 && <Dong nhan="Khách trả ở văn phòng" so={xVo.voVanPhong} dau />}
+            {xVo.voHuy !== 0 && <Dong nhan="Xuất huỷ (giữ vỏ / vỏ hỏng)" so={xVo.voHuy} dau />}
             {xVo.dieuChinhRong !== 0 && <Dong nhan="Điều chỉnh" so={xVo.dieuChinhRong} dau />}
             <Dong nhan="Vỏ rỗng cuối kỳ" so={xVo.cuoiRong} dam />
           </section>
@@ -193,6 +198,7 @@ function ChiTietKho() {
                 <Dong nhan="Nhập nhà cung cấp" so={x.nhap} dau />
                 <Dong nhan="Xuất lên xe" so={-x.xuat} dau />
                 <Dong nhan="Xe trả về kho" so={x.traVe} dau />
+                {x.huy !== 0 && <Dong nhan="Xuất huỷ / vỡ" so={-x.huy} dau />}
                 {x.dieuChinhDay !== 0 && <Dong nhan="Điều chỉnh" so={x.dieuChinhDay} dau />}
                 <Dong nhan="Tồn cuối kỳ (đầy)" so={x.cuoiDay} dam />
               </section>

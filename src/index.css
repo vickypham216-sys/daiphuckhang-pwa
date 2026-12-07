@@ -651,3 +651,5 @@ label > * { min-width: 0; }
 .qt-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--the); color: var(--chinh); }
 @media (min-width: 768px) { .qt-nhom { grid-template-columns: repeat(2, minmax(0, 1fr)); } .qt-o small { display: block; } }
 @media (min-width: 1200px) { .qt-nhom { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.o-tick.nho { min-height: 36px; font-size: 0.85rem; color: var(--chu-phu); margin-top: 4px; }
+.o-so-nho { width: 80px; text-align: right; }

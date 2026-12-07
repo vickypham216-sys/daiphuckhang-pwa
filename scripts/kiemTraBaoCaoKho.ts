@@ -53,3 +53,8 @@ const bd3 = bienDongTu([], [], [], [], [
 const x3 = xnt(VO, { VoRong: 16 }, bd3, '2026-12-07', '2026-12-07')
 assert.equal(x3.voVanPhong, 6); assert.equal(x3.dauRong, 10); assert.equal(x3.cuoiRong, 16)
 console.log('kiemTraBaoCaoKho (văn phòng): OK')
+// Xuất huỷ: 3 bình đầy (giữ vỏ 1 → VoDoi +1 − 2 vỏ hỏng = −1).
+const bd4 = bienDongTu([], [], [], [], [], [{ Ngay: '2026-12-07', Dong: [{ SanPhamId: 'b', SoLuong: 3 }], VoDoi: -1 }])
+const x4 = xnt('b', { Day: 7 }, bd4, '2026-12-07', '2026-12-07'); assert.equal(x4.huy, 3); assert.equal(x4.dauDay, 10)
+const v4 = xnt(VO, { VoRong: 9 }, bd4, '2026-12-07', '2026-12-07'); assert.equal(v4.voHuy, -1); assert.equal(v4.dauRong, 10)
+console.log('kiemTraBaoCaoKho (huỷ): OK')

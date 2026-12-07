@@ -19,6 +19,7 @@ import { TEN_VO, VO, gopVo, tongVo } from "./vo";
 import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
+import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
 
 initializeApp();
@@ -343,6 +344,40 @@ export const datTonKho = onCall(async (req) => {
     });
   });
   return { ok: true };
+});
+
+// ── XUẤT HUỶ / VỠ (Admin, 07/12/2026) ──────────────────────────────────
+// Một transaction: trừ hàng đầy, cộng vỏ còn dùng được, trừ vỏ rỗng hỏng,
+// ghi PhieuHuy (sổ gốc, không sửa). Xem huyLogic.ts.
+export const xuatHuy = onCall(async (req) => {
+  const nguoi = await batBuocVaiTro(req, ["Admin"]);
+  const ngay = req.data?.Ngay;
+  if (!laNgay(ngay)) throw new HttpsError("invalid-argument", "Ngày huỷ không hợp lệ.");
+  const p = docPhieuHuy(req.data);
+  if (typeof p === "string") throw new HttpsError("invalid-argument", p);
+  const ref = db().collection("PhieuHuy").doc();
+  await db().runTransaction(async (tx) => {
+    const sp = await Promise.all(p.Dong.map((d) => tx.get(db().collection("SanPham").doc(d.SanPhamId))));
+    sp.forEach((s, i) => {
+      if (!s.exists) throw new HttpsError("not-found", `Không tìm thấy sản phẩm ${p.Dong[i].Ten}.`);
+      // CoVo, tên lấy từ danh mục, không tin app.
+      p.Dong[i].CoVo = s.data()?.CoVo === true;
+      p.Dong[i].Ten = String(s.data()?.Ten ?? p.Dong[i].Ten);
+      if (!p.Dong[i].CoVo) p.Dong[i].GiuVo = false;
+    });
+    const refTon = p.Dong.map((d) => db().collection("TonKho").doc(d.SanPhamId));
+    const snapTon = await Promise.all(refTon.map((r) => tx.get(r)));
+    const vo = await docVoKho(tx);
+    const kq = tinhHuy(p, { Day: Object.fromEntries(p.Dong.map((d, i) => [d.SanPhamId, Number(snapTon[i].data()?.Day ?? 0)])), Vo: vo.tong });
+    if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
+    tx.set(ref, {
+      Ngay: ngay, Dong: p.Dong, VoHong: p.VoHong, VoDoi: voDoiTuHuy(p), LyDo: p.LyDo, GhiChu: p.GhiChu || null,
+      TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp(),
+    });
+    p.Dong.forEach((d, i) => tx.set(refTon[i], { SanPhamId: d.SanPhamId, Ten: d.Ten, CoVo: d.CoVo, Day: kq.Day[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() }, { merge: true }));
+    ghiVoKho(tx, vo, kq.Vo);
+  });
+  return { id: ref.id };
 });
 
 // ── XUẤT KHO THEO CHUYẾN ─────────────────────────────────────────────────
