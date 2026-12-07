@@ -143,6 +143,7 @@ const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
   { ten: 'Tiền', muc: [
     { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', icon: 'ketoan', tim: 'nộp tiền mặt quỹ', man: 'ketoan', con: 'tien' },
     { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', icon: 'ketoan', tim: 'ck ngân hàng', man: 'ketoan', con: 'ck' },
+    { ten: 'Chi phí', mo: 'Xăng, sửa xe, lương', icon: 'ketoan', tim: 'xang sua xe luong chi', man: 'ketoan', con: 'cp' },
   ] },
   { ten: 'Báo cáo', muc: [
     { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'baocao', man: 'baocao', con: 'dt' },

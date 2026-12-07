@@ -653,3 +653,8 @@ label > * { min-width: 0; }
 @media (min-width: 1200px) { .qt-nhom { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .o-tick.nho { min-height: 36px; font-size: 0.85rem; color: var(--chu-phu); margin-top: 4px; }
 .o-so-nho { width: 80px; text-align: right; }
+.cp-o { margin-top: 12px; }
+.cp-o button.o-so-mot { text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.cp-o .cp-chon { outline: 2px solid var(--chinh); }
+@media (min-width: 640px) { .cp-o { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.nut-lien { background: none; border: 0; padding: 0; min-height: 0; color: var(--chinh); text-decoration: underline; font: inherit; cursor: pointer; }

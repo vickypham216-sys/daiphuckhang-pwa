@@ -202,6 +202,23 @@ service cloud.firestore {
       allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
       allow write: if false;
     }
+    // ── CHI PHÍ (07/12/2026): CHỈ Admin nhập / sửa / xoá; Kế toán xem.
+    // Nhóm phải khớp NHOM_CHI_PHI (src/lib/chiPhi.ts).
+    function chiPhiHopLe(d) {
+      return d.Ngay is string && d.Ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.Nhom in ['Xang', 'SuaXe', 'Luong']
+        && d.SoTien is int && d.SoTien > 0 && d.SoTien < 10000000000
+        && (d.XeId == null || (d.XeId is string && d.Nhom in ['Xang', 'SuaXe']))
+        && (d.NhanVienId == null || (d.NhanVienId is string && d.Nhom == 'Luong'))
+        && (d.GhiChu == null || (d.GhiChu is string && d.GhiChu.size() <= 300))
+        && d.TaoBoi is string;
+    }
+    match /ChiPhi/{id} {
+      allow read: if vaiTro() in ['Admin', 'KeToan'];
+      allow create, update: if laAdmin() && chiPhiHopLe(request.resource.data);
+      allow delete: if laAdmin();
+    }
+
     // Phiếu xuất huỷ / vỡ: chỉ function xuatHuy (Admin) ghi.
     match /PhieuHuy/{id} {
       allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
