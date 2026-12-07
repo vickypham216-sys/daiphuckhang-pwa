@@ -80,3 +80,40 @@ export function tinhNhap(
 export const tongTienNhap = (dong: DongNhap[]) => dong.reduce((s, d) => s + d.SoLuong * (d.DonGia ?? 0), 0)
 
 export const maNoVo = (nccId: string, spId: string) => `${nccId}__${spId}`
+
+/**
+ * Sửa / huỷ phiếu nhập: ĐẢO phiếu cũ rồi áp phiếu mới (moi = null → huỷ).
+ * `ton` theo sản phẩm, `noVo` theo maNoVo(ncc, sp) — đủ mọi khoá bị đụng.
+ * Lỗi khi đảo làm âm kho: hàng của phiếu đã xuất đi / vỏ đã dùng.
+ */
+export function tinhSuaNhap(
+  cu: { NCCId: string; Dong: DongNhap[] },
+  moi: { NCCId: string; Dong: DongNhap[] } | null,
+  ton: Record<string, Ton>,
+  noVo: Record<string, number>,
+): { ton: Record<string, Ton>; noVo: Record<string, number> } | string {
+  const t: Record<string, Ton> = {}
+  const n: Record<string, number> = {}
+  const ten: Record<string, string> = {}
+  const lay = (sp: string) => (t[sp] ??= { ...(ton[sp] ?? { Day: 0, VoRong: 0 }) })
+  const ap = (p: { NCCId: string; Dong: DongNhap[] }, dau: 1 | -1) => {
+    for (const d of p.Dong) {
+      ten[d.SanPhamId] = d.Ten
+      const x = lay(d.SanPhamId)
+      x.Day += dau * d.SoLuong
+      x.VoRong -= dau * d.VoTra
+      if (d.CoVo) {
+        const k = maNoVo(p.NCCId, d.SanPhamId)
+        n[k] = (n[k] ?? noVo[k] ?? 0) + dau * (d.SoLuong - d.VoTra)
+      }
+    }
+  }
+  ap(cu, -1)
+  if (moi) ap(moi, 1)
+  for (const [sp, x] of Object.entries(t)) {
+    const goc = ton[sp] ?? { Day: 0, VoRong: 0 }
+    if (x.Day < 0) return `${ten[sp]}: kho chỉ còn ${goc.Day} hàng đầy, không giảm ${goc.Day - x.Day} được — hàng của phiếu này đã xuất đi. Sửa phiếu xuất/kiểm kho trước.`
+    if (x.VoRong < 0) return `${ten[sp]}: kho chỉ có ${goc.VoRong} vỏ rỗng, không đủ cho số vỏ trả NCC mới.`
+  }
+  return { ton: t, noVo: n }
+}

@@ -188,7 +188,7 @@ service cloud.firestore {
 
     // ── KHO ─────────────────────────────────────────────────────────────
     // Tồn kho, nợ vỏ NCC, phiếu nhập, điều chỉnh tồn: CHỈ máy chủ ghi
-    // (functions: nhapHang, datTonKho). App chỉ đọc.
+    // (functions: nhapHang, suaPhieuNhap, datTonKho). App chỉ đọc.
     match /NhaCungCap/{id} {
       allow read: if laNhanVien();
       allow create, update: if laAdmin() && trangThaiHopLe() && chuoiCo('Ten', 120);
@@ -203,6 +203,11 @@ service cloud.firestore {
       allow write: if false;
     }
     match /PhieuNhap/{id} {
+      allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
+      allow write: if false;
+    }
+    // Vết sửa / huỷ phiếu nhập (function suaPhieuNhap).
+    match /PhieuNhapSua/{id} {
       allow read: if vaiTro() in ['Admin', 'ThuKho', 'KeToan'];
       allow write: if false;
     }

@@ -14,7 +14,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { kiemTraNhanVienMoi, MAT_KHAU_TOI_THIEU } from "./nhanVienLogic";
-import { docDongNhap, maNoVo, tinhNhap, tongTienNhap, type Ton } from "./khoLogic";
+import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Ton } from "./khoLogic";
 import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
@@ -181,6 +181,101 @@ export const nhapHang = onCall(async (req) => {
     });
   });
   return { id: refPhieu.id };
+});
+
+/** Thủ kho sửa/huỷ phiếu mình nhập trong bao lâu (Admin: không giới hạn). */
+const THU_KHO_SUA_TRONG_MS = 7 * 24 * 3600 * 1000;
+
+/**
+ * Sửa hoặc huỷ phiếu nhập nhập sai (Admin; Thủ kho trong 7 ngày kể từ lúc
+ * tạo). Một transaction: đảo phiếu cũ rồi áp phiếu mới lên tồn + nợ vỏ NCC.
+ * Bắt buộc lý do; bản cũ chép sang PhieuNhapSua để còn vết. Huỷ = xoá phiếu
+ * (báo cáo XNT tự bỏ qua) + vết. Chặn nếu hàng của phiếu đã xuất đi.
+ */
+export const suaPhieuNhap = onCall(async (req) => {
+  const nguoi = await batBuocVaiTro(req, ["Admin", "ThuKho"]);
+  const phieuId = req.data?.PhieuId;
+  if (typeof phieuId !== "string" || !phieuId) throw new HttpsError("invalid-argument", "Thiếu phiếu nhập.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do sửa / huỷ phiếu.");
+  const huy = req.data?.Huy === true;
+  let moi: { NCCId: string; Ngay: string; Dong: DongNhap[]; GhiChu: string } | null = null;
+  if (!huy) {
+    const nccId = req.data?.NCCId;
+    if (typeof nccId !== "string" || !nccId) throw new HttpsError("invalid-argument", "Chưa chọn nhà cung cấp.");
+    const ngay = req.data?.Ngay;
+    if (!laNgay(ngay)) throw new HttpsError("invalid-argument", "Ngày nhập không hợp lệ.");
+    const dong = docDongNhap(req.data?.Dong);
+    if (typeof dong === "string") throw new HttpsError("invalid-argument", dong);
+    moi = { NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "" };
+  }
+  const laAdmin = (await db().collection("NguoiDung").doc(nguoi.uid).get()).data()?.VaiTro === "Admin";
+
+  await db().runTransaction(async (tx) => {
+    const refPhieu = db().collection("PhieuNhap").doc(phieuId);
+    const p = await tx.get(refPhieu);
+    if (!p.exists) throw new HttpsError("not-found", "Phiếu nhập không còn (có thể đã huỷ).");
+    const cu = p.data()!;
+    if (!laAdmin) {
+      // Phiếu cũ (trước khi có tính năng) không có TaoLuc → tính theo ngày nhập.
+      const tao = cu.TaoLuc?.toMillis?.() ?? (laNgay(cu.Ngay) ? Date.parse(cu.Ngay + "T00:00:00+07:00") : 0);
+      if (Date.now() - tao > THU_KHO_SUA_TRONG_MS) throw new HttpsError("permission-denied", "Phiếu đã quá 7 ngày — nhờ Admin sửa.");
+    }
+    let tenNcc = String(cu.TenNCC ?? "");
+    if (moi) {
+      const ncc = await tx.get(db().collection("NhaCungCap").doc(moi.NCCId));
+      if (!ncc.exists) throw new HttpsError("not-found", "Nhà cung cấp không tồn tại.");
+      if (ncc.data()?.TrangThai === "Inactive" && moi.NCCId !== cu.NCCId) throw new HttpsError("failed-precondition", "Nhà cung cấp đã ngưng.");
+      tenNcc = String(ncc.data()?.Ten ?? "");
+      const sp = await Promise.all(moi.Dong.map((d) => tx.get(db().collection("SanPham").doc(d.SanPhamId))));
+      sp.forEach((s, i) => {
+        const d = moi!.Dong[i];
+        if (!s.exists) throw new HttpsError("not-found", `Không tìm thấy sản phẩm ${d.Ten}.`);
+        d.CoVo = s.data()?.CoVo === true;
+        d.Ten = String(s.data()?.Ten ?? d.Ten);
+        if (!d.CoVo && d.VoTra > 0) throw new HttpsError("invalid-argument", `${d.Ten} không có vỏ.`);
+      });
+    }
+    const dongCu = (cu.Dong ?? []) as DongNhap[];
+    const spIds = [...new Set([...dongCu, ...(moi?.Dong ?? [])].map((d) => d.SanPhamId))];
+    const khoaNo = [...new Set([
+      ...dongCu.filter((d) => d.CoVo).map((d) => maNoVo(cu.NCCId, d.SanPhamId)),
+      ...(moi?.Dong ?? []).filter((d) => d.CoVo).map((d) => maNoVo(moi!.NCCId, d.SanPhamId)),
+    ])];
+    const [snapTon, snapNo] = await Promise.all([
+      Promise.all(spIds.map((id) => tx.get(db().collection("TonKho").doc(id)))),
+      Promise.all(khoaNo.map((k) => tx.get(db().collection("NoVoNCC").doc(k)))),
+    ]);
+    const ton: Record<string, Ton> = {};
+    spIds.forEach((id, i) => (ton[id] = { Day: snapTon[i].data()?.Day ?? 0, VoRong: snapTon[i].data()?.VoRong ?? 0 }));
+    const noVo: Record<string, number> = {};
+    khoaNo.forEach((k, i) => (noVo[k] = snapNo[i].data()?.SoVo ?? 0));
+    const kq = tinhSuaNhap({ NCCId: cu.NCCId, Dong: dongCu }, moi && { NCCId: moi.NCCId, Dong: moi.Dong }, ton, noVo);
+    if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
+
+    const tenSp = Object.fromEntries([...dongCu, ...(moi?.Dong ?? [])].map((d) => [d.SanPhamId, d.Ten]));
+    for (const [id, t] of Object.entries(kq.ton))
+      tx.set(db().collection("TonKho").doc(id), { ...t, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
+    for (const [k, so] of Object.entries(kq.noVo)) {
+      const [nccId, spId] = k.split("__");
+      tx.set(db().collection("NoVoNCC").doc(k), {
+        NCCId: nccId, TenNCC: nccId === moi?.NCCId ? tenNcc : String(cu.TenNCC ?? ""), SanPhamId: spId, Ten: tenSp[spId] ?? "",
+        SoVo: so, CapNhat: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    }
+    tx.set(db().collection("PhieuNhapSua").doc(), {
+      PhieuId: phieuId, Loai: huy ? "Huy" : "Sua", Truoc: cu,
+      Sau: moi ? { NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), GhiChu: moi.GhiChu || null } : null,
+      LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp(),
+    });
+    if (moi)
+      tx.update(refPhieu, {
+        NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), GhiChu: moi.GhiChu || null,
+        SoLanSua: FieldValue.increment(1), SuaLuc: FieldValue.serverTimestamp(), TenNguoiSua: nguoi.HoTen, LyDoSua: lyDo,
+      });
+    else tx.delete(refPhieu);
+  });
+  return { ok: true };
 });
 
 /**
