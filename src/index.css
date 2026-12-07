@@ -585,3 +585,16 @@ label > * { min-width: 0; }
 .hop-huy { margin-top: 8px; padding: 12px; border: 1px solid #f3c6c2; border-radius: 12px; background: #fff6f5; display: grid; gap: 8px; }
 .hop-huy p { margin: 0; }
 .nut-huy-dac { background: var(--loi); color: #fff; border-color: var(--loi); }
+
+/* Xác nhận phiếu nhập */
+.xac-nhan-nhap { display: grid; gap: 10px; }
+.xn-dau { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; }
+.xn-dau span { color: var(--chu-phu); }
+.xn-ds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.xn-ds li { border: 1px solid var(--vien, #e3e8f0); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
+.xn-ds li.co-canh { border-color: #f0c36d; background: #fffaf0; }
+.xn-ds p { margin: 0; }
+.xn-dong { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.xn-so { font-size: 1.25rem; font-weight: 700; color: var(--chinh); white-space: nowrap; }
+.xn-canh { margin: 0; color: #8a5a00; }
+.xn-tong { display: flex; justify-content: space-between; margin: 0; font-size: 1.05rem; }

@@ -712,3 +712,7 @@ Vicky: *"nhân viên làm sai mà giờ ko xoá hay sửa phiếu nhập đượ
 - Chặn khi đảo làm âm kho (hàng của phiếu đã xuất đi).
 - App vẫn KHÔNG ghi thẳng PhieuNhap/TonKho (rules chỉ thêm quyền đọc PhieuNhapSua).
 - Đã thử trên giả lập: Admin sửa 100/88 → 80/70: kho 120/45 → 100/63, nợ vỏ 12 → 10; Thủ kho nhập 10 thùng rồi huỷ: 30 → 40 → 30.
+
+## Màn xác nhận trước khi lưu phiếu nhập (07/12/2026)
+- Bấm "Xem lại & lưu ›" → màn tóm tắt: NCC, ngày, từng sản phẩm (số lượng to, thành tiền, vỏ trả → nợ vỏ NCC thay đổi, **kho sau khi lưu**), tổng tiền. Nút "✓ Đúng, lưu phiếu" / "‹ Quay lại sửa" (giữ nguyên số đã gõ). Áp dụng cả khi sửa phiếu.
+- Cảnh báo vàng (không chặn): số nhập ≥ 3× lần nhập lớn nhất 30 ngày qua ("gõ dư số 0?"), giá lệch > 20% so với lần nhập gần nhất, chưa có giá, sản phẩm có vỏ mà trả 0 vỏ, ngày nhập không phải hôm nay. Logic thuần `src/lib/nhapKho.ts` + `scripts/kiemTraNhapKho.ts`.
