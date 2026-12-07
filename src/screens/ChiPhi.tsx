@@ -145,7 +145,7 @@ function FormChiPhi({ cu, uid, tenToi, xong, huy }: { cu: Ban | null; uid: strin
           {(nv ?? []).filter((x) => x.TrangThai !== 'Inactive' || x.id === nvId).sort((a, b) => a.HoTen.localeCompare(b.HoTen, 'vi')).map((x) => <option key={x.id} value={x.id}>{x.HoTen}</option>)}
         </select></label>
       )}
-      <label>Ghi chú<input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder={nhom === 'Luong' ? 'VD: lương tháng 11' : nhom === 'SuaXe' ? 'VD: thay lốp' : 'VD: đổ đầy bình'} /></label>
+      <label>Ghi chú{nhom === 'Khac' && ' *'}<input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder={nhom === 'Luong' ? 'VD: lương tháng 11' : nhom === 'SuaXe' ? 'VD: thay lốp' : nhom === 'Khac' ? 'VD: tiền điện tháng 11, thuê kho…' : 'VD: đổ đầy bình'} /></label>
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">
         <button onClick={luu} disabled={ban}>{ban ? 'Đang lưu…' : cu ? 'Lưu thay đổi' : 'Ghi chi phí'}</button>

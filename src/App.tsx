@@ -125,35 +125,35 @@ type MucQT = { ten: string; mo: string; icon: string; tim?: string; man: Man; co
 const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
   { ten: 'Bán hàng', muc: [
     { ten: 'Đơn đặt hàng', mo: 'Lên đơn, sửa, huỷ đơn', icon: 'donhang', man: 'donhang' },
-    { ten: 'Hoá đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', icon: 'donhang', tim: 'bill phiếu giao', man: 'baocao', con: 'hd' },
-    { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu trong ngày', icon: 'ketoan', man: 'ketoan', con: 'soat' },
+    { ten: 'Hoá đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', icon: 'hoadon', tim: 'bill phiếu giao', man: 'baocao', con: 'hd' },
+    { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu trong ngày', icon: 'giamgia', man: 'ketoan', con: 'soat' },
   ] },
   { ten: 'Hàng hoá', muc: [
     { ten: 'Sản phẩm', mo: 'Đơn vị, giá bán, có vỏ', icon: 'sanpham', tim: 'mặt hàng giá', man: 'sanpham' },
     { ten: 'Tồn kho', mo: 'Còn bao nhiêu, trên xe, có thể bán; đặt tồn đầu kỳ', icon: 'kho', tim: 'kiểm kho vỏ rỗng đầu kỳ', man: 'kho', con: 'ton' },
-    { ten: 'Nhập hàng', mo: 'Phiếu nhập NCC, trả vỏ, sửa / huỷ phiếu', icon: 'ncc', tim: 'phiếu nhập', man: 'kho', con: 'nhap' },
-    { ten: 'Xuất kho', mo: 'Xuất lên xe theo chuyến, chốt chuyến', icon: 'xe', tim: 'chốt chuyến đối soát', man: 'kho', con: 'xuat' },
+    { ten: 'Nhập hàng', mo: 'Phiếu nhập NCC, trả vỏ, sửa / huỷ phiếu', icon: 'nhaphang', tim: 'phiếu nhập', man: 'kho', con: 'nhap' },
+    { ten: 'Xuất kho', mo: 'Xuất lên xe theo chuyến, chốt chuyến', icon: 'xuatkho', tim: 'chốt chuyến đối soát', man: 'kho', con: 'xuat' },
     { ten: 'Xuất huỷ / vỡ', mo: 'Hàng vỡ, hỏng, hết hạn; vỏ rỗng hỏng', icon: 'thungrac', tim: 'huy vo hong het han', man: 'kho', con: 'huy' },
   ] },
   { ten: 'Đối tác', muc: [
     { ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', icon: 'khach', man: 'khach' },
     { ten: 'Nhà cung cấp', mo: 'Nơi nhập hàng, đổi vỏ', icon: 'ncc', tim: 'ncc', man: 'ncc' },
-    { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', icon: 'ketoan', tim: 'thu nợ vỏ đầu kỳ', man: 'ketoan', con: 'no' },
+    { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', icon: 'congno', tim: 'thu nợ vỏ đầu kỳ', man: 'ketoan', con: 'no' },
   ] },
   { ten: 'Tiền', muc: [
-    { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', icon: 'ketoan', tim: 'nộp tiền mặt quỹ', man: 'ketoan', con: 'tien' },
-    { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', icon: 'ketoan', tim: 'ck ngân hàng', man: 'ketoan', con: 'ck' },
-    { ten: 'Chi phí', mo: 'Xăng, sửa xe, lương', icon: 'ketoan', tim: 'xang sua xe luong chi', man: 'ketoan', con: 'cp' },
+    { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', icon: 'tienmat', tim: 'nộp tiền mặt quỹ', man: 'ketoan', con: 'tien' },
+    { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', icon: 'chuyenkhoan', tim: 'ck ngân hàng', man: 'ketoan', con: 'ck' },
+    { ten: 'Chi phí', mo: 'Xăng, sửa xe, lương, khác', icon: 'chiphi', tim: 'xang sua xe luong chi dien thue khac', man: 'ketoan', con: 'cp' },
   ] },
   { ten: 'Báo cáo', muc: [
-    { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'baocao', man: 'baocao', con: 'dt' },
-    { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', icon: 'khach', tim: 'khách ngủ nợ vỏ', man: 'baocao', con: 'khach' },
-    { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn theo kỳ, cân vỏ, hao hụt', icon: 'kho', tim: 'xnt hao hụt', man: 'baocao', con: 'kho' },
+    { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'doanhthu', man: 'baocao', con: 'dt' },
+    { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', icon: 'baocao', tim: 'khách ngủ nợ vỏ', man: 'baocao', con: 'khach' },
+    { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn theo kỳ, cân vỏ, hao hụt', icon: 'hopvo', tim: 'xnt hao hụt', man: 'baocao', con: 'kho' },
   ] },
   { ten: 'Hệ thống', muc: [
     { ten: 'Nhân viên', mo: 'Tài khoản, vai trò, mật khẩu', icon: 'nhanvien', tim: 'người dùng tài khoản quyền', man: 'nhanvien' },
     { ten: 'Xe', mo: 'Biển số, sức chở', icon: 'xe', man: 'xe' },
-    { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', icon: 'ketoan', tim: 'qr ngân hàng', man: 'ketoan', con: 'tk' },
+    { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', icon: 'nganhang', tim: 'qr ngân hàng', man: 'ketoan', con: 'tk' },
   ] },
 ]
 const boDau = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
@@ -165,26 +165,26 @@ function MenuQuanTri({ di }: { di: (m: string, muc?: string) => void }) {
   const nhom = NHOM_QT.map((n) => ({ ...n, muc: n.muc.filter((m) => !q || boDau(`${m.ten} ${m.mo} ${m.tim ?? ''}`).includes(q)) })).filter((n) => n.muc.length)
   return (
     <div className="man man-rong qt">
-      <input type="search" className="tk-tim" value={tim} onChange={(e) => setTim(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' && nhom[0]) { const m = nhom[0].muc[0]; di(m.man, m.con) } }}
-        placeholder="🔍 Tìm chức năng… (vd: nợ, vỏ, nhập)" aria-label="Tìm chức năng trong Quản trị" />
-      {nhom.length === 0 && <p className="ghi-chu">Không có chức năng nào khớp "{tim.trim()}".</p>}
-      <div className="qt-nhom">
-        {nhom.map((n) => (
-          <section key={n.ten} className="the the-rong">
-            <h2>{n.ten}</h2>
-            <div className="qt-luoi">
-              {n.muc.map((m) => (
-                <button key={m.ten} className="qt-o" title={m.mo} onClick={() => di(m.man, m.con)}>
-                  <span className="qt-icon"><Icon ten={m.icon} co={24} /></span>
-                  <strong>{m.ten}</strong>
-                  <small>{m.mo}</small>
-                </button>
-              ))}
-            </div>
-          </section>
-        ))}
+      <div className="qt-tim">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input type="search" value={tim} onChange={(e) => setTim(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && nhom[0]) { const m = nhom[0].muc[0]; di(m.man, m.con) } else if (e.key === 'Escape') setTim('') }}
+          placeholder="Tìm chức năng… (vd: nợ, vỏ, chi phí)" aria-label="Tìm chức năng trong Quản trị" enterKeyHint="go" />
       </div>
+      {nhom.length === 0 && <p className="ghi-chu qt-rong">Không có chức năng nào khớp "{tim.trim()}".</p>}
+      {nhom.map((n) => (
+        <section key={n.ten} className="the the-rong qt-the">
+          <h2>{n.ten}</h2>
+          <div className="qt-luoi">
+            {n.muc.map((m) => (
+              <button key={m.ten} className="qt-o" title={m.mo} onClick={() => di(m.man, m.con)}>
+                <span className="qt-icon" aria-hidden="true"><Icon ten={m.icon} co={21} /></span>
+                <span className="qt-nhan">{m.ten}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }

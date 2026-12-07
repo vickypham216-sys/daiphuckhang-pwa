@@ -766,3 +766,7 @@ Vicky: *"làm chi phí: xăng, sửa xe, lương, chỉ Admin nhập"*.
 - Màn: Kế toán → Chi phí; Quản trị → Tiền → Chi phí. Kỳ: tháng này / tháng trước / 7 ngày / hôm nay. Ô tổng + từng nhóm (bấm để lọc), xăng + sửa xe theo xe, xuất Excel. Admin bấm dòng để sửa / xoá.
 - Xoá là xoá hẳn (chưa có nhật ký thay đổi).
 - Chưa có: nhóm "Khác", danh mục chi phí tự thêm, chi phí vào báo cáo lãi lỗ.
+
+## Chi phí "Khác" + menu Quản trị kiểu Mia (07/12/2026)
+- Nhóm chi phí thứ 4 `Khac` (điện, thuê kho, phí ngân hàng…): BẮT BUỘC ghi chú, không gắn xe / nhân viên — kiểm ở cả `kiemTraChiPhi` và rules `chiPhiHopLe`. Một khoản "Khác" lặp đều hằng tháng → nên tách thành nhóm riêng.
+- Menu Quản trị làm lại theo Mia: thẻ nhóm xếp một cột giữa màn (max 980px), lưới đúng 3 ô, ô không viền; màn ≥600px icon trái chữ phải, điện thoại icon trên chữ dưới; mô tả mục chỉ ở tooltip. Mỗi mục một icon riêng (BieuTuong.tsx) — thêm mục mới thì thêm icon, đừng dùng lại.

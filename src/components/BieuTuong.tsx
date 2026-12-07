@@ -17,6 +17,18 @@ export const ICON: Record<string, ReactNode> = {
   nhanvien: (<><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" /></>),
   thungrac: (<><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" /></>),
   ncc: (<><path d="M3 21V9l6 3V9l6 3V5h6v16H3Z" /></>),
+  // Icon riêng từng mục Quản trị (07/12/2026, như Mia: không mục nào trùng icon).
+  hoadon: (<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6M9 16h3" /></>),
+  giamgia: (<><path d="M3 12V4h8l10 10-8 8L3 12Z" /><circle cx="7.5" cy="8.5" r="1.4" /></>),
+  nhaphang: (<><path d="M4 9l8-5 8 5v10H4V9Z" /><path d="M12 9v7M9 13l3 3 3-3" /></>),
+  congno: (<><path d="M7 3h10v18H7z" /><path d="M10 7h4M10 11h4M10 15h2" /><path d="M4 7v12M20 7v12" /></>),
+  tienmat: (<><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6 9v.01M18 15v.01" /></>),
+  chuyenkhoan: (<><path d="M4 8h14l-3-3M20 16H6l3 3" /></>),
+  chiphi: (<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 11h6" /></>),
+  doanhthu: (<><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>),
+  nganhang: (<><path d="M3 9l9-5 9 5H3Z" /><path d="M5 9v8M10 9v8M14 9v8M19 9v8M3 20h18" /></>),
+  xuatkho: (<><path d="M4 9l8-5 8 5v10H4V9Z" /><path d="M12 16V9M9 12l3-3 3 3" /></>),
+  hopvo: (<><path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></>),
 }
 
 export function Icon({ ten, co = 19 }: { ten: string; co?: number }) {
