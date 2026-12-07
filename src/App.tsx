@@ -4,6 +4,7 @@ import { docChuTo, ghiChuTo, useCoMang } from './lib/mang'
 import { dangNhap, dangXuat, guiEmailDatLaiMatKhau, usePhienDangNhap } from './lib/auth'
 import { DUOI_EMAIL_NOI_BO, emailDangNhap } from '../functions/src/nhanVienLogic'
 import NhanVien from './screens/NhanVien'
+import NhatKyThayDoi from './screens/NhatKyThayDoi'
 import DanhMuc from './screens/DanhMuc'
 import DonHang from './screens/DonHang'
 import DieuPhoi from './screens/DieuPhoi'
@@ -114,7 +115,7 @@ function ThongBao({ tieuDe, noiDung }: { tieuDe: string; noiDung: string }) {
   )
 }
 
-type Man = 'trangchu' | 'danhmuc' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kho' | 'dieuphoi' | 'donhang' | 'khach' | 'sanpham' | 'xe' | 'nhanvien'
+type Man = 'trangchu' | 'danhmuc' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kho' | 'dieuphoi' | 'donhang' | 'khach' | 'sanpham' | 'xe' | 'nhanvien' | 'nhatky'
 
 // QUẢN TRỊ (Admin, 07/12/2026 — đổi tên từ "Danh mục", sắp theo nhóm như menu
 // Quản trị của Mia Water). Mỗi mục mở một màn đã có: màn con của Quản trị
@@ -154,6 +155,7 @@ const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
   ] },
   { ten: 'Hệ thống', muc: [
     { ten: 'Nhân viên', mo: 'Tài khoản, vai trò, mật khẩu', icon: 'nhanvien', tim: 'người dùng tài khoản quyền', man: 'nhanvien' },
+    { ten: 'Nhật ký thay đổi', mo: 'Ai sửa, huỷ, xoá gì — lúc nào, từ gì thành gì', icon: 'nhatky', tim: 'change log lich su sua audit truy vet', man: 'nhatky' },
     { ten: 'Xe', mo: 'Biển số, sức chở', icon: 'xe', man: 'xe' },
     { ten: 'Danh mục chi phí', mo: 'Thêm, đổi tên, ngưng nhóm chi phí', icon: 'danhmuc', tim: 'nhom chi phi xang luong', man: 'ketoan', con: 'dmcp' },
     { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', icon: 'nganhang', tim: 'qr ngân hàng', man: 'ketoan', con: 'tk' },
@@ -251,7 +253,7 @@ export default function App() {
   ]
   // Màn con của Quản trị (Admin, gồm cả Báo cáo): không có nút riêng trên dải tab — nút
   // "Quản trị" sáng khi đang ở đó, và có "‹ Quản trị" để quay về.
-  const conDanhMuc: Man[] = ['baocao', 'khach', 'sanpham', 'xe', 'nhanvien', 'ncc']
+  const conDanhMuc: Man[] = ['baocao', 'khach', 'sanpham', 'xe', 'nhanvien', 'ncc', 'nhatky']
   const trongDanhMuc = laAdmin && man != null && (qt != null || conDanhMuc.includes(man))
   const chiMuc = trongDanhMuc && qt != null
   const manMacDinh: Man = vaiTro === 'TaiXe' || vaiTro === 'PhuXe' ? 'chuyen' : 'trangchu'
@@ -321,6 +323,8 @@ export default function App() {
           <DonHang uid={phien.uid} tenToi={phien.hoSo.HoTen} duocGan={laAdmin || vaiTro === 'DieuPhoi'} />
         ) : manHien === 'nhanvien' ? (
           <NhanVien uidToi={phien.uid} emailToi={phien.email} />
+        ) : manHien === 'nhatky' ? (
+          <NhatKyThayDoi />
         ) : manHien === 'xe' ? (
           <DanhMuc key="xe" ch={XE} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'sanpham' ? (

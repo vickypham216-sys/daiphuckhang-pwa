@@ -1,6 +1,7 @@
 // Màn Đơn hàng — Sales (và Admin, Điều phối) nhập đơn cho ngày giao.
 import { useEffect, useMemo, useState } from 'react'
-import { addDoc, collection, doc, increment, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
+import { addDoc, collection, increment, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore'
+import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { db } from '../lib/firebase'
 import { dinhDangSo, docSo } from '../lib/so'
 import { useCoTheBan } from '../lib/dungTonKho'
@@ -246,14 +247,14 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
       let id: string
       let tinXong: string
       if (dau) {
-        await updateDoc(doc(db, 'DonHang', dau.id), {
+        await suaKemNhatKy('DonHang', dau.id, 'update', {
           ...du,
           SuaLuc: serverTimestamp(),
           SuaBoi: uid,
           SuaDonLuc: serverTimestamp(),
           TenNguoiSua: tenToi,
           SoLanSua: increment(1),
-        })
+        }, { hanhDong: 'sua', moTa: 'Sửa đơn hàng', ten: `${kh!.Ten} · giao ${du.NgayGiao}`, truoc: dau })
         id = dau.id
         tinXong = `Đã sửa đơn của ${kh!.Ten}`
       } else {
@@ -445,7 +446,8 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     if (lyDo === null) return
     if (!lyDo.trim()) return setTin('Huỷ đơn cần có lý do.')
     try {
-      await updateDoc(doc(db, 'DonHang', d.id), { TrangThai: 'Huy', LyDoHuy: lyDo.trim(), SuaLuc: serverTimestamp(), SuaBoi: uid })
+      await suaKemNhatKy('DonHang', d.id, 'update', { TrangThai: 'Huy', LyDoHuy: lyDo.trim(), SuaLuc: serverTimestamp(), SuaBoi: uid },
+        { hanhDong: 'huy', moTa: 'Huỷ đơn hàng', ten: `${d.TenKhach} · giao ${d.NgayGiao}`, truoc: d, lyDo: lyDo.trim() })
       setTin(`Đã huỷ đơn của ${d.TenKhach}.`)
       setMo(null)
     } catch {

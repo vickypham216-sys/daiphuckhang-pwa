@@ -2,7 +2,8 @@
 // chứng từ mỗi lần mở (không lưu số dư). Admin khai đầu kỳ + kiểm quỹ; Kế toán
 // xem. Logic: src/lib/soQuy.ts.
 import { useState } from 'react'
-import { addDoc, collection, doc, query, serverTimestamp, setDoc, where, type Timestamp } from 'firebase/firestore'
+import { addDoc, collection, doc, query, serverTimestamp, where, type Timestamp } from 'firebase/firestore'
+import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot } from '../lib/nghe'
 import { dinhDangSo, docSo } from '../lib/so'
@@ -136,7 +137,8 @@ function FormDauKy({ cu, uid, xong }: { cu: DauKy | null; uid: string; xong: (t:
     if (cu && !confirm('Đổi số dư đầu kỳ làm đổi TOÀN BỘ số tồn quỹ và mọi lần kiểm quỹ sau mốc này. Chắc chắn?')) return
     setBan(true); setLoi(null)
     try {
-      await setDoc(doc(db, 'SoQuy', 'DauKy'), { TienMat: docSo(tm) ?? 0, ChuyenKhoan: docSo(ck) ?? 0, TuNgay: tu, SuaBoi: uid, SuaLuc: serverTimestamp() })
+      await suaKemNhatKy('SoQuy', 'DauKy', 'set', { TienMat: docSo(tm) ?? 0, ChuyenKhoan: docSo(ck) ?? 0, TuNgay: tu, SuaBoi: uid, SuaLuc: serverTimestamp() },
+        { hanhDong: 'sua', moTa: cu ? 'Sửa số dư đầu kỳ sổ quỹ' : 'Khai số dư đầu kỳ sổ quỹ', ten: 'Sổ quỹ', truoc: cu })
       xong('Đã lưu số dư đầu kỳ.')
     } catch (e) { setLoi((e as Error).message); setBan(false) }
   }

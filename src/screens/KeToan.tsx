@@ -7,7 +7,8 @@ import ChiPhi from './ChiPhi'
 import DanhMucChiPhi from './DanhMucChiPhi'
 import SoQuy from './SoQuy'
 import CongNoNCC from './CongNoNCC'
-import { collection, doc, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
+import { collection, doc, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
+import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
@@ -229,7 +230,8 @@ function TaiKhoanCK() {
     if (!taiKhoanHopLe(moi)) return setLoi('Chọn ngân hàng và nhập số tài khoản (4–19 chữ/số, không dấu cách).')
     if (!moi.TenChuTaiKhoan) return setLoi('Thiếu tên chủ tài khoản.')
     try {
-      await setDoc(doc(db, 'CaiDat', 'ThanhToan'), { MaNganHang: moi.MaNganHang, TenNganHang: moi.TenNganHang, SoTaiKhoan: moi.SoTaiKhoan, TenChuTaiKhoan: moi.TenChuTaiKhoan })
+      await suaKemNhatKy('CaiDat', 'ThanhToan', 'set', { MaNganHang: moi.MaNganHang, TenNganHang: moi.TenNganHang, SoTaiKhoan: moi.SoTaiKhoan, TenChuTaiKhoan: moi.TenChuTaiKhoan },
+        { hanhDong: 'sua', moTa: tk ? 'Đổi tài khoản nhận tiền' : 'Khai tài khoản nhận tiền', ten: 'Tài khoản nhận chuyển khoản (QR)', truoc: tk })
       setSua(null)
       setTin('Đã lưu. Quét thử mã bên dưới bằng app ngân hàng để chắc đúng tên chủ tài khoản.')
     } catch (e) {

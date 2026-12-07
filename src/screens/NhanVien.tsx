@@ -155,7 +155,7 @@ function DongNhanVien({ nv, laToi, emailToi, baoTin }: { nv: Dong; laToi: boolea
           <button
             disabled={ban || !HoTen.trim()}
             onClick={() =>
-              lam(() => suaNhanVien(nv.uid, { HoTen: HoTen.trim(), VaiTro, SoDienThoai: sdt.trim() }), `Đã lưu ${HoTen.trim()}.`)
+              lam(() => suaNhanVien(nv.uid, { HoTen: HoTen.trim(), VaiTro, SoDienThoai: sdt.trim() }, nv), `Đã lưu ${HoTen.trim()}.`)
             }
           >
             Lưu thay đổi

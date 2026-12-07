@@ -2,7 +2,8 @@
 // phiếu trả, không lưu số dư) + nợ VỎ (NoVoNCC). Admin ghi trả NCC, khai nợ
 // đầu kỳ; Kế toán xem. Logic: src/lib/congNoNCC.ts.
 import { useState } from 'react'
-import { addDoc, collection, deleteDoc, doc, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore'
+import { addDoc, collection, serverTimestamp, type Timestamp } from 'firebase/firestore'
+import { suaKemNhatKy, xoaKemNhatKy } from '../lib/ghiNhatKy'
 import { db } from '../lib/firebase'
 import { useNghe, type CoId } from '../lib/nghe'
 import { dinhDangSo, docSo } from '../lib/so'
@@ -132,7 +133,8 @@ function ChiTiet({ d, laAdmin, uid, tenToi, nhap, tra, xong }: {
             <>
               <p className="ghi-chu">Số còn nợ NCC <b>trước khi dùng app</b> (chưa có phiếu nhập trên app).</p>
               {o(dkMoi, setDkMoi, 'Nợ đầu kỳ (đ)')}
-              <div className="hang-nut"><button disabled={ban} onClick={() => chay(() => setDoc(doc(db, 'CongNoNCC', d.NCCId), { NoDauKy: so(dkMoi), TenNCC: d.Ten, SuaBoi: uid, SuaLuc: serverTimestamp() }), `Đã lưu nợ đầu kỳ ${d.Ten}.`)}>Lưu nợ đầu kỳ</button></div>
+              <div className="hang-nut"><button disabled={ban} onClick={() => chay(() => suaKemNhatKy('CongNoNCC', d.NCCId, 'set', { NoDauKy: so(dkMoi), TenNCC: d.Ten, SuaBoi: uid, SuaLuc: serverTimestamp() },
+                { hanhDong: 'sua', moTa: 'Sửa nợ đầu kỳ NCC', ten: d.Ten, truoc: { NoDauKy: d.DauKy, TenNCC: d.Ten } }), `Đã lưu nợ đầu kỳ ${d.Ten}.`)}>Lưu nợ đầu kỳ</button></div>
             </>
           )}
         </>
@@ -142,7 +144,7 @@ function ChiTiet({ d, laAdmin, uid, tenToi, nhap, tra, xong }: {
         <ul className="cn-ls">
           {ls.map((x, i) => (
             <li key={i}><span>{hienNgay(x.Ngay)}</span> {x.mo}
-              {x.t && laAdmin && <button className="nut-lien" disabled={ban} onClick={() => confirm(`Xoá phiếu trả ${x.mo}? Sổ quỹ sẽ cộng lại số tiền này.`) && chay(() => deleteDoc(doc(db, 'TraNCC', x.t!.id)), 'Đã xoá phiếu trả.')}> xoá</button>}
+              {x.t && laAdmin && <button className="nut-lien" disabled={ban} onClick={() => confirm(`Xoá phiếu trả ${x.mo}? Sổ quỹ sẽ cộng lại số tiền này.`) && chay(() => xoaKemNhatKy('TraNCC', x.t!.id, x.t!, { moTa: 'Xoá phiếu trả NCC', ten: `${d.Ten} · ${x.mo}` }), 'Đã xoá phiếu trả.')}> xoá</button>}
             </li>
           ))}
         </ul>

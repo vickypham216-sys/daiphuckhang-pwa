@@ -15,6 +15,7 @@ import { setGlobalOptions } from "firebase-functions/v2";
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { kiemTraNhanVienMoi, MAT_KHAU_TOI_THIEU } from "./nhanVienLogic";
 import { docTraTien, loiHuyCoTien } from "./traNccLogic";
+import { dungDongNhatKy, soSanh } from "./nhatKyLogic";
 import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Kho } from "./khoLogic";
 import { TEN_VO, VO, gopVo, tongVo } from "./vo";
 import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham, type DongXuat } from "./xuatLogic";
@@ -27,6 +28,13 @@ initializeApp();
 setGlobalOptions({ region: "asia-southeast1", maxInstances: 5 });
 
 const db = () => getFirestore();
+
+/** Nhật ký thay đổi (xem nhatKyLogic.ts). Trong transaction nếu có — cùng thành / cùng hỏng. */
+function ghiNhatKy(tx: Transaction | null, d: Omit<Parameters<typeof dungDongNhatKy>[0], "Nguon">) {
+  const ref = db().collection("NhatKyThayDoi").doc();
+  const v = { ...dungDongNhatKy({ ...d, Nguon: "maychu" }), ThoiGian: FieldValue.serverTimestamp() };
+  return tx ? tx.set(ref, v) : ref.set(v);
+}
 
 /** Chỉ Admin đang hoạt động mới đi tiếp. Trả uid Admin. */
 async function batBuocLaAdmin(req: CallableRequest): Promise<string> {
@@ -96,7 +104,7 @@ export const taoNhanVien = onCall(async (req) => {
 });
 
 export const datLaiMatKhau = onCall(async (req) => {
-  await batBuocLaAdmin(req);
+  const uidAdmin = await batBuocLaAdmin(req);
   const uid = layUid(req.data?.uid);
   const matKhau = req.data?.matKhau;
   if (typeof matKhau !== "string" || matKhau.length < MAT_KHAU_TOI_THIEU) {
@@ -107,6 +115,8 @@ export const datLaiMatKhau = onCall(async (req) => {
   } catch {
     throw new HttpsError("not-found", "Không tìm thấy tài khoản đăng nhập của nhân viên này.");
   }
+  const hs = (await db().collection("NguoiDung").doc(uid).get()).data();
+  await ghiNhatKy(null, { NguoiSua: uidAdmin, HanhDong: "datlai", BoSuuTap: "NguoiDung", MaDoiTuong: uid, TenDoiTuong: String(hs?.HoTen ?? ""), MoTa: "Đặt lại mật khẩu" });
   return { ok: true };
 });
 
@@ -118,7 +128,8 @@ export const doiTrangThaiNhanVien = onCall(async (req) => {
     throw new HttpsError("failed-precondition", "Không tự ngưng tài khoản của chính mình được.");
   }
   const ref = db().collection("NguoiDung").doc(uid);
-  if (!(await ref.get()).exists) throw new HttpsError("not-found", "Không tìm thấy nhân viên.");
+  const hs = await ref.get();
+  if (!hs.exists) throw new HttpsError("not-found", "Không tìm thấy nhân viên.");
 
   // Khoá Auth TRƯỚC: lỡ ghi hồ sơ hỏng thì người đó vẫn đã bị chặn đăng nhập.
   try {
@@ -127,7 +138,10 @@ export const doiTrangThaiNhanVien = onCall(async (req) => {
   } catch {
     // Hồ sơ không có tài khoản Auth (nhập tay) — rules vẫn chặn theo TrangThai.
   }
-  await ref.update({ TrangThai: ngung ? "Inactive" : "Active" });
+  const tt = ngung ? "Inactive" : "Active";
+  await ref.update({ TrangThai: tt });
+  await ghiNhatKy(null, { NguoiSua: uidAdmin, HanhDong: "trangthai", BoSuuTap: "NguoiDung", MaDoiTuong: uid, TenDoiTuong: String(hs.data()?.HoTen ?? ""),
+    MoTa: ngung ? "Ngưng tài khoản nhân viên" : "Mở lại tài khoản nhân viên", ThayDoi: soSanh(hs.data(), { TrangThai: tt }) });
   return { ok: true };
 });
 
@@ -305,6 +319,10 @@ export const suaPhieuNhap = onCall(async (req) => {
       Sau: moi ? { NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), ...tra, GhiChu: moi.GhiChu || null } : null,
       LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp(),
     });
+    const sauNK = moi ? { NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), ...tra, GhiChu: moi.GhiChu || null } : {};
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: huy ? "huy" : "sua", BoSuuTap: "PhieuNhap", MaDoiTuong: phieuId,
+      TenDoiTuong: `${String(cu.TenNCC ?? "")} · ${String(cu.Ngay ?? "")}`, MoTa: huy ? "Huỷ phiếu nhập" : "Sửa phiếu nhập",
+      ThayDoi: soSanh(cu, sauNK, huy), LyDo: lyDo });
     if (moi)
       tx.update(refPhieu, {
         NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), ...tra, GhiChu: moi.GhiChu || null,
@@ -335,6 +353,8 @@ export const datTonKho = onCall(async (req) => {
     if (spId === VO) {
       const vo = await docVoKho(tx);
       ghiVoKho(tx, { ...vo, tong: Number.NaN }, voRong);
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "TonKho", MaDoiTuong: VO, TenDoiTuong: TEN_VO, MoTa: "Đặt tồn vỏ rỗng",
+        ThayDoi: soSanh({ VoRong: vo.tong }, { VoRong: voRong }), LyDo: lyDo });
       tx.set(db().collection("DieuChinhTon").doc(), {
         SanPhamId: VO, Ten: TEN_VO, Truoc: { Day: 0, VoRong: vo.tong }, Sau: { Day: 0, VoRong: voRong },
         LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp(),
@@ -347,6 +367,8 @@ export const datTonKho = onCall(async (req) => {
     const refTon = db().collection("TonKho").doc(spId);
     const cu = (await tx.get(refTon)).data();
     tx.set(refTon, { SanPhamId: spId, Ten: sp.data()?.Ten ?? "", CoVo: sp.data()?.CoVo === true, Day: day, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "TonKho", MaDoiTuong: spId, TenDoiTuong: String(sp.data()?.Ten ?? ""), MoTa: "Đặt tồn hàng đầy",
+      ThayDoi: soSanh({ Day: cu?.Day ?? 0 }, { Day: day }), LyDo: lyDo });
     tx.set(db().collection("DieuChinhTon").doc(), {
       SanPhamId: spId, Ten: sp.data()?.Ten ?? "",
       Truoc: { Day: cu?.Day ?? 0, VoRong: 0 }, Sau: { Day: day, VoRong: 0 },
@@ -491,6 +513,9 @@ export const huyXuatKho = onCall(async (req) => {
     tx.set(db().collection("PhieuXuatHuy").doc(), { ...p.data(), LyDoHuy: lyDo, HuyBoi: nguoi.uid, TenNguoiHuy: nguoi.HoTen, HuyLuc: FieldValue.serverTimestamp() });
     tx.delete(refP);
     tx.update(refC, { TrangThai: "LapKeHoach", SuaLuc: FieldValue.serverTimestamp(), SuaBoi: nguoi.uid });
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "huy", BoSuuTap: "Chuyen", MaDoiTuong: chuyenId,
+      TenDoiTuong: `${String(c.data()?.BienSo ?? "")} · chuyến ${String(c.data()?.SoChuyen ?? "")} · ${String(c.data()?.Ngay ?? "")}`,
+      MoTa: "Huỷ phiếu xuất kho (hàng về lại kho)", ThayDoi: dong.map((d) => ({ Truong: d.Ten, Cu: String(d.SoLuong), Moi: "" })), LyDo: lyDo });
   });
   return { ok: true };
 });
