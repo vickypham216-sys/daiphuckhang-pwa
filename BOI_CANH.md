@@ -759,3 +759,10 @@ Vicky: *"làm xuất huỷ / vỡ trước, chỉ Admin được ghi"*.
 - Phiếu KHÔNG sửa / huỷ được — nhầm thì đặt tồn lại (có vết DieuChinhTon).
 - XNT báo cáo tồn kho: cột "Xuất huỷ / vỡ" (đầy) và "Vỏ huỷ" (+giữ / −hỏng).
 - Thử giả lập: huỷ 3 Bình 20L giữ vỏ + 2 vỏ hỏng → đầy 120 → 117, vỏ 45 → 46; Thủ kho gọi hàm bị chặn.
+
+## Chi phí (07/12/2026)
+Vicky: *"làm chi phí: xăng, sửa xe, lương, chỉ Admin nhập"*.
+- Collection `ChiPhi`: Ngay, Nhom (Xang | SuaXe | Luong), SoTien, XeId/BienSo (xăng, sửa xe — tuỳ chọn), NhanVienId/TenNhanVien (lương — tuỳ chọn), GhiChu. Rules `chiPhiHopLe`: CHỈ Admin tạo / sửa / xoá; Admin + Kế toán đọc. Nhóm phải khớp `NHOM_CHI_PHI` (src/lib/chiPhi.ts) — đổi nhóm sửa cả hai chỗ.
+- Màn: Kế toán → Chi phí; Quản trị → Tiền → Chi phí. Kỳ: tháng này / tháng trước / 7 ngày / hôm nay. Ô tổng + từng nhóm (bấm để lọc), xăng + sửa xe theo xe, xuất Excel. Admin bấm dòng để sửa / xoá.
+- Xoá là xoá hẳn (chưa có nhật ký thay đổi).
+- Chưa có: nhóm "Khác", danh mục chi phí tự thêm, chi phí vào báo cáo lãi lỗ.
