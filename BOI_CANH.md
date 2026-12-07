@@ -745,3 +745,8 @@ Vicky: *"tham khảo phần tồn kho bên app mia water và làm theo như vậ
 - `thuNoVanPhong`: vỏ kế toán thu (TraVo + HoanCocVo cũ) cộng ngay vào `TonKho/VO` trong cùng transaction. PhieuThu ghi thêm `Ngay` (giờ VN) + `VoVaoKho`.
 - Báo cáo XNT vỏ thêm dòng "Khách trả ở văn phòng" (đọc PhieuThu có `Ngay`, Nguon VanPhong). Phiếu thu văn phòng trước ngày này không có `Ngay` nên không bị tính (đúng: lúc đó vỏ chưa vào kho).
 - Màn thu nợ văn phòng nhắc "nhớ chuyển vỏ xuống kho". Thử giả lập: kho 45 → 48 khi thu 3 vỏ, nợ khách 12 → 9.
+
+## Tab "Danh mục" → "Quản trị", menu theo nhóm như Mia (07/12/2026)
+- Admin: tab đổi tên Quản trị; ô tìm chức năng (bỏ dấu, có từ khoá phụ; Enter mở mục đầu) + 6 nhóm ô: Bán hàng · Hàng hoá · Đối tác · Tiền · Báo cáo · Hệ thống. Mục nằm ở tab khác (Kho, Kế toán, Đơn hàng) thì nhảy sang tab đó đúng mục con. Danh sách: `NHOM_QT` trong App.tsx.
+- Mới: **Báo cáo khách** (Báo cáo → Khách): khách lâu không mua (≥15/30/60/90 ngày, đọc phiếu giao 180 ngày; khách mua nhiều 90 ngày qua xếp trước) và khách đang nợ vỏ/tiền; xuất Excel. `src/lib/baoCaoKhach.ts` + test.
+- So với Mia, CHƯA có (chờ Vicky chọn, cần chốt luật): Chi phí + danh mục chi phí, Sổ quỹ, Lãi lỗ & dòng tiền, Xuất huỷ / vỡ, Trả hàng, Nhật ký thay đổi, Phân quyền tuỳ chỉnh. Không cần cho DPK: Kho / Chuyển kho (một kho), Loại vỏ / Tất toán vỏ (vỏ chung, không cọc).

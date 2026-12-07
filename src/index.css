@@ -638,3 +638,16 @@ label > * { min-width: 0; }
   .tk-loc h3 { display: none; }
 }
 .canh-bao-ton { grid-column: 1 / -1; margin: 0; padding: 6px 10px; border-radius: var(--bo-o); background: var(--vang-nen); color: var(--vang-chu); font-size: 0.85rem; }
+
+/* Menu Quản trị (mẫu Mia Water, 07/12/2026) */
+.qt-nhom { display: grid; gap: 16px; align-items: start; }
+.qt-nhom h2 { margin: 0 0 10px; font-size: 1rem; }
+.qt-luoi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.qt-o { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 96px; padding: 12px 6px; text-align: center;
+  background: var(--nhat); color: var(--chu); border: 1px solid transparent; border-radius: calc(var(--bo-the) * 0.8); font-weight: 500; }
+.qt-o:hover, .qt-o:focus-visible { border-color: var(--chinh); }
+.qt-o strong { font-size: 0.9rem; line-height: 1.25; }
+.qt-o small { display: none; color: var(--chu-phu); font-size: 0.78rem; line-height: 1.3; font-weight: 400; }
+.qt-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--the); color: var(--chinh); }
+@media (min-width: 768px) { .qt-nhom { grid-template-columns: repeat(2, minmax(0, 1fr)); } .qt-o small { display: block; } }
+@media (min-width: 1200px) { .qt-nhom { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

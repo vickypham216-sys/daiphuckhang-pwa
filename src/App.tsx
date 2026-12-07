@@ -116,50 +116,73 @@ function ThongBao({ tieuDe, noiDung }: { tieuDe: string; noiDung: string }) {
 
 type Man = 'trangchu' | 'danhmuc' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kho' | 'dieuphoi' | 'donhang' | 'khach' | 'sanpham' | 'xe' | 'nhanvien'
 
-// Báo cáo (Admin) nằm trong tab Danh mục để dải tab gọn — Kế toán, Thủ kho
-// không có Danh mục nên vẫn giữ tab Báo cáo riêng.
-const BAO_CAO: { muc: string; ten: string; mo: string; icon: string }[] = [
-  { muc: 'dt', ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'baocao' },
-  { muc: 'hd', ten: 'Hoá đơn', mo: 'Đối chiếu đơn đặt, xuất Excel', icon: 'donhang' },
-  { muc: 'kho', ten: 'Tồn kho & vỏ', mo: 'Còn bao nhiêu, trên xe, có thể bán · xuất Excel', icon: 'kho' },
+// QUẢN TRỊ (Admin, 07/12/2026 — đổi tên từ "Danh mục", sắp theo nhóm như menu
+// Quản trị của Mia Water). Mỗi mục mở một màn đã có: màn con của Quản trị
+// (danh mục, báo cáo) có nút "‹ Quản trị"; mục thuộc tab khác (Kho, Kế toán,
+// Đơn hàng) thì nhảy sang tab đó, mở đúng mục con. Kế toán, Thủ kho không có
+// Quản trị nên vẫn giữ tab Báo cáo riêng.
+type MucQT = { ten: string; mo: string; icon: string; tim?: string; man: Man; con?: string }
+const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
+  { ten: 'Bán hàng', muc: [
+    { ten: 'Đơn đặt hàng', mo: 'Lên đơn, sửa, huỷ đơn', icon: 'donhang', man: 'donhang' },
+    { ten: 'Hoá đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', icon: 'donhang', tim: 'bill phiếu giao', man: 'baocao', con: 'hd' },
+    { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu trong ngày', icon: 'ketoan', man: 'ketoan', con: 'soat' },
+  ] },
+  { ten: 'Hàng hoá', muc: [
+    { ten: 'Sản phẩm', mo: 'Đơn vị, giá bán, có vỏ', icon: 'sanpham', tim: 'mặt hàng giá', man: 'sanpham' },
+    { ten: 'Tồn kho', mo: 'Còn bao nhiêu, trên xe, có thể bán; đặt tồn đầu kỳ', icon: 'kho', tim: 'kiểm kho vỏ rỗng đầu kỳ', man: 'kho', con: 'ton' },
+    { ten: 'Nhập hàng', mo: 'Phiếu nhập NCC, trả vỏ, sửa / huỷ phiếu', icon: 'ncc', tim: 'phiếu nhập', man: 'kho', con: 'nhap' },
+    { ten: 'Xuất kho', mo: 'Xuất lên xe theo chuyến, chốt chuyến', icon: 'xe', tim: 'chốt chuyến đối soát', man: 'kho', con: 'xuat' },
+  ] },
+  { ten: 'Đối tác', muc: [
+    { ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', icon: 'khach', man: 'khach' },
+    { ten: 'Nhà cung cấp', mo: 'Nơi nhập hàng, đổi vỏ', icon: 'ncc', tim: 'ncc', man: 'ncc' },
+    { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', icon: 'ketoan', tim: 'thu nợ vỏ đầu kỳ', man: 'ketoan', con: 'no' },
+  ] },
+  { ten: 'Tiền', muc: [
+    { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', icon: 'ketoan', tim: 'nộp tiền mặt quỹ', man: 'ketoan', con: 'tien' },
+    { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', icon: 'ketoan', tim: 'ck ngân hàng', man: 'ketoan', con: 'ck' },
+  ] },
+  { ten: 'Báo cáo', muc: [
+    { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'baocao', man: 'baocao', con: 'dt' },
+    { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', icon: 'khach', tim: 'khách ngủ nợ vỏ', man: 'baocao', con: 'khach' },
+    { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn theo kỳ, cân vỏ, hao hụt', icon: 'kho', tim: 'xnt hao hụt', man: 'baocao', con: 'kho' },
+  ] },
+  { ten: 'Hệ thống', muc: [
+    { ten: 'Nhân viên', mo: 'Tài khoản, vai trò, mật khẩu', icon: 'nhanvien', tim: 'người dùng tài khoản quyền', man: 'nhanvien' },
+    { ten: 'Xe', mo: 'Biển số, sức chở', icon: 'xe', man: 'xe' },
+    { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', icon: 'ketoan', tim: 'qr ngân hàng', man: 'ketoan', con: 'tk' },
+  ] },
 ]
-const DANH_MUC: { ma: Man; ten: string; mo: string }[] = [
-  { ma: 'khach', ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú cho tài xế' },
-  { ma: 'sanpham', ten: 'Sản phẩm', mo: 'Đơn vị, giá bán, vỏ và tiền cọc' },
-  { ma: 'xe', ten: 'Xe', mo: 'Biển số, sức chở' },
-  { ma: 'nhanvien', ten: 'Nhân viên', mo: 'Tài khoản, vai trò, mật khẩu' },
-  { ma: 'ncc', ten: 'Nhà cung cấp', mo: 'Nơi nhập hàng, đổi vỏ' },
-]
-const ICON_DM: Record<string, string> = { khach: 'khach', sanpham: 'sanpham', xe: 'xe', nhanvien: 'nhanvien', ncc: 'ncc' }
+const boDau = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
-function MucMenu({ icon, ten, mo, bam }: { icon: string; ten: string; mo: string; bam: () => void }) {
+/** Menu Quản trị (Admin). */
+function MenuQuanTri({ di }: { di: (m: string, muc?: string) => void }) {
+  const [tim, setTim] = useState('')
+  const q = boDau(tim.trim())
+  const nhom = NHOM_QT.map((n) => ({ ...n, muc: n.muc.filter((m) => !q || boDau(`${m.ten} ${m.mo} ${m.tim ?? ''}`).includes(q)) })).filter((n) => n.muc.length)
   return (
-    <li>
-      <button className="muc-menu" onClick={bam}>
-        <span className="muc-menu-icon"><Icon ten={icon} co={22} /></span>
-        <span><strong>{ten}</strong><small>{mo}</small></span>
-        <span aria-hidden="true">›</span>
-      </button>
-    </li>
-  )
-}
-
-/** Menu Danh mục (Admin) — gom báo cáo + 5 danh mục vào một tab, như "Quản trị" bên MIA. */
-function MenuDanhMuc({ chon, di }: { chon: (m: Man) => void; di: (m: string, muc?: string) => void }) {
-  return (
-    <div className="man">
-      <section className="the the-rong">
-        <h2>Báo cáo</h2>
-        <ul className="ds-menu">
-          {BAO_CAO.map((b) => <MucMenu key={b.muc} icon={b.icon} ten={b.ten} mo={b.mo} bam={() => di('baocao', b.muc)} />)}
-        </ul>
-      </section>
-      <section className="the the-rong">
-        <h2>Danh mục</h2>
-        <ul className="ds-menu">
-          {DANH_MUC.map((d) => <MucMenu key={d.ma} icon={ICON_DM[d.ma]} ten={d.ten} mo={d.mo} bam={() => chon(d.ma)} />)}
-        </ul>
-      </section>
+    <div className="man man-rong qt">
+      <input type="search" className="tk-tim" value={tim} onChange={(e) => setTim(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && nhom[0]) { const m = nhom[0].muc[0]; di(m.man, m.con) } }}
+        placeholder="🔍 Tìm chức năng… (vd: nợ, vỏ, nhập)" aria-label="Tìm chức năng trong Quản trị" />
+      {nhom.length === 0 && <p className="ghi-chu">Không có chức năng nào khớp "{tim.trim()}".</p>}
+      <div className="qt-nhom">
+        {nhom.map((n) => (
+          <section key={n.ten} className="the the-rong">
+            <h2>{n.ten}</h2>
+            <div className="qt-luoi">
+              {n.muc.map((m) => (
+                <button key={m.ten} className="qt-o" title={m.mo} onClick={() => di(m.man, m.con)}>
+                  <span className="qt-icon"><Icon ten={m.icon} co={24} /></span>
+                  <strong>{m.ten}</strong>
+                  <small>{m.mo}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
@@ -214,10 +237,10 @@ export default function App() {
     ...(laAdmin || vaiTro === 'KeToan' ? [{ ma: 'ketoan' as Man, ten: 'Kế toán', icon: 'ketoan' }] : []),
     ...(vaiTro === 'KeToan' || vaiTro === 'ThuKho' ? [{ ma: 'baocao' as Man, ten: 'Báo cáo', icon: 'baocao' }] : []),
     ...(vaiTro === 'Sales' || vaiTro === 'DieuPhoi' ? [{ ma: 'khach' as Man, ten: 'Khách hàng', icon: 'khach' }] : []),
-    ...(laAdmin ? [{ ma: 'danhmuc' as Man, ten: 'Danh mục', icon: 'danhmuc' }] : []),
+    ...(laAdmin ? [{ ma: 'danhmuc' as Man, ten: 'Quản trị', icon: 'danhmuc' }] : []),
   ]
-  // Màn con của Danh mục (Admin, gồm cả Báo cáo): không có nút riêng trên dải tab — nút "Danh
-  // mục" sáng khi đang ở đó, và có "‹ Danh mục" để quay về.
+  // Màn con của Quản trị (Admin, gồm cả Báo cáo): không có nút riêng trên dải tab — nút
+  // "Quản trị" sáng khi đang ở đó, và có "‹ Quản trị" để quay về.
   const conDanhMuc: Man[] = ['baocao', 'khach', 'sanpham', 'xe', 'nhanvien', 'ncc']
   const trongDanhMuc = laAdmin && man != null && conDanhMuc.includes(man)
   const manMacDinh: Man = vaiTro === 'TaiXe' || vaiTro === 'PhuXe' ? 'chuyen' : 'trangchu'
@@ -265,7 +288,7 @@ export default function App() {
         </nav>
       )}
       {trongDanhMuc && (
-        <div className="thanh-quay-lai"><button className="nut-quay-lai" onClick={() => chonTab('danhmuc')}>‹ Danh mục</button></div>
+        <div className="thanh-quay-lai"><button className="nut-quay-lai" onClick={() => chonTab('danhmuc')}>‹ Quản trị</button></div>
       )}
       <main className={'noi-dung' + (tab.length > 1 ? ' co-tabbar' : '')}>
         {manHien === 'baocao' ? (
@@ -287,7 +310,7 @@ export default function App() {
         ) : manHien === 'sanpham' ? (
           <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'danhmuc' ? (
-          <MenuDanhMuc chon={chonTab} di={di} />
+          <MenuQuanTri di={di} />
         ) : manHien === 'ncc' ? (
           <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'khach' ? (
