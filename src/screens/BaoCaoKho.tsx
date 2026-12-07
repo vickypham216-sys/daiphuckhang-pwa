@@ -8,6 +8,7 @@ import { hienNgay, ngayVN } from '../lib/donHang'
 import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
 import { bienDongTu, canVo, canVoChung, haoHut, xnt, type CanVo, type TheoSp, type XNT } from '../lib/baoCaoKho'
 import { VO, tongVo } from '../../functions/src/vo'
+import TonKhoHienTai from './TonKhoHienTai'
 import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
 import type { DinhNghiaCot } from '../lib/cotBang'
 
@@ -58,7 +59,25 @@ function Dong({ nhan, so, dau, dam, nho }: { nhan: string; so: number; dau?: boo
   )
 }
 
+/**
+ * Báo cáo Tồn kho & vỏ (07/12/2026): mặc định chỉ bảng tồn hiện tại kiểu Mia
+ * Water. Nhập – xuất – tồn theo kỳ, hao hụt, khách giữ vỏ để trong mục
+ * "Xem chi tiết" — chỉ tải khi mở.
+ */
 export default function BaoCaoKho() {
+  const [mo, setMo] = useState(false)
+  return (
+    <div className="man man-rong">
+      <TonKhoHienTai />
+      <button className="nut-vien tk-nut-ct" aria-expanded={mo} onClick={() => setMo(!mo)}>
+        {mo ? '▾ Ẩn chi tiết' : '▸ Xem chi tiết: nhập – xuất – tồn theo kỳ, cân vỏ, hao hụt chuyến'}
+      </button>
+      {mo && <ChiTietKho />}
+    </div>
+  )
+}
+
+function ChiTietKho() {
   const [ma, setMa] = useState<MaKy | 'tuy'>('7ngay')
   const [tuyChon, setTuyChon] = useState(() => kyBaoCao('7ngay'))
   const ky = ma === 'tuy' ? tuyChon : kyBaoCao(ma)
@@ -111,10 +130,10 @@ export default function BaoCaoKho() {
   const coCoc = khachGiu.some((k) => k.coc > 0)
 
   return (
-    <div className="man man-rong">
-      {/* ── Ảnh chụp hiện tại ── */}
+    <>
+      {/* ── Cân vỏ hiện tại ── */}
       <section className="the the-rong">
-        <h2>Hàng & vỏ hiện tại</h2>
+        <h2>Cân vỏ hiện tại</h2>
         <p className="ghi-chu">Trên xe: số lúc xuất kho / chốt chuyến gần nhất — chưa trừ hàng đang giao dở.</p>
         {loiTon && <p className="loi">{loiTon}</p>}
         {dangTai && <p>Đang tải…</p>}
@@ -134,17 +153,6 @@ export default function BaoCaoKho() {
             <Dong nhan="Vỏ của công ty" so={cVo.cuaCongTy} dam />
           </section>
         )}
-        {!dangTai && sanPham.map((s) => {
-          const c = canHang(s.id)
-          return (
-            <section key={s.id} className="the the-rong the-so">
-              <h3>{s.Ten}{s.CoVo && <small className="ghi-chu"> · có vỏ</small>}</h3>
-              <Dong nhan="Trong kho (đầy)" so={c.khoDay} />
-              <Dong nhan="Trên xe (đầy)" so={c.xeDay} />
-              <Dong nhan="Tổng hàng" so={c.khoDay + c.xeDay} dam />
-            </section>
-          )
-        })}
       </div>
 
       {/* ── Nhập – xuất – tồn theo kỳ ── */}
@@ -239,6 +247,6 @@ export default function BaoCaoKho() {
           </table>
         )}
       </section>
-    </div>
+    </>
   )
 }

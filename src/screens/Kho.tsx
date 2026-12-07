@@ -10,12 +10,12 @@ import { dinhDangSo, docSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import type { BanGhi } from './DanhMuc'
 import XuatKho from './XuatKho'
+import TonKhoHienTai from './TonKhoHienTai'
 import { tomTatNhap } from '../lib/nhapKho'
 import { TEN_VO, VO } from '../../functions/src/vo'
 
 type CoId<T> = T & { id: string }
 interface TonKho { Ten: string; CoVo: boolean; Day: number; VoRong: number }
-interface NoVo { NCCId: string; TenNCC: string; Ten: string; SoVo: number }
 interface DongNhap { SanPhamId: string; Ten: string; DonVi: string; CoVo: boolean; SoLuong: number; DonGia: number | null; VoTra: number }
 interface PhieuNhap {
   Ngay: string; NCCId: string; TenNCC: string; Dong: DongNhap[]; TongTien: number; GhiChu: string | null; TenNguoiTao: string
@@ -284,8 +284,7 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
   const duocSua = (p: PhieuNhap) => laAdmin || (vaiTro === 'ThuKho' && Date.now() - (p.TaoLuc?.toMillis() ?? Date.parse(p.Ngay + 'T00:00:00+07:00')) <= SUA_TRONG_MS)
 
   const { ds: spRaw } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
-  const { ds: tonRaw, loi: loiTon } = useNghe<TonKho>(() => collection(db, 'TonKho'), [])
-  const { ds: noVo } = useNghe<NoVo>(() => collection(db, 'NoVoNCC'), [])
+  const { ds: tonRaw } = useNghe<TonKho>(() => collection(db, 'TonKho'), [])
   const { ds: nccRaw } = useNghe<BanGhi>(() => collection(db, 'NhaCungCap'), [])
   const { ds: phieu, loi: loiPhieu } = useNghe<PhieuNhap>(
     () => query(collection(db, 'PhieuNhap'), where('Ngay', '>=', ngayVN(-30))), [],
@@ -296,19 +295,12 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
   const ton = new Map((tonRaw ?? []).map((t) => [t.id, t]))
   // Vỏ chung: cộng mọi tài liệu (dữ liệu cũ còn ghi vỏ theo từng sản phẩm).
   const voKho = (tonRaw ?? []).reduce((n, t) => n + (t.VoRong ?? 0), 0)
-  const noTheoNcc = new Map<string, { ten: string; so: number }>()
-  for (const n of noVo ?? []) {
-    const c = noTheoNcc.get(n.NCCId) ?? { ten: n.TenNCC, so: 0 }
-    c.so += n.SoVo
-    noTheoNcc.set(n.NCCId, c)
-  }
-  const noVoCon = [...noTheoNcc].filter(([, n]) => n.so !== 0)
 
   const xong = (t: string) => { setTin(t); setMoNhap(false); setDatTon(null); setSuaPhieu(null); setHuyPhieu(null) }
   const dangSua = (phieu ?? []).find((p) => p.id === suaPhieu)
 
   return (
-    <div className="man">
+    <div className={'man' + (muc === 'ton' ? ' man-rong' : '')}>
       <div className="hang-nut nho">
         {duocNhap && <button className={muc === 'xuat' ? '' : 'nut-vien'} onClick={() => setMuc('xuat')}>Xuất kho</button>}
         <button className={muc === 'ton' ? '' : 'nut-vien'} onClick={() => setMuc('ton')}>Tồn kho</button>
@@ -324,48 +316,13 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
       {moNhap && <FormNhap sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
 
       {muc === 'ton' && !moNhap && (
-        <>
-          <section className="the the-rong">
-            <h2>Tồn kho</h2>
-            {loiTon && <p className="loi">{loiTon}</p>}
-            <table className="bang-ton">
-              <thead><tr><th>Sản phẩm</th><th>Trong kho</th></tr></thead>
-              <tbody>
-                {sanPham.map((s) => {
-                  const t = ton.get(s.id)
-                  return [
-                    <tr key={s.id} onClick={() => laAdmin && setDatTon(datTon === s.id ? null : s.id)} className={laAdmin ? 'bam-duoc' : ''}>
-                      <td>{String(s.Ten)}</td>
-                      <td>{t ? `${dinhDangSo(t.Day ?? 0)} ${String(s.DonVi ?? '').toLowerCase()}` : <span className="ghi-chu">chưa có</span>}</td>
-                    </tr>,
-                    datTon === s.id && (
-                      <tr key={s.id + '-dat'}><td colSpan={2}>
-                        <FormDatTon sp={s} ton={t} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />
-                      </td></tr>
-                    ),
-                  ]
-                })}
-                <tr key={VO} onClick={() => laAdmin && setDatTon(datTon === VO ? null : VO)} className={'dong-vo-chung' + (laAdmin ? ' bam-duoc' : '')}>
-                  <td><strong>Vỏ rỗng</strong><small className="ghi-chu"> · chung mọi loại bình</small></td>
-                  <td><strong>{dinhDangSo(voKho)} vỏ</strong></td>
-                </tr>
-                {datTon === VO && (
-                  <tr key={VO + '-dat'}><td colSpan={2}>
-                    <FormDatTon sp={{ id: VO, Ten: TEN_VO } as CoId<BanGhi>} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />
-                  </td></tr>
-                )}
-              </tbody>
-            </table>
-            {laAdmin && <p className="ghi-chu">Bấm vào một dòng để đặt tồn đầu kỳ hoặc điều chỉnh sau kiểm kho (có ghi vết).</p>}
-          </section>
-          <section className="the the-rong">
-            <h2>Vỏ công ty đang nợ nhà cung cấp</h2>
-            {noVoCon.length === 0 && <p className="ghi-chu">Không nợ vỏ.</p>}
-            {noVoCon.map(([id, n]) => (
-              <p key={id}>{n.ten}: <strong>{n.so > 0 ? `nợ ${dinhDangSo(n.so)} vỏ` : `NCC nợ lại ${dinhDangSo(-n.so)} vỏ`}</strong></p>
-            ))}
-          </section>
-        </>
+        <TonKhoHienTai
+          goiY={laAdmin ? 'bấm một dòng (hoặc ô Vỏ rỗng) để đặt tồn / điều chỉnh sau kiểm kho' : undefined}
+          bam={laAdmin ? (id) => setDatTon(datTon === id ? null : id) : undefined}
+          moRong={(id) => datTon !== id ? null : id === VO
+            ? <FormDatTon sp={{ id: VO, Ten: TEN_VO } as CoId<BanGhi>} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />
+            : sanPham.some((s) => s.id === id) && <FormDatTon sp={sanPham.find((s) => s.id === id)!} ton={ton.get(id)} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />}
+        />
       )}
 
       {dangSua && muc === 'nhap' && (

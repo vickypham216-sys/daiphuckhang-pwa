@@ -729,3 +729,13 @@ Vicky: *"bên npp hàng tồn kho vỏ chỉ cần theo dõi số tổng"*. Ch�
 - Cọc cũ: khách nào còn `CocVo`/`TienCoc` từ trước vẫn hiện (cột "Cọc (cũ)"), nhưng app KHÔNG còn chỗ hoàn cọc — xử lý tay ngoài app.
 - Chưa đổi: vỏ khách trả tại văn phòng (`thuNoVanPhong`) giảm nợ khách nhưng KHÔNG cộng vào kho (như trước) — thủ kho phải đặt tồn vỏ khi nhận.
 - Đã thử trên giả lập với dữ liệu cũ 2 loại bình: nhập/sửa/huỷ (kho vỏ 55→5→25→60, nợ NCC 17→27→47→17 đúng), giao 15 thu 10 → nợ 5 (cộng nợ cũ 12 = 17), chốt chuyến đếm 22/23 → lệch −1, báo cáo cân vỏ khớp.
+
+## Màn Tồn kho gọn theo mẫu Mia Water (07/12/2026)
+Vicky: *"tham khảo phần tồn kho bên app mia water và làm theo như vậy. Không quá chi tiết"*.
+- `src/screens/TonKhoHienTai.tsx` + logic thuần `src/lib/tonKho.ts` (test `scripts/kiemTraTonKho.ts`).
+- Một bảng mỗi sản phẩm: Trong kho · Trên xe · Đơn chờ · Có thể bán · ĐVT. Lọc Tình trạng (còn / hết / tồn âm / đơn chờ vượt tồn, có đếm), Đang bán / cả ngưng bán, tìm tên, Xuất Excel. Ô số: còn, hết, âm/vượt, tổng trong kho theo ĐVT, trên xe (+ cộng cả xe), vỏ rỗng (+ nợ NCC).
+- Trên xe = TrenXe.Hang − phiếu giao của chuyến đang chạy (máy chủ chỉ trừ khi chốt chuyến).
+- Đơn chờ = đơn Mới + đơn gán vào chuyến còn "lập kế hoạch". Có thể bán = trong kho − đơn chờ. DPK không giữ chỗ như Mia — đây là số ước tính, không chặn bán.
+- Một kho nên không có lọc theo kho.
+- Tab Kho → Tồn kho: dùng màn này; Admin bấm dòng / ô Vỏ rỗng để đặt tồn.
+- Báo cáo → Tồn kho & vỏ: mặc định chỉ màn này; XNT theo kỳ, cân vỏ, hao hụt, khách giữ vỏ nằm sau nút "Xem chi tiết" (chỉ tải khi mở).

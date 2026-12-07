@@ -121,7 +121,7 @@ type Man = 'trangchu' | 'danhmuc' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kh
 const BAO_CAO: { muc: string; ten: string; mo: string; icon: string }[] = [
   { muc: 'dt', ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', icon: 'baocao' },
   { muc: 'hd', ten: 'Hoá đơn', mo: 'Đối chiếu đơn đặt, xuất Excel', icon: 'donhang' },
-  { muc: 'kho', ten: 'Tồn kho & vỏ', mo: 'Xuất – nhập – tồn, vỏ, xuất Excel', icon: 'kho' },
+  { muc: 'kho', ten: 'Tồn kho & vỏ', mo: 'Còn bao nhiêu, trên xe, có thể bán · xuất Excel', icon: 'kho' },
 ]
 const DANH_MUC: { ma: Man; ten: string; mo: string }[] = [
   { ma: 'khach', ten: 'Khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú cho tài xế' },
