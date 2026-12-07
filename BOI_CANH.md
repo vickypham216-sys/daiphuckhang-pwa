@@ -708,7 +708,7 @@ Vicky (gửi ảnh màn đăng nhập + Tổng quan MIA): *"Update UX/UI, tôi t
 Vicky: *"nhân viên làm sai mà giờ ko xoá hay sửa phiếu nhập được. Chỉnh lại cho phép edit"*.
 - Function `suaPhieuNhap` (Admin, Thủ kho): một transaction ĐẢO phiếu cũ rồi áp phiếu mới lên `TonKho` + `NoVoNCC` (logic thuần `tinhSuaNhap` + test). Sửa được NCC, ngày, số lượng, giá, vỏ trả, ghi chú. `Huy: true` = đảo + xoá phiếu.
 - **Bắt buộc lý do.** Bản trước khi sửa/huỷ chép vào `PhieuNhapSua` (Truoc, Sau, LyDo, ai, lúc). Phiếu đã sửa hiện "✎ Đã sửa n lần · người · lý do".
-- **Thủ kho chỉ sửa/huỷ trong 3 ngày** kể từ lúc tạo phiếu; Admin không giới hạn. Con số 3 ngày là Claude chọn — đổi ở `THU_KHO_SUA_TRONG_MS` + `SUA_TRONG_MS` (Kho.tsx).
+- **Thủ kho chỉ sửa/huỷ trong 7 ngày** kể từ lúc tạo phiếu (Vicky chốt 07/12); Admin không giới hạn. Phiếu cũ không có TaoLuc → tính từ ngày nhập. Hằng số: `THU_KHO_SUA_TRONG_MS` + `SUA_TRONG_MS` (Kho.tsx).
 - Chặn khi đảo làm âm kho (hàng của phiếu đã xuất đi).
 - App vẫn KHÔNG ghi thẳng PhieuNhap/TonKho (rules chỉ thêm quyền đọc PhieuNhapSua).
 - Đã thử trên giả lập: Admin sửa 100/88 → 80/70: kho 120/45 → 100/63, nợ vỏ 12 → 10; Thủ kho nhập 10 thùng rồi huỷ: 30 → 40 → 30.

@@ -184,10 +184,10 @@ export const nhapHang = onCall(async (req) => {
 });
 
 /** Thủ kho sửa/huỷ phiếu mình nhập trong bao lâu (Admin: không giới hạn). */
-const THU_KHO_SUA_TRONG_MS = 3 * 24 * 3600 * 1000;
+const THU_KHO_SUA_TRONG_MS = 7 * 24 * 3600 * 1000;
 
 /**
- * Sửa hoặc huỷ phiếu nhập nhập sai (Admin; Thủ kho trong 3 ngày kể từ lúc
+ * Sửa hoặc huỷ phiếu nhập nhập sai (Admin; Thủ kho trong 7 ngày kể từ lúc
  * tạo). Một transaction: đảo phiếu cũ rồi áp phiếu mới lên tồn + nợ vỏ NCC.
  * Bắt buộc lý do; bản cũ chép sang PhieuNhapSua để còn vết. Huỷ = xoá phiếu
  * (báo cáo XNT tự bỏ qua) + vết. Chặn nếu hàng của phiếu đã xuất đi.
@@ -217,8 +217,9 @@ export const suaPhieuNhap = onCall(async (req) => {
     if (!p.exists) throw new HttpsError("not-found", "Phiếu nhập không còn (có thể đã huỷ).");
     const cu = p.data()!;
     if (!laAdmin) {
-      const tao = cu.TaoLuc?.toMillis?.() ?? 0;
-      if (Date.now() - tao > THU_KHO_SUA_TRONG_MS) throw new HttpsError("permission-denied", "Phiếu đã quá 3 ngày — nhờ Admin sửa.");
+      // Phiếu cũ (trước khi có tính năng) không có TaoLuc → tính theo ngày nhập.
+      const tao = cu.TaoLuc?.toMillis?.() ?? (laNgay(cu.Ngay) ? Date.parse(cu.Ngay + "T00:00:00+07:00") : 0);
+      if (Date.now() - tao > THU_KHO_SUA_TRONG_MS) throw new HttpsError("permission-denied", "Phiếu đã quá 7 ngày — nhờ Admin sửa.");
     }
     let tenNcc = String(cu.TenNCC ?? "");
     if (moi) {

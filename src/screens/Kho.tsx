@@ -18,8 +18,8 @@ interface PhieuNhap {
   Ngay: string; NCCId: string; TenNCC: string; Dong: DongNhap[]; TongTien: number; GhiChu: string | null; TenNguoiTao: string
   TaoLuc?: { toMillis(): number }; SoLanSua?: number; TenNguoiSua?: string; LyDoSua?: string
 }
-/** Thủ kho sửa/huỷ phiếu trong 3 ngày (khớp máy chủ: suaPhieuNhap). */
-const SUA_TRONG_MS = 3 * 24 * 3600 * 1000
+/** Thủ kho sửa/huỷ phiếu trong 7 ngày (khớp máy chủ: suaPhieuNhap). */
+const SUA_TRONG_MS = 7 * 24 * 3600 * 1000
 const chuoiSo = (n: number | null | undefined) => (n ? String(n) : '')
 
 function useNghe<T>(tao: () => Query | CollectionReference, deps: unknown[]) {
@@ -217,7 +217,7 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
   const [moPhieu, setMoPhieu] = useState<string | null>(null)
   const [suaPhieu, setSuaPhieu] = useState<string | null>(null)
   const [huyPhieu, setHuyPhieu] = useState<string | null>(null)
-  const duocSua = (p: PhieuNhap) => laAdmin || (vaiTro === 'ThuKho' && !!p.TaoLuc && Date.now() - p.TaoLuc.toMillis() <= SUA_TRONG_MS)
+  const duocSua = (p: PhieuNhap) => laAdmin || (vaiTro === 'ThuKho' && Date.now() - (p.TaoLuc?.toMillis() ?? Date.parse(p.Ngay + 'T00:00:00+07:00')) <= SUA_TRONG_MS)
 
   const { ds: spRaw } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
   const { ds: tonRaw, loi: loiTon } = useNghe<TonKho>(() => collection(db, 'TonKho'), [])
@@ -322,7 +322,7 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
                           <button className="nut-nguy" onClick={() => setHuyPhieu(p.id)}>Huỷ phiếu</button>
                         </div>
                       )
-                    ) : <p className="ghi-chu">Phiếu quá 3 ngày — nhờ Admin sửa nếu sai.</p>)}
+                    ) : <p className="ghi-chu">Phiếu quá 7 ngày — nhờ Admin sửa nếu sai.</p>)}
                   </div>
                 )}
               </li>
