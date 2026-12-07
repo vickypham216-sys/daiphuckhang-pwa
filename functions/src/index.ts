@@ -681,9 +681,15 @@ export const thuNoVanPhong = onCall(async (req) => {
     const [cn, sp] = await Promise.all([tx.get(refCn), tx.get(db().collection("SanPham"))]);
     const giaCoc = Object.fromEntries(sp.docs.map((d) => [d.id, Number(d.data().GiaCocVo ?? 0)]));
     const no = cn.data() as CongNo | undefined;
+    // Vỏ khách mang tới văn phòng → vào kho (07/12/2026). Đọc trước khi ghi.
+    const voVao = tongVo(tacDongChuyen(p).VoRong);
+    const voKho = voVao > 0 ? await docVoKho(tx) : null;
     const loi = kiemTraPhieuThu(p, no ?? null, giaCoc);
     if (loi) throw new HttpsError("failed-precondition", loi);
+    if (voKho) ghiVoKho(tx, voKho, voKho.tong + voVao);
     tx.set(ref, {
+      // Ngay (giờ VN) + VoVaoKho: báo cáo XNT đọc để cộng vỏ vào kho đúng ngày.
+      VoVaoKho: voVao, Ngay: new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10),
       ...p, KhachHangId: khId, TenKhach: cn.data()?.TenKhach ?? "", Nguon: "VanPhong", ChuyenId: null,
       // Kế toán nhận CK tại văn phòng là đã thấy tiền.
       CK: p.ChuyenKhoan > 0 ? { TrangThai: "DaXacNhan", Boi: nguoi.uid } : null,

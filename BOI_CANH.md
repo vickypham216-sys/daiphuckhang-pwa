@@ -740,3 +740,8 @@ Vicky: *"tham khảo phần tồn kho bên app mia water và làm theo như vậ
 - Tab Kho → Tồn kho: dùng màn này; Admin bấm dòng / ô Vỏ rỗng để đặt tồn.
 - Báo cáo → Tồn kho & vỏ: mặc định chỉ màn này; XNT theo kỳ, cân vỏ, hao hụt, khách giữ vỏ nằm sau nút "Xem chi tiết" (chỉ tải khi mở).
 - **Lên đơn (07/12/2026):** mỗi dòng sản phẩm hiện "có thể bán N"; gõ số vượt thì cảnh báo vàng "Vượt X — chỉ còn N có thể bán" (KHÔNG chặn — hàng có thể sắp nhập). Ô tìm sản phẩm cũng hiện có thể bán. Sửa đơn: cộng lại phần của chính đơn đó. Hook `src/lib/dungTonKho.ts`, hàm `canhBaoLenDon`.
+
+## Vỏ khách trả ở văn phòng vào kho (07/12/2026)
+- `thuNoVanPhong`: vỏ kế toán thu (TraVo + HoanCocVo cũ) cộng ngay vào `TonKho/VO` trong cùng transaction. PhieuThu ghi thêm `Ngay` (giờ VN) + `VoVaoKho`.
+- Báo cáo XNT vỏ thêm dòng "Khách trả ở văn phòng" (đọc PhieuThu có `Ngay`, Nguon VanPhong). Phiếu thu văn phòng trước ngày này không có `Ngay` nên không bị tính (đúng: lúc đó vỏ chưa vào kho).
+- Màn thu nợ văn phòng nhắc "nhớ chuyển vỏ xuống kho". Thử giả lập: kho 45 → 48 khi thu 3 vỏ, nợ khách 12 → 9.

@@ -46,3 +46,10 @@ assert.equal(xnt('x', undefined, bd, '2026-11-01', '2026-11-30').cuoiDay, 0)
 assert.deepEqual(haoHut([{ ChenhLech: { Day: { b: -1 }, VoRong: { b: -2 } } }, { ChenhLech: { Day: {}, VoRong: {} } }, { ChenhLech: { Day: { b: 1 }, VoRong: {} } }]),
   { day: { b: 0 }, voRong: { [VO]: -2 }, soChuyenLech: 2 })
 console.log('kiemTraBaoCaoKho: OK')
+// Vỏ khách trả ở văn phòng (từ 07/12/2026) vào kho; phiếu tài xế / không Ngay thì bỏ qua.
+const bd3 = bienDongTu([], [], [], [], [
+  { Ngay: '2026-12-07', Nguon: 'VanPhong', VoVaoKho: 6 }, { Ngay: '2026-12-07', Nguon: 'TaiXe', VoVaoKho: 9 }, { Nguon: 'VanPhong', VoVaoKho: 4 },
+])
+const x3 = xnt(VO, { VoRong: 16 }, bd3, '2026-12-07', '2026-12-07')
+assert.equal(x3.voVanPhong, 6); assert.equal(x3.dauRong, 10); assert.equal(x3.cuoiRong, 16)
+console.log('kiemTraBaoCaoKho (văn phòng): OK')
