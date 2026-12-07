@@ -9,6 +9,7 @@ import { dinhDangSo, docSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import type { BanGhi } from './DanhMuc'
 import XuatKho from './XuatKho'
+import { tomTatNhap } from '../lib/nhapKho'
 
 type CoId<T> = T & { id: string }
 interface TonKho { Ten: string; CoVo: boolean; Day: number; VoRong: number }
@@ -38,8 +39,10 @@ const soVao = (s: string) => {
 }
 
 // ── Nhập hàng ───────────────────────────────────────────────────────────
-function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu }: {
+function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu, phieuGan }: {
   sanPham: CoId<BanGhi>[]; ncc: CoId<BanGhi>[]; ton: Map<string, TonKho>; xong: (t: string) => void; huy: () => void
+  /** Phiếu 30 ngày gần đây — để cảnh báo số / giá bất thường. */
+  phieuGan: CoId<PhieuNhap>[]
   /** Có = đang SỬA phiếu này. */
   phieu?: CoId<PhieuNhap>
 }) {
@@ -59,6 +62,8 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu }: {
   const [lyDo, setLyDo] = useState('')
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
+  // Bước xác nhận: xem tóm tắt trước khi ghi vào kho.
+  const [xem, setXem] = useState(false)
 
   const dong = sanPham
     .map((s) => {
@@ -82,6 +87,12 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu }: {
       const coVoRong = (ton.get(d.SanPhamId)?.VoRong ?? 0) + (phieu?.Dong.find((x) => x.SanPhamId === d.SanPhamId)?.VoTra ?? 0)
       if (d.VoTra > coVoRong) return setLoi(`${d.Ten}: kho chỉ có ${coVoRong} vỏ rỗng, không trả NCC ${d.VoTra} vỏ được.`)
     }
+    setXem(true)
+    window.scrollTo(0, 0)
+  }
+
+  async function luu() {
+    setLoi(null)
     setBan(true)
     try {
       if (phieu) {
@@ -97,6 +108,47 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu }: {
   }
 
   const tong = dong.reduce((s, d) => s + d.SoLuong * (d.DonGia ?? 0), 0)
+
+  if (xem) {
+    const tt = tomTatNhap(dong, ton, phieuGan, phieu)
+    const soCanhBao = tt.reduce((n, x) => n + x.canhBao.length, 0)
+    const tenNcc = String(ncc.find((n) => n.id === nccId)?.Ten ?? phieu?.TenNCC ?? '')
+    return (
+      <section className="the the-rong xac-nhan-nhap">
+        <h2>{phieu ? 'Kiểm lại phiếu đã sửa' : 'Kiểm lại trước khi lưu'}</h2>
+        <p className="xn-dau"><strong>{tenNcc}</strong><span>Ngày nhập {hienNgay(ngay)}</span></p>
+        {ngay !== ngayVN() && <p className="xn-canh">⚠ Ngày nhập không phải hôm nay.</p>}
+        <ul className="xn-ds">
+          {tt.map(({ d, thanhTien, noVo, sau, canhBao }) => (
+            <li key={d.SanPhamId} className={canhBao.length ? 'co-canh' : ''}>
+              <div className="xn-dong">
+                <strong>{d.Ten}</strong>
+                <span className="xn-so">{dinhDangSo(d.SoLuong)} {d.DonVi.toLowerCase()}</span>
+              </div>
+              {d.DonGia != null && <p className="ghi-chu">{dinhDangSo(d.SoLuong)} × {dinhDangSo(d.DonGia)}đ = {dinhDangSo(thanhTien)}đ</p>}
+              {d.CoVo && (
+                <p className="ghi-chu">
+                  Trả NCC {dinhDangSo(d.VoTra)} vỏ → {noVo > 0 ? `nợ NCC thêm ${dinhDangSo(noVo)} vỏ` : noVo < 0 ? `bớt nợ NCC ${dinhDangSo(-noVo)} vỏ` : 'nợ vỏ không đổi'}
+                </p>
+              )}
+              <p className="ghi-chu">Kho sau khi lưu: {dinhDangSo(sau.Day)} đầy{d.CoVo ? ` · ${dinhDangSo(sau.VoRong)} vỏ rỗng` : ''}</p>
+              {canhBao.map((c) => <p key={c} className="xn-canh">⚠ {c}</p>)}
+            </li>
+          ))}
+        </ul>
+        {tong > 0 && <p className="xn-tong">Tổng tiền hàng <strong>{dinhDangSo(tong)}đ</strong></p>}
+        {ghiChu.trim() && <p className="ghi-chu">Ghi chú: {ghiChu}</p>}
+        {phieu && <p className="ghi-chu">Lý do sửa: {lyDo}</p>}
+        {soCanhBao > 0 && <p className="xn-canh"><strong>Có {soCanhBao} điểm cần xem lại.</strong> Đúng rồi thì vẫn lưu được.</p>}
+        {loi && <p className="loi" role="alert">{loi}</p>}
+        <div className="hang-nut">
+          <button onClick={luu} disabled={ban}>{ban ? 'Đang lưu…' : '✓ Đúng, lưu phiếu'}</button>
+          <button className="nut-vien" onClick={() => { setXem(false); setLoi(null) }} disabled={ban}>‹ Quay lại sửa</button>
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section className="the the-rong">
       <h2>{phieu ? `Sửa phiếu nhập ${hienNgay(phieu.Ngay)} · ${phieu.TenNCC}` : 'Nhập hàng'}</h2>
@@ -137,7 +189,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, xong, huy, phieu }: {
       )}
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">
-        <button onClick={gui} disabled={ban}>{ban ? 'Đang lưu…' : phieu ? 'Lưu phiếu đã sửa' : 'Lưu phiếu nhập'}</button>
+        <button onClick={gui} disabled={ban}>{phieu ? 'Xem lại phiếu đã sửa ›' : 'Xem lại & lưu ›'}</button>
         <button className="nut-vien" onClick={huy} disabled={ban}>{phieu ? 'Thôi, không sửa' : 'Huỷ'}</button>
       </div>
     </section>
@@ -249,7 +301,7 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
       {(muc === 'ton' || muc === 'nhap') && duocNhap && !moNhap && !(dangSua && muc === 'nhap') && (
         <button onClick={() => { setMoNhap(true); setTin(null) }}>+ Nhập hàng</button>
       )}
-      {moNhap && <FormNhap sanPham={sanPham} ncc={ncc} ton={ton} xong={xong} huy={() => setMoNhap(false)} />}
+      {moNhap && <FormNhap sanPham={sanPham} ncc={ncc} ton={ton} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
 
       {muc === 'ton' && !moNhap && (
         <>
@@ -289,7 +341,7 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
       )}
 
       {dangSua && muc === 'nhap' && (
-        <FormNhap key={dangSua.id} phieu={dangSua} sanPham={sanPham} ncc={ncc} ton={ton} xong={xong} huy={() => setSuaPhieu(null)} />
+        <FormNhap key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} xong={xong} huy={() => setSuaPhieu(null)} />
       )}
       {muc === 'nhap' && !moNhap && !dangSua && (
         <section className="the the-rong">
