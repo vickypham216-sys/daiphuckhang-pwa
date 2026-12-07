@@ -4,6 +4,7 @@
 //  - Tài khoản nhận chuyển khoản (Admin) — để app dựng mã QR.
 import { useState } from 'react'
 import ChiPhi from './ChiPhi'
+import DanhMucChiPhi from './DanhMucChiPhi'
 import { collection, doc, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot } from '../lib/nghe'
@@ -253,7 +254,7 @@ function TaiKhoanCK() {
 }
 
 export default function KeToan({ uid, tenToi, laAdmin, mucBanDau, chiMuc }: { uid: string; tenToi: string; laAdmin: boolean; mucBanDau?: string; chiMuc?: boolean }) {
-  const [muc, setMuc] = useState<'tien' | 'ck' | 'no' | 'soat' | 'tk' | 'cp'>((mucBanDau as 'tien') ?? 'tien')
+  const [muc, setMuc] = useState<'tien' | 'ck' | 'no' | 'soat' | 'tk' | 'cp' | 'dmcp'>((mucBanDau as 'tien') ?? 'tien')
   return (
     <div className="man">
       {!chiMuc && <div className="hang-nut nho">
@@ -270,6 +271,7 @@ export default function KeToan({ uid, tenToi, laAdmin, mucBanDau, chiMuc }: { ui
       {muc === 'soat' && <SoatNgay />}
       {muc === 'cp' && <ChiPhi laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}
       {muc === 'tk' && laAdmin && <TaiKhoanCK />}
+      {muc === 'dmcp' && <DanhMucChiPhi laAdmin={laAdmin} uid={uid} />}
     </div>
   )
 }

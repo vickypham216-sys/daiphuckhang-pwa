@@ -153,6 +153,7 @@ const NHOM_QT: { ten: string; muc: MucQT[] }[] = [
   { ten: 'Hệ thống', muc: [
     { ten: 'Nhân viên', mo: 'Tài khoản, vai trò, mật khẩu', icon: 'nhanvien', tim: 'người dùng tài khoản quyền', man: 'nhanvien' },
     { ten: 'Xe', mo: 'Biển số, sức chở', icon: 'xe', man: 'xe' },
+    { ten: 'Danh mục chi phí', mo: 'Thêm, đổi tên, ngưng nhóm chi phí', icon: 'danhmuc', tim: 'nhom chi phi xang luong', man: 'ketoan', con: 'dmcp' },
     { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', icon: 'nganhang', tim: 'qr ngân hàng', man: 'ketoan', con: 'tk' },
   ] },
 ]
