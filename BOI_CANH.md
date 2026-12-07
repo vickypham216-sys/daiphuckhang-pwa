@@ -773,3 +773,9 @@ Vicky: *"làm chi phí: xăng, sửa xe, lương, chỉ Admin nhập"*.
 
 ## Mục Quản trị mở NGAY TRONG Quản trị (07/12/2026, kiểu Mia)
 Vicky: *"mở trong Quản trị như Mia"*. Bấm một ô ở menu Quản trị → `moQT(m)` (App.tsx) đặt state `qt`: màn đó hiện dưới đầu màn "‹ Quản trị | tên mục", tab Quản trị vẫn sáng, KHÔNG nhảy tab. Màn có dải nút mục con (KeToan, Kho, BaoCao) nhận `chiMuc` → ẩn dải nút, chỉ hiện đúng mục đó. Bấm tab Kế toán / Kho trực tiếp (hoặc "chỉ đường" từ Tổng quan qua `di`) → `qt` = null, vẫn như cũ có dải nút. Màn mới có mục con thì cũng nhận `chiMuc`.
+
+## Danh mục chi phí (07/12/2026, như Mia)
+Vicky: *"làm danh mục chi phí như Mia"*. Nhóm chi phí chuyển từ mã nguồn sang Firestore `DanhMucChiPhi/{MaNhom}` {Ten, TrangThai, GanVoi: xe|nhanvien|khong, BatBuocGhiChu}.
+- Màn Quản trị → Hệ thống → Danh mục chi phí (`src/screens/DanhMucChiPhi.tsx`, KeToan muc `dmcp`): thêm (mã tự sinh từ tên, không dấu), đổi tên, ngưng / dùng lại; cột tháng này, từ đầu năm, số khoản, dùng lần cuối.
+- Rules: chỉ Admin ghi; Admin + Kế toán đọc; KHÔNG xoá; GanVoi + BatBuocGhiChu khoá sau khi tạo. `chiPhiHopLe` giờ đọc nhóm từ danh mục: nhóm phải tồn tại; phiếu mới / đổi nhóm thì nhóm phải đang dùng (sửa phiếu cũ của nhóm đã ngưng vẫn được); xe / nhân viên / ghi chú theo nhóm.
+- Danh mục trống → Admin bấm "Nạp 4 nhóm có sẵn" (Xang, SuaXe, Luong, Khac — đúng mã cũ nên phiếu cũ giữ tên nhóm). Chưa nạp thì KHÔNG ghi được chi phí (rules chặn).

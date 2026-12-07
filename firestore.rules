@@ -203,21 +203,47 @@ service cloud.firestore {
       allow write: if false;
     }
     // ── CHI PHÍ (07/12/2026): CHỈ Admin nhập / sửa / xoá; Kế toán xem.
-    // Nhóm phải khớp NHOM_CHI_PHI (src/lib/chiPhi.ts).
-    function chiPhiHopLe(d) {
+    // Nhóm lấy từ DanhMucChiPhi (Admin tự khai — src/lib/chiPhi.ts). Nhóm quyết
+    // định được gắn xe / nhân viên không, có bắt buộc ghi chú không.
+    function nhomCP(ma) {
+      return get(/databases/$(database)/documents/DanhMucChiPhi/$(ma)).data;
+    }
+    function chiPhiHopLe(d, nhomMoi) {
+      let n = nhomCP(d.Nhom);
       return d.Ngay is string && d.Ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && d.Nhom in ['Xang', 'SuaXe', 'Luong', 'Khac']
+        && d.Nhom is string && exists(/databases/$(database)/documents/DanhMucChiPhi/$(d.Nhom))
+        && (!nhomMoi || n.TrangThai == 'Active')
         && d.SoTien is int && d.SoTien > 0 && d.SoTien < 10000000000
-        && (d.XeId == null || (d.XeId is string && d.Nhom in ['Xang', 'SuaXe']))
-        && (d.NhanVienId == null || (d.NhanVienId is string && d.Nhom == 'Luong'))
+        && (d.XeId == null || (d.XeId is string && n.GanVoi == 'xe'))
+        && (d.NhanVienId == null || (d.NhanVienId is string && n.GanVoi == 'nhanvien'))
         && (d.GhiChu == null || (d.GhiChu is string && d.GhiChu.size() <= 300))
-        && (d.Nhom != 'Khac' || (d.GhiChu is string && d.GhiChu.size() > 0))
+        && (n.BatBuocGhiChu != true || (d.GhiChu is string && d.GhiChu.size() > 0))
         && d.TaoBoi is string;
     }
     match /ChiPhi/{id} {
       allow read: if vaiTro() in ['Admin', 'KeToan'];
-      allow create, update: if laAdmin() && chiPhiHopLe(request.resource.data);
+      allow create: if laAdmin() && chiPhiHopLe(request.resource.data, true);
+      // Sửa phiếu cũ của nhóm đã ngưng: được, miễn không đổi sang nhóm khác.
+      allow update: if laAdmin() && chiPhiHopLe(request.resource.data, request.resource.data.Nhom != resource.data.Nhom);
       allow delete: if laAdmin();
+    }
+    // Danh mục chi phí: Admin thêm / đổi tên / ngưng. KHÔNG xoá (phiếu cũ mất
+    // tên nhóm). GanVoi, BatBuocGhiChu khoá sau khi tạo (phiếu cũ đang theo luật cũ).
+    function danhMucChiPhiHopLe(d, ma) {
+      return d.keys().hasOnly(['MaNhom', 'Ten', 'TrangThai', 'GanVoi', 'BatBuocGhiChu', 'TaoBoi', 'TaoLuc', 'SuaBoi', 'SuaLuc'])
+        && d.MaNhom == ma && ma.matches('^[A-Za-z0-9]{1,30}$')
+        && d.Ten is string && d.Ten.size() > 0 && d.Ten.size() <= 40
+        && d.TrangThai in ['Active', 'Inactive']
+        && d.GanVoi in ['xe', 'nhanvien', 'khong']
+        && d.BatBuocGhiChu is bool;
+    }
+    match /DanhMucChiPhi/{ma} {
+      allow read: if vaiTro() in ['Admin', 'KeToan'];
+      allow create: if laAdmin() && danhMucChiPhiHopLe(request.resource.data, ma);
+      allow update: if laAdmin() && danhMucChiPhiHopLe(request.resource.data, ma)
+        && request.resource.data.GanVoi == resource.data.GanVoi
+        && request.resource.data.BatBuocGhiChu == resource.data.BatBuocGhiChu;
+      allow delete: if false;
     }
 
     // Phiếu xuất huỷ / vỡ: chỉ function xuatHuy (Admin) ghi.

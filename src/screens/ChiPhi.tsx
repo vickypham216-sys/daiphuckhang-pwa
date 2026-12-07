@@ -1,5 +1,6 @@
-// Chi phí (07/12/2026): Xăng · Sửa xe · Lương. CHỈ Admin nhập / sửa / xoá
-// (firestore.rules chiPhiHopLe); Kế toán xem. Logic: src/lib/chiPhi.ts.
+// Chi phí (07/12/2026). CHỈ Admin nhập / sửa / xoá (firestore.rules
+// chiPhiHopLe); Kế toán xem. Nhóm lấy từ Danh mục chi phí (DanhMucChiPhi.tsx).
+// Logic: src/lib/chiPhi.ts.
 import { useState } from 'react'
 import { addDoc, collection, deleteDoc, doc, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore'
 import { db } from '../lib/firebase'
@@ -8,7 +9,8 @@ import { dinhDangSo, docSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import { TEN_KY, kyBaoCao, type MaKy } from '../lib/baoCao'
 import { taiXlsx } from '../lib/xuatExcel'
-import { NHOM_CHI_PHI, kiemTraChiPhi, tenNhom, theoXe, tongChiPhi, type ChiPhi as CP, type NhomChiPhi } from '../lib/chiPhi'
+import { kiemTraChiPhi, tongChiPhi, type ChiPhi as CP, type NhomCP } from '../lib/chiPhi'
+import { napNhomCoSan, useDanhMucChiPhi } from '../lib/dungChiPhi'
 
 type Ban = CoId<CP & { TenNguoiTao?: string; TaoLuc?: Timestamp }>
 const KY: MaKy[] = ['thangnay', 'thangtruoc', '7ngay', 'homnay']
@@ -19,11 +21,16 @@ export default function ChiPhi({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid
   const [nhom, setNhom] = useState<string>('tatca')
   const [form, setForm] = useState<Ban | 'moi' | null>(null)
   const [tin, setTin] = useState<string | null>(null)
+  const dm = useDanhMucChiPhi()
+  const tenNhom = dm.ten
   const { ds: raw, loi } = useNghe<Ban>(() => query(collection(db, 'ChiPhi'), where('Ngay', '>=', ky.tu)), [ky.tu])
   const trongKy = (raw ?? []).filter((c) => c.Ngay <= ky.den)
   const ds = trongKy.filter((c) => nhom === 'tatca' || c.Nhom === nhom)
     .sort((a, b) => (a.Ngay === b.Ngay ? (b.TaoLuc?.toMillis() ?? 0) - (a.TaoLuc?.toMillis() ?? 0) : a.Ngay < b.Ngay ? 1 : -1))
-  const t = tongChiPhi(trongKy)
+  // Ô: nhóm đang dùng + nhóm đã ngưng mà kỳ này còn tiền.
+  const t = tongChiPhi(trongKy, new Set((dm.ds ?? []).filter((n) => n.GanVoi === 'xe').map((n) => n.MaNhom)))
+  const oNhom = (dm.ds ?? []).filter((n) => n.TrangThai === 'Active' || t.nhom[n.MaNhom])
+    .sort((a, b) => (t.nhom[b.MaNhom] ?? 0) - (t.nhom[a.MaNhom] ?? 0) || a.Ten.localeCompare(b.Ten, 'vi'))
 
   function xuat() {
     taiXlsx(`Chi phi ${ky.tu} ${ky.den}`, 'Chi phí', ['Ngày', 'Nhóm', 'Số tiền', 'Xe', 'Nhân viên', 'Ghi chú', 'Người nhập'],
@@ -33,8 +40,14 @@ export default function ChiPhi({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid
   return (
     <div className="man man-rong">
       {tin && <p className="tin-tot" role="status">{tin}</p>}
-      {laAdmin && !form && <button onClick={() => { setForm('moi'); setTin(null) }}>+ Ghi chi phí</button>}
-      {form && <FormChiPhi cu={form === 'moi' ? null : form} uid={uid} tenToi={tenToi}
+      {dm.ds && dm.ds.length === 0 && (
+        <section className="the the-rong">
+          <p>Chưa có nhóm chi phí nào.{laAdmin ? ' Nạp 4 nhóm có sẵn (Xăng, Sửa xe, Lương, Khác) để bắt đầu — thêm nhóm khác ở Quản trị → Danh mục chi phí.' : ' Nhờ Admin khai Danh mục chi phí.'}</p>
+          {laAdmin && <button onClick={() => napNhomCoSan(new Set(), uid).then(() => setTin('Đã nạp 4 nhóm có sẵn.'), (e) => setTin((e as Error).message))}>Nạp 4 nhóm có sẵn</button>}
+        </section>
+      )}
+      {laAdmin && !form && dm.ds && dm.ds.length > 0 && <button onClick={() => { setForm('moi'); setTin(null) }}>+ Ghi chi phí</button>}
+      {form && <FormChiPhi cu={form === 'moi' ? null : form} uid={uid} tenToi={tenToi} dm={dm.ds ?? []}
         xong={(m) => { setForm(null); setTin(m) }} huy={() => setForm(null)} />}
 
       <section className="the the-rong">
@@ -44,14 +57,14 @@ export default function ChiPhi({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid
         </div>
         <div className="tk-o cp-o">
           <div className="o-so-mot"><span>Tổng chi</span><strong>{raw ? dinhDangSo(t.tong) + 'đ' : '—'}</strong></div>
-          {NHOM_CHI_PHI.map((n) => (
-            <button key={n.ma} className={'o-so-mot' + (nhom === n.ma ? ' cp-chon' : '')} aria-pressed={nhom === n.ma} onClick={() => setNhom(nhom === n.ma ? 'tatca' : n.ma)}>
-              <span>{n.ten}</span><strong>{raw ? dinhDangSo(t.nhom[n.ma] ?? 0) + 'đ' : '—'}</strong>
+          {oNhom.map((n) => (
+            <button key={n.MaNhom} className={'o-so-mot' + (nhom === n.MaNhom ? ' cp-chon' : '')} aria-pressed={nhom === n.MaNhom} onClick={() => setNhom(nhom === n.MaNhom ? 'tatca' : n.MaNhom)}>
+              <span>{n.Ten}</span><strong>{raw ? dinhDangSo(t.nhom[n.MaNhom] ?? 0) + 'đ' : '—'}</strong>
             </button>
           ))}
         </div>
         {Object.keys(t.xe).length > 0 && (
-          <p className="ghi-chu">Xăng + sửa xe theo xe: {Object.entries(t.xe).sort((a, b) => b[1] - a[1]).map(([x, n]) => `${x} ${dinhDangSo(n)}đ`).join(' · ')}</p>
+          <p className="ghi-chu">Chi phí xe theo từng xe: {Object.entries(t.xe).sort((a, b) => b[1] - a[1]).map(([x, n]) => `${x} ${dinhDangSo(n)}đ`).join(' · ')}</p>
         )}
         <div className="tk-dem">
           <span className="ghi-chu"><b>{ds.length}</b> khoản{nhom !== 'tatca' && ` · ${tenNhom(nhom)}`}{nhom !== 'tatca' && <> · <button className="nut-lien" onClick={() => setNhom('tatca')}>bỏ lọc</button></>}</span>
@@ -83,18 +96,22 @@ export default function ChiPhi({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid
   )
 }
 
-function FormChiPhi({ cu, uid, tenToi, xong, huy }: { cu: Ban | null; uid: string; tenToi: string; xong: (t: string) => void; huy: () => void }) {
+function FormChiPhi({ cu, uid, tenToi, dm, xong, huy }: { cu: Ban | null; uid: string; tenToi: string; dm: NhomCP[]; xong: (t: string) => void; huy: () => void }) {
   const { ds: xe } = useNghe<{ BienSo: string; TrangThai?: string }>(() => collection(db, 'Xe'), [])
   const { ds: nv } = useNghe<{ HoTen: string; TrangThai?: string }>(() => collection(db, 'NguoiDung'), [])
   const [ngay, setNgay] = useState(cu?.Ngay ?? ngayVN())
-  const [nhom, setNhom] = useState<NhomChiPhi | ''>(cu?.Nhom ?? '')
+  const [nhom, setNhom] = useState<string>(cu?.Nhom ?? '')
   const [tien, setTien] = useState(cu ? dinhDangSo(cu.SoTien) : '')
   const [xeId, setXeId] = useState(cu?.XeId ?? '')
   const [nvId, setNvId] = useState(cu?.NhanVienId ?? '')
   const [ghiChu, setGhiChu] = useState(cu?.GhiChu ?? '')
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
-  const coXe = nhom !== '' && theoXe(nhom)
+  const nh = dm.find((n) => n.MaNhom === nhom)
+  const coXe = nh?.GanVoi === 'xe', coNv = nh?.GanVoi === 'nhanvien'
+  // Nút chọn: nhóm đang dùng + (khi sửa) nhóm cũ của phiếu dù đã ngưng.
+  const chon = dm.filter((n) => n.TrangThai === 'Active' || n.MaNhom === cu?.Nhom).sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
+  const tenNhom = (m: string) => dm.find((n) => n.MaNhom === m)?.Ten ?? m
 
   async function luu() {
     setLoi(null)
@@ -104,10 +121,10 @@ function FormChiPhi({ cu, uid, tenToi, xong, huy }: { cu: Ban | null; uid: strin
     const c: CP = {
       Ngay: ngay, Nhom: nhom, SoTien: docSo(tien) ?? 0,
       XeId: coXe && x ? x.id : null, BienSo: coXe && x ? x.BienSo : null,
-      NhanVienId: !coXe && n ? n.id : null, TenNhanVien: !coXe && n ? n.HoTen : null,
+      NhanVienId: coNv && n ? n.id : null, TenNhanVien: coNv && n ? n.HoTen : null,
       GhiChu: ghiChu.trim() || null,
     }
-    const l = kiemTraChiPhi(c, ngayVN())
+    const l = kiemTraChiPhi(c, ngayVN(), nh, !cu || cu.Nhom !== nhom)
     if (l) return setLoi(l)
     setBan(true)
     try {
@@ -128,24 +145,24 @@ function FormChiPhi({ cu, uid, tenToi, xong, huy }: { cu: Ban | null; uid: strin
     <section className="the the-rong form-dm">
       <h2>{cu ? 'Sửa chi phí' : 'Ghi chi phí'}</h2>
       <div className="hang-nut nho">
-        {NHOM_CHI_PHI.map((n) => <button key={n.ma} type="button" className={nhom === n.ma ? '' : 'nut-vien'} onClick={() => setNhom(n.ma)}>{n.ten}</button>)}
+        {chon.map((n) => <button key={n.MaNhom} type="button" className={nhom === n.MaNhom ? '' : 'nut-vien'} onClick={() => setNhom(n.MaNhom)}>{n.Ten}</button>)}
       </div>
       <label>Ngày<input type="date" value={ngay} max={ngayVN()} onChange={(e) => e.target.value && setNgay(e.target.value)} /></label>
       <label>Số tiền (đ) *<input inputMode="numeric" value={tien} placeholder="0" aria-label="Số tiền"
         onChange={(e) => { const n = docSo(e.target.value); setTien(n ? dinhDangSo(n) : '') }} /></label>
-      {nhom && coXe && (
+      {coXe && (
         <label>Xe<select value={xeId} onChange={(e) => setXeId(e.target.value)}>
           <option value="">— Chung / không rõ xe —</option>
           {(xe ?? []).filter((x) => x.TrangThai !== 'Inactive' || x.id === xeId).map((x) => <option key={x.id} value={x.id}>{x.BienSo}</option>)}
         </select></label>
       )}
-      {nhom === 'Luong' && (
+      {coNv && (
         <label>Nhân viên<select value={nvId} onChange={(e) => setNvId(e.target.value)}>
           <option value="">— Nhiều người / chung —</option>
           {(nv ?? []).filter((x) => x.TrangThai !== 'Inactive' || x.id === nvId).sort((a, b) => a.HoTen.localeCompare(b.HoTen, 'vi')).map((x) => <option key={x.id} value={x.id}>{x.HoTen}</option>)}
         </select></label>
       )}
-      <label>Ghi chú{nhom === 'Khac' && ' *'}<input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder={nhom === 'Luong' ? 'VD: lương tháng 11' : nhom === 'SuaXe' ? 'VD: thay lốp' : nhom === 'Khac' ? 'VD: tiền điện tháng 11, thuê kho…' : 'VD: đổ đầy bình'} /></label>
+      <label>Ghi chú{nh?.BatBuocGhiChu && ' *'}<input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder={coNv ? 'VD: lương tháng 11' : coXe ? 'VD: đổ đầy bình, thay lốp…' : 'VD: tiền điện tháng 11…'} /></label>
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">
         <button onClick={luu} disabled={ban}>{ban ? 'Đang lưu…' : cu ? 'Lưu thay đổi' : 'Ghi chi phí'}</button>
