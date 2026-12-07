@@ -6,6 +6,9 @@ export const NHOM_CHI_PHI = [
   { ma: 'Xang', ten: 'Xăng', theoXe: true },
   { ma: 'SuaXe', ten: 'Sửa xe', theoXe: true },
   { ma: 'Luong', ten: 'Lương', theoXe: false },
+  // "Khác" (07/12/2026): điện, thuê kho, phí ngân hàng… — BẮT BUỘC ghi chú,
+  // không gắn xe / nhân viên. Thấy một khoản "Khác" lặp lại đều thì nên tách nhóm riêng.
+  { ma: 'Khac', ten: 'Khác', theoXe: false },
 ] as const
 export type NhomChiPhi = (typeof NHOM_CHI_PHI)[number]['ma']
 export const tenNhom = (m: string) => NHOM_CHI_PHI.find((n) => n.ma === m)?.ten ?? m
@@ -26,8 +29,9 @@ export function kiemTraChiPhi(c: ChiPhi, homNay: string): string | null {
   if (!NHOM_CHI_PHI.some((n) => n.ma === c.Nhom)) return 'Chọn nhóm chi phí.'
   if (!Number.isInteger(c.SoTien) || c.SoTien <= 0) return 'Số tiền phải lớn hơn 0.'
   if (c.SoTien >= 10_000_000_000) return 'Số tiền quá lớn — gõ dư số 0?'
-  if (!theoXe(c.Nhom) && c.XeId) return 'Lương không gắn với xe.'
-  if (theoXe(c.Nhom) && c.NhanVienId) return 'Xăng / sửa xe không gắn với nhân viên.'
+  if (!theoXe(c.Nhom) && c.XeId) return `${tenNhom(c.Nhom)} không gắn với xe.`
+  if (c.Nhom !== 'Luong' && c.NhanVienId) return `${tenNhom(c.Nhom)} không gắn với nhân viên.`
+  if (c.Nhom === 'Khac' && !(c.GhiChu ?? '').trim()) return 'Chi phí "Khác" — ghi rõ là khoản gì.'
   if ((c.GhiChu ?? '').length > 300) return 'Ghi chú tối đa 300 ký tự.'
   return null
 }

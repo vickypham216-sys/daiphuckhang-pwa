@@ -11,7 +11,13 @@ assert.equal(kiemTraChiPhi({ ...c, SoTien: 1.5 }, H), 'Số tiền phải lớn 
 assert.equal(kiemTraChiPhi({ ...c, SoTien: 10_000_000_000 }, H), 'Số tiền quá lớn — gõ dư số 0?')
 assert.equal(kiemTraChiPhi({ ...c, Nhom: 'Luong' }, H), 'Lương không gắn với xe.')
 assert.equal(kiemTraChiPhi({ ...c, Nhom: 'Luong', XeId: null, BienSo: null, NhanVienId: 'u1', TenNhanVien: 'Tư' }, H), null)
-assert.equal(kiemTraChiPhi({ ...c, NhanVienId: 'u1' }, H), 'Xăng / sửa xe không gắn với nhân viên.')
+assert.equal(kiemTraChiPhi({ ...c, NhanVienId: 'u1' }, H), 'Xăng không gắn với nhân viên.')
+const k = { ...c, Nhom: 'Khac' as const, XeId: null, BienSo: null }
+assert.equal(kiemTraChiPhi(k, H), 'Chi phí "Khác" — ghi rõ là khoản gì.')
+assert.equal(kiemTraChiPhi({ ...k, GhiChu: '  ' }, H), 'Chi phí "Khác" — ghi rõ là khoản gì.')
+assert.equal(kiemTraChiPhi({ ...k, GhiChu: 'tiền điện' }, H), null)
+assert.equal(kiemTraChiPhi({ ...k, GhiChu: 'x', XeId: 'x1' }, H), 'Khác không gắn với xe.')
+assert.equal(kiemTraChiPhi({ ...k, GhiChu: 'x', NhanVienId: 'u1' }, H), 'Khác không gắn với nhân viên.')
 
 assert.deepEqual(tongChiPhi([
   { Nhom: 'Xang', SoTien: 100, BienSo: 'A' }, { Nhom: 'SuaXe', SoTien: 50, BienSo: 'A' }, { Nhom: 'Xang', SoTien: 30, BienSo: null }, { Nhom: 'Luong', SoTien: 1000, BienSo: null },
