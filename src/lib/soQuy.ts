@@ -20,13 +20,14 @@
 //                  PhieuThu VanPhong: TienHoanCoc (trả cọc vỏ cho khách, tiền mặt).
 //   CẢ HAI  KiemQuy — chênh lệch đếm thật vs sổ: thừa = thu, thiếu = chi; mỗi
 //                  quỹ một dòng riêng (hai quỹ có thể lệch ngược chiều).
-// CHƯA CÓ: tiền trả nhà cung cấp (phiếu nhập chưa ghi tiền) — xem BOI_CANH.
+//   CHI  trả NCC  PhieuNhap.TraTienMat / TraChuyenKhoan (trả ngay lúc nhập, ngày
+//                  = ngày nhập) + TraNCC (trả sau). Từ 07/12/2026.
 
 export type Quy = 'TienMat' | 'ChuyenKhoan'
-export type LoaiCT = 'NopTien' | 'GiaoCK' | 'ThuNo' | 'HoanCoc' | 'ChiPhi' | 'KiemQuy'
+export type LoaiCT = 'NopTien' | 'GiaoCK' | 'ThuNo' | 'HoanCoc' | 'ChiPhi' | 'TraNCC' | 'KiemQuy'
 
 export const TEN_LOAI: Record<LoaiCT, string> = {
-  NopTien: 'Tài xế nộp tiền', GiaoCK: 'Khách chuyển khoản', ThuNo: 'Thu nợ', HoanCoc: 'Hoàn cọc vỏ', ChiPhi: 'Chi phí', KiemQuy: 'Kiểm quỹ',
+  NopTien: 'Tài xế nộp tiền', GiaoCK: 'Khách chuyển khoản', ThuNo: 'Thu nợ', HoanCoc: 'Hoàn cọc vỏ', ChiPhi: 'Chi phí', TraNCC: 'Trả nhà cung cấp', KiemQuy: 'Kiểm quỹ',
 }
 export const TEN_QUY: Record<Quy, string> = { TienMat: 'Tiền mặt', ChuyenKhoan: 'Chuyển khoản' }
 
@@ -54,6 +55,9 @@ export interface NguonSoQuy {
   thu: { id: string; Ngay?: string; Nguon?: string; TenKhach?: string; TienMat?: number; ChuyenKhoan?: number; TienHoanCoc?: number; CK?: { TrangThai?: string } | null; TaoLuc?: Ms }[]
   chiPhi: { id: string; Ngay: string; Nhom: string; SoTien: number; HinhThuc?: string; GhiChu?: string | null; BienSo?: string | null; TenNhanVien?: string | null; TaoLuc?: Ms }[]
   kiem: { id: string; Ngay: string; ChenhLechTienMat: number; ChenhLechChuyenKhoan: number; Luc?: Ms }[]
+  /** Tuỳ chọn (test cũ không phải khai). */
+  nhap?: { id: string; Ngay: string; TenNCC?: string; TraTienMat?: number; TraChuyenKhoan?: number; TaoLuc?: Ms }[]
+  traNCC?: { id: string; Ngay: string; TenNCC?: string; TienMat: number; ChuyenKhoan: number; GhiChu?: string | null; TaoLuc?: Ms }[]
   tenNhom: (ma: string) => string
 }
 
@@ -89,6 +93,16 @@ export function dungSoQuy(n: NguonSoQuy): DongSoQuy[] {
     const quy: Quy = c.HinhThuc === 'ChuyenKhoan' ? 'ChuyenKhoan' : 'TienMat'
     them({ Ma: c.id, Loai: 'ChiPhi', Ngay: c.Ngay, Luc: ms(c.TaoLuc), Quy: quy,
       DienGiai: [n.tenNhom(c.Nhom), c.BienSo, c.TenNhanVien, c.GhiChu].filter(Boolean).join(' · ') }, -Math.abs(c.SoTien))
+  }
+  for (const p of n.nhap ?? []) {
+    const goc = { Ma: p.id, Loai: 'TraNCC' as const, Ngay: p.Ngay, Luc: ms(p.TaoLuc), DienGiai: `${p.TenNCC ?? ''} — trả lúc nhập hàng` }
+    them({ ...goc, Quy: 'TienMat' }, -(p.TraTienMat ?? 0))
+    them({ ...goc, Quy: 'ChuyenKhoan' }, -(p.TraChuyenKhoan ?? 0))
+  }
+  for (const t of n.traNCC ?? []) {
+    const goc = { Ma: t.id, Loai: 'TraNCC' as const, Ngay: t.Ngay, Luc: ms(t.TaoLuc), DienGiai: [t.TenNCC, t.GhiChu].filter(Boolean).join(' · ') }
+    them({ ...goc, Quy: 'TienMat' }, -t.TienMat)
+    them({ ...goc, Quy: 'ChuyenKhoan' }, -t.ChuyenKhoan)
   }
   for (const k of n.kiem) {
     const goc = { Ma: k.id, Loai: 'KiemQuy' as const, Ngay: k.Ngay, Luc: ms(k.Luc) }

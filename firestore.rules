@@ -261,6 +261,29 @@ service cloud.firestore {
         && request.resource.data.TaoBoi == request.auth.uid;
       allow update, delete: if false;
     }
+    // ── TRẢ NHÀ CUNG CẤP (07/12/2026): trả SAU lúc nhập; Admin ghi / xoá (nhầm
+    // thì xoá rồi ghi lại), không sửa. Trả ngay lúc nhập nằm trong PhieuNhap
+    // (function nhapHang). CongNoNCC: nợ ĐẦU KỲ (trước khi dùng app) — Admin khai.
+    match /TraNCC/{id} {
+      allow read: if vaiTro() in ['Admin', 'KeToan'];
+      allow create: if laAdmin()
+        && request.resource.data.Ngay is string && request.resource.data.Ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.NCCId is string
+        && exists(/databases/$(database)/documents/NhaCungCap/$(request.resource.data.NCCId))
+        && request.resource.data.TienMat is int && request.resource.data.TienMat >= 0 && request.resource.data.TienMat < 10000000000
+        && request.resource.data.ChuyenKhoan is int && request.resource.data.ChuyenKhoan >= 0 && request.resource.data.ChuyenKhoan < 10000000000
+        && request.resource.data.TienMat + request.resource.data.ChuyenKhoan > 0
+        && (request.resource.data.GhiChu == null || (request.resource.data.GhiChu is string && request.resource.data.GhiChu.size() <= 300))
+        && request.resource.data.TaoBoi == request.auth.uid;
+      allow update: if false;
+      allow delete: if laAdmin();
+    }
+    match /CongNoNCC/{nccId} {
+      allow read: if vaiTro() in ['Admin', 'KeToan'];
+      allow write: if laAdmin()
+        && exists(/databases/$(database)/documents/NhaCungCap/$(nccId))
+        && request.resource.data.NoDauKy is int && request.resource.data.NoDauKy >= 0 && request.resource.data.NoDauKy < 10000000000;
+    }
     match /DanhMucChiPhi/{ma} {
       allow read: if vaiTro() in ['Admin', 'KeToan'];
       allow create: if laAdmin() && danhMucChiPhiHopLe(request.resource.data, ma);

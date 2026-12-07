@@ -696,3 +696,9 @@ label > * { min-width: 0; }
   .sq-ngay-hep { display: inline; }
   .sq-bang td:nth-child(3), .sq-bang td:nth-child(4) { white-space: nowrap; }
 }
+/* Trả NCC lúc nhập (Admin, 07/12/2026) */
+.tra-ncc { display: grid; gap: 8px; border: 1px solid var(--vien); border-radius: var(--bo-o); padding: 10px 12px; margin: 0; }
+.tra-ncc legend { font-weight: 600; padding: 0 4px; }
+@media (min-width: 600px) { .tra-ncc { grid-template-columns: 1fr 1fr; } .tra-ncc legend, .tra-ncc .nut-lien { grid-column: 1 / -1; justify-self: start; } }
+.cn-ls { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.85rem; }
+.cn-ls span { color: var(--chu-phu); margin-right: 4px; }

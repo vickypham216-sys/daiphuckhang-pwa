@@ -6,6 +6,7 @@ import { useState } from 'react'
 import ChiPhi from './ChiPhi'
 import DanhMucChiPhi from './DanhMucChiPhi'
 import SoQuy from './SoQuy'
+import CongNoNCC from './CongNoNCC'
 import { collection, doc, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot } from '../lib/nghe'
@@ -255,7 +256,7 @@ function TaiKhoanCK() {
 }
 
 export default function KeToan({ uid, tenToi, laAdmin, mucBanDau, chiMuc }: { uid: string; tenToi: string; laAdmin: boolean; mucBanDau?: string; chiMuc?: boolean }) {
-  const [muc, setMuc] = useState<'tien' | 'ck' | 'no' | 'soat' | 'tk' | 'cp' | 'dmcp' | 'soquy'>((mucBanDau as 'tien') ?? 'tien')
+  const [muc, setMuc] = useState<'tien' | 'ck' | 'no' | 'soat' | 'tk' | 'cp' | 'dmcp' | 'soquy' | 'noncc'>((mucBanDau as 'tien') ?? 'tien')
   return (
     <div className="man">
       {!chiMuc && <div className="hang-nut nho">
@@ -265,6 +266,7 @@ export default function KeToan({ uid, tenToi, laAdmin, mucBanDau, chiMuc }: { ui
         <button className={muc === 'soat' ? '' : 'nut-vien'} onClick={() => setMuc('soat')}>Soát giảm giá</button>
         <button className={muc === 'cp' ? '' : 'nut-vien'} onClick={() => setMuc('cp')}>Chi phí</button>
         <button className={muc === 'soquy' ? '' : 'nut-vien'} onClick={() => setMuc('soquy')}>Sổ quỹ</button>
+        <button className={muc === 'noncc' ? '' : 'nut-vien'} onClick={() => setMuc('noncc')}>Nợ NCC</button>
         {laAdmin && <button className={muc === 'tk' ? '' : 'nut-vien'} onClick={() => setMuc('tk')}>Tài khoản nhận CK</button>}
       </div>}
       {muc === 'tien' && <NopTien uid={uid} tenToi={tenToi} />}
@@ -274,6 +276,7 @@ export default function KeToan({ uid, tenToi, laAdmin, mucBanDau, chiMuc }: { ui
       {muc === 'cp' && <ChiPhi laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}
       {muc === 'tk' && laAdmin && <TaiKhoanCK />}
       {muc === 'dmcp' && <DanhMucChiPhi laAdmin={laAdmin} uid={uid} />}
+      {muc === 'noncc' && <CongNoNCC laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}
       {muc === 'soquy' && <SoQuy laAdmin={laAdmin} uid={uid} tenToi={tenToi} />}
     </div>
   )

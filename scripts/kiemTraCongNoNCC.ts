@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict'
+import { kiemTraTraNCC, tinhCongNoNCC } from '../src/lib/congNoNCC'
+
+const ncc = [{ id: 'a', Ten: 'Lavie' }, { id: 'b', Ten: 'Aqua' }, { id: 'c', Ten: 'Chưa nhập' }]
+const r = tinhCongNoNCC(ncc, [
+  { NCCId: 'a', Ngay: '2026-12-01', TongTien: 1_000_000, TraTienMat: 300_000, Dong: [{ DonGia: 10 }] },
+  { NCCId: 'a', Ngay: '2026-12-03', TongTien: 500_000, TraChuyenKhoan: 500_000, Dong: [{ DonGia: 10 }] },
+  { NCCId: 'b', Ngay: '2026-12-02', TongTien: 0, Dong: [{ DonGia: null }] },
+], [
+  { NCCId: 'a', Ngay: '2026-12-05', TienMat: 0, ChuyenKhoan: 200_000 },
+  { NCCId: 'b', Ngay: '2026-12-06', TienMat: 100_000, ChuyenKhoan: 0 },
+], { a: 2_000_000 })
+const a = r.find((x) => x.NCCId === 'a')!, b = r.find((x) => x.NCCId === 'b')!, c = r.find((x) => x.NCCId === 'c')!
+assert.deepEqual(a, { NCCId: 'a', Ten: 'Lavie', DauKy: 2_000_000, TienHang: 1_500_000, DaTra: 1_000_000, ConNo: 2_500_000, ThieuGia: 0, CuoiNgay: '2026-12-05' })
+// Trả dư → âm; phiếu thiếu giá được đếm
+assert.equal(b.ConNo, -100_000); assert.equal(b.ThieuGia, 1)
+assert.equal(c.ConNo, 0)
+assert.deepEqual(r.map((x) => x.NCCId), ['a', 'c', 'b'])
+
+const H = '2026-12-07'
+assert.equal(kiemTraTraNCC({ Ngay: H, NCCId: '', TienMat: 1, ChuyenKhoan: 0 }, H), 'Chọn nhà cung cấp.')
+assert.equal(kiemTraTraNCC({ Ngay: '2026-12-08', NCCId: 'a', TienMat: 1, ChuyenKhoan: 0 }, H), 'Ngày trả không hợp lệ (không ghi ngày tương lai).')
+assert.equal(kiemTraTraNCC({ Ngay: H, NCCId: 'a', TienMat: 0, ChuyenKhoan: 0 }, H), 'Nhập số tiền trả (tiền mặt hoặc chuyển khoản).')
+assert.equal(kiemTraTraNCC({ Ngay: H, NCCId: 'a', TienMat: -5, ChuyenKhoan: 10 }, H), 'Số tiền không hợp lệ.')
+assert.equal(kiemTraTraNCC({ Ngay: H, NCCId: 'a', TienMat: 5, ChuyenKhoan: 10 }, H), null)
+console.log('kiemTraCongNoNCC: OK')

@@ -787,4 +787,11 @@ Vicky: *"làm sổ quỹ như Mia"*. Màn Quản trị → Tiền → Sổ quỹ
 - `SoQuy/DauKy` {TienMat, ChuyenKhoan, TuNgay}: Admin khai; chưa khai thì màn cảnh báo, không cho kiểm quỹ. Chứng từ trước TuNgay không cộng.
 - `KiemQuy`: Admin ghi; rules kiểm ChenhLech = Dem − TheoSo; không sửa / xoá. Ô bỏ trống = không kiểm quỹ đó.
 - Admin + Kế toán xem; Thủ kho, Sales, tài xế không thấy.
-- **CHƯA CÓ:** tiền trả nhà cung cấp (phiếu nhập chưa ghi đã trả bao nhiêu, bằng gì) → kiểm quỹ sau mỗi đợt trả NCC sẽ báo THIẾU. Phiếu thu văn phòng trước 07/12 (không có `Ngay`) không vào sổ.
+- **CHƯA CÓ:** (trả NCC đã có — xem mục dưới.) Phiếu thu văn phòng trước 07/12 (không có `Ngay`) không vào sổ.
+
+## Trả NCC + Công nợ NCC (07/12/2026)
+- Phiếu nhập có thêm `TraTienMat`/`TraChuyenKhoan` (tiền trả ngay lúc nhập). CHỈ Admin ghi được — function `nhapHang`/`suaPhieuNhap` kiểm bằng `docTraTien` (functions/src/traNccLogic.ts). Thủ kho nhập = ghi nợ toàn bộ.
+- Phiếu đã có tiền trả thì KHÔNG huỷ được (`loiHuyCoTien`): Admin sửa số trả về 0 trước rồi mới huỷ — để sổ quỹ không lệch âm thầm.
+- Trả sau: collection `TraNCC` (Admin tạo/xoá, không sửa; KeToan đọc). Nợ đầu kỳ: `CongNoNCC/{nccId}.NoDauKy`.
+- Công nợ NCC KHÔNG lưu số dư: `tinhCongNoNCC` (src/lib/congNoNCC.ts) = đầu kỳ + tiền hàng phiếu nhập (không huỷ) − trả lúc nhập − TraNCC. Phiếu thiếu đơn giá được đếm và cảnh báo (nợ bị thấp).
+- Sổ quỹ lấy cả hai nguồn (Loai TraNCC, chia TM/CK). Màn: Quản trị › Đối tác › Công nợ NCC (= Kế toán › Nợ NCC).

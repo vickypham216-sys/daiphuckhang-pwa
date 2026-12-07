@@ -14,6 +14,7 @@ import { getFirestore, FieldValue, type DocumentReference, type Transaction } fr
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { kiemTraNhanVienMoi, MAT_KHAU_TOI_THIEU } from "./nhanVienLogic";
+import { docTraTien, loiHuyCoTien } from "./traNccLogic";
 import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Kho } from "./khoLogic";
 import { TEN_VO, VO, gopVo, tongVo } from "./vo";
 import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham, type DongXuat } from "./xuatLogic";
@@ -39,14 +40,14 @@ async function batBuocLaAdmin(req: CallableRequest): Promise<string> {
 }
 
 /** Người gọi phải đang hoạt động và có một trong các vai trò. Trả {uid, HoTen}. */
-async function batBuocVaiTro(req: CallableRequest, vaiTro: string[]): Promise<{ uid: string; HoTen: string }> {
+async function batBuocVaiTro(req: CallableRequest, vaiTro: string[]): Promise<{ uid: string; HoTen: string; VaiTro: string }> {
   const uid = req.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Chưa đăng nhập.");
   const hs = (await db().collection("NguoiDung").doc(uid).get()).data();
   if (!hs || hs.TrangThai === "Inactive" || !vaiTro.includes(hs.VaiTro)) {
     throw new HttpsError("permission-denied", "Tài khoản này không được làm việc này.");
   }
-  return { uid, HoTen: String(hs.HoTen ?? "") };
+  return { uid, HoTen: String(hs.HoTen ?? ""), VaiTro: String(hs.VaiTro) };
 }
 
 const laNgay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -186,6 +187,9 @@ export const nhapHang = onCall(async (req) => {
   const dong = docDongNhap(req.data?.Dong);
   if (typeof dong === "string") throw new HttpsError("invalid-argument", dong);
   const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
+  // Tiền trả NCC ngay lúc nhập (07/12/2026): chỉ Admin; Thủ kho = ghi nợ hết.
+  const tra = docTraTien(req.data, nguoi.VaiTro === "Admin");
+  if (typeof tra === "string") throw new HttpsError("invalid-argument", tra);
 
   const refPhieu = db().collection("PhieuNhap").doc();
   await db().runTransaction(async (tx) => {
@@ -209,7 +213,7 @@ export const nhapHang = onCall(async (req) => {
 
     const tenNcc = String(ncc.data()?.Ten ?? "");
     tx.set(refPhieu, {
-      Ngay: ngay, NCCId: nccId, TenNCC: tenNcc, Dong: dong, TongTien: tongTienNhap(dong),
+      Ngay: ngay, NCCId: nccId, TenNCC: tenNcc, Dong: dong, TongTien: tongTienNhap(dong), ...tra,
       GhiChu: ghiChu || null, TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp(),
     });
     dong.forEach((d, i) => tx.set(refTon[i], { SanPhamId: d.SanPhamId, Ten: d.Ten, CoVo: d.CoVo, Day: kq.Day[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() }, { merge: true }));
@@ -245,13 +249,19 @@ export const suaPhieuNhap = onCall(async (req) => {
     if (typeof dong === "string") throw new HttpsError("invalid-argument", dong);
     moi = { NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "" };
   }
-  const laAdmin = (await db().collection("NguoiDung").doc(nguoi.uid).get()).data()?.VaiTro === "Admin";
+  const laAdmin = nguoi.VaiTro === "Admin";
+  // Tiền đã trả: Admin gửi thì ghi theo số mới; Thủ kho sửa thì GIỮ số cũ.
+  const coTra = laAdmin && !huy && (req.data?.TraTienMat !== undefined || req.data?.TraChuyenKhoan !== undefined);
+  const traMoi = coTra ? docTraTien(req.data, true) : null;
+  if (typeof traMoi === "string") throw new HttpsError("invalid-argument", traMoi);
 
   await db().runTransaction(async (tx) => {
     const refPhieu = db().collection("PhieuNhap").doc(phieuId);
     const p = await tx.get(refPhieu);
     if (!p.exists) throw new HttpsError("not-found", "Phiếu nhập không còn (có thể đã huỷ).");
     const cu = p.data()!;
+    if (huy) { const l = loiHuyCoTien(cu); if (l) throw new HttpsError("failed-precondition", l); }
+    const tra = traMoi ?? { TraTienMat: cu.TraTienMat ?? 0, TraChuyenKhoan: cu.TraChuyenKhoan ?? 0 };
     if (!laAdmin) {
       // Phiếu cũ (trước khi có tính năng) không có TaoLuc → tính theo ngày nhập.
       const tao = cu.TaoLuc?.toMillis?.() ?? (laNgay(cu.Ngay) ? Date.parse(cu.Ngay + "T00:00:00+07:00") : 0);
@@ -292,12 +302,12 @@ export const suaPhieuNhap = onCall(async (req) => {
       ghiNoVoNcc(tx, id, id === moi?.NCCId ? tenNcc : String(cu.TenNCC ?? ""), no[id], kq.NoVo[id] ?? no[id].tong);
     tx.set(db().collection("PhieuNhapSua").doc(), {
       PhieuId: phieuId, Loai: huy ? "Huy" : "Sua", Truoc: cu,
-      Sau: moi ? { NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), GhiChu: moi.GhiChu || null } : null,
+      Sau: moi ? { NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), ...tra, GhiChu: moi.GhiChu || null } : null,
       LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp(),
     });
     if (moi)
       tx.update(refPhieu, {
-        NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), GhiChu: moi.GhiChu || null,
+        NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), ...tra, GhiChu: moi.GhiChu || null,
         SoLanSua: FieldValue.increment(1), SuaLuc: FieldValue.serverTimestamp(), TenNguoiSua: nguoi.HoTen, LyDoSua: lyDo,
       });
     else tx.delete(refPhieu);
