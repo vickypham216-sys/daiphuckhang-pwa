@@ -4,8 +4,9 @@
 // chung một chỗ. KHÔNG có nút xoá: chứng từ cũ còn trỏ tới xe, sản phẩm,
 // khách — xoá đi là chứng từ cũ mồ côi. Thay bằng "Ngưng dùng".
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { addDoc, collection, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, onSnapshot, serverTimestamp } from 'firebase/firestore'
 import { db } from '../lib/firebase'
+import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { dinhDangSo, docSo } from '../lib/so'
 
 export type KieuTruong = 'chu' | 'sdt' | 'tien' | 'so' | 'co' | 'chon' | 'dai'
@@ -204,7 +205,8 @@ export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid:
   }
 
   async function sua(id: string, du: Record<string, unknown>) {
-    await updateDoc(doc(db, ch.boSuuTap, id), { ...du, SuaLuc: serverTimestamp(), SuaBoi: uid })
+    await suaKemNhatKy(ch.boSuuTap, id, 'update', { ...du, SuaLuc: serverTimestamp(), SuaBoi: uid },
+      { hanhDong: 'sua', moTa: `Sửa ${ch.tenMot}`, ten: ch.tieuDe(du), truoc: tatCa.find((x) => x.id === id) })
     setTin(`Đã lưu ${ch.tieuDe(du)}.`)
     setDangSua(null)
   }
@@ -213,7 +215,8 @@ export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid:
     const ngung = x.TrangThai !== 'Inactive'
     if (ngung && !confirm(`Ngưng dùng ${ch.tieuDe(x)}? Chứng từ cũ vẫn giữ nguyên; chỉ không chọn được nữa.`)) return
     try {
-      await updateDoc(doc(db, ch.boSuuTap, x.id!), { TrangThai: ngung ? 'Inactive' : 'Active', SuaLuc: serverTimestamp(), SuaBoi: uid })
+      await suaKemNhatKy(ch.boSuuTap, x.id!, 'update', { TrangThai: ngung ? 'Inactive' : 'Active', SuaLuc: serverTimestamp(), SuaBoi: uid },
+        { hanhDong: 'trangthai', moTa: `${ngung ? 'Ngưng' : 'Dùng lại'} ${ch.tenMot}`, ten: ch.tieuDe(x), truoc: x })
       setTin(ngung ? `Đã ngưng ${ch.tieuDe(x)}.` : `Đã dùng lại ${ch.tieuDe(x)}.`)
     } catch (e) {
       setTin(String(e))

@@ -1,6 +1,5 @@
 // Gọi Cloud Functions quản lý nhân viên (functions/src/index.ts).
-import { doc, updateDoc } from 'firebase/firestore'
-import { db } from './firebase'
+import { suaKemNhatKy } from './ghiNhatKy'
 import { goi } from './goiMayChu'
 import type { VaiTro } from '../types'
 
@@ -27,6 +26,6 @@ export async function doiTrangThai(uid: string, ngung: boolean) {
 }
 
 /** Sửa tên / vai trò / SĐT — ghi thẳng, firestore.rules chỉ cho Admin. */
-export async function suaNhanVien(uid: string, d: { HoTen: string; VaiTro: VaiTro; SoDienThoai: string }) {
-  await updateDoc(doc(db, 'NguoiDung', uid), d)
+export async function suaNhanVien(uid: string, d: { HoTen: string; VaiTro: VaiTro; SoDienThoai: string }, truoc?: object) {
+  await suaKemNhatKy('NguoiDung', uid, 'update', d, { hanhDong: 'sua', moTa: 'Sửa nhân viên', ten: d.HoTen, truoc })
 }

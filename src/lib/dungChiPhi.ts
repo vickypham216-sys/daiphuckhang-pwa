@@ -2,6 +2,7 @@
 import { collection, doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import { useNghe } from './nghe'
+import { suaKemNhatKy } from './ghiNhatKy'
 import { NHOM_CO_SAN, type NhomCP } from './chiPhi'
 
 export function useDanhMucChiPhi() {
@@ -18,9 +19,10 @@ export async function napNhomCoSan(daCo: Set<string>, uid: string) {
 }
 
 /** Thêm (moi) hoặc sửa tên / trạng thái. Chỉ ghi đúng các trường của nhóm (bỏ `id` của useNghe). */
-export async function ghiNhom(n: NhomCP, uid: string, moi: boolean) {
+export async function ghiNhom(n: NhomCP, uid: string, moi: boolean, truoc?: NhomCP) {
   const d = { MaNhom: n.MaNhom, Ten: n.Ten.trim(), TrangThai: n.TrangThai, GanVoi: n.GanVoi, BatBuocGhiChu: n.BatBuocGhiChu }
-  await setDoc(doc(db, 'DanhMucChiPhi', n.MaNhom), moi
-    ? { ...d, TaoBoi: uid, TaoLuc: serverTimestamp() }
-    : { ...d, SuaBoi: uid, SuaLuc: serverTimestamp() }, { merge: !moi })
+  if (moi) return setDoc(doc(db, 'DanhMucChiPhi', n.MaNhom), { ...d, TaoBoi: uid, TaoLuc: serverTimestamp() })
+  const doiTT = truoc != null && truoc.TrangThai !== n.TrangThai
+  await suaKemNhatKy('DanhMucChiPhi', n.MaNhom, 'merge', { ...d, SuaBoi: uid, SuaLuc: serverTimestamp() },
+    { hanhDong: doiTT ? 'trangthai' : 'sua', moTa: doiTT ? (n.TrangThai === 'Inactive' ? 'Ngưng nhóm chi phí' : 'Dùng lại nhóm chi phí') : 'Đổi tên nhóm chi phí', ten: d.Ten, truoc })
 }

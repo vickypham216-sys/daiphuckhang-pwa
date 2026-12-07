@@ -61,8 +61,8 @@ export default function DanhMucChiPhi({ laAdmin, uid }: { laAdmin: boolean; uid:
                   mo === n.MaNhom && laAdmin && (
                     <tr key={n.MaNhom + '-sua'} className="dong-mo-rong"><td colSpan={3}>
                       <FormSua n={n} ban={ban} dong={() => setMo(null)}
-                        luu={(ten) => chay(() => ghiNhom({ ...n, Ten: ten }, uid, false), `Đã đổi tên thành "${ten}".`)}
-                        doiTT={() => chay(() => ghiNhom({ ...n, TrangThai: n.TrangThai === 'Active' ? 'Inactive' : 'Active' }, uid, false),
+                        luu={(ten) => chay(() => ghiNhom({ ...n, Ten: ten }, uid, false, n), `Đã đổi tên thành "${ten}".`)}
+                        doiTT={() => chay(() => ghiNhom({ ...n, TrangThai: n.TrangThai === 'Active' ? 'Inactive' : 'Active' }, uid, false, n),
                           n.TrangThai === 'Active' ? `Đã ngưng nhóm "${n.Ten}".` : `Đã dùng lại nhóm "${n.Ten}".`)} />
                     </td></tr>
                   ),

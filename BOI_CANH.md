@@ -795,3 +795,12 @@ Vicky: *"làm sổ quỹ như Mia"*. Màn Quản trị → Tiền → Sổ quỹ
 - Trả sau: collection `TraNCC` (Admin tạo/xoá, không sửa; KeToan đọc). Nợ đầu kỳ: `CongNoNCC/{nccId}.NoDauKy`.
 - Công nợ NCC KHÔNG lưu số dư: `tinhCongNoNCC` (src/lib/congNoNCC.ts) = đầu kỳ + tiền hàng phiếu nhập (không huỷ) − trả lúc nhập − TraNCC. Phiếu thiếu đơn giá được đếm và cảnh báo (nợ bị thấp).
 - Sổ quỹ lấy cả hai nguồn (Loai TraNCC, chia TM/CK). Màn: Quản trị › Đối tác › Công nợ NCC (= Kế toán › Nợ NCC).
+
+## Nhật ký thay đổi (07/12/2026, theo Mia — chặt hơn Mia)
+Vicky: *"làm các phần còn thiếu khác trước đi"* (lãi lỗ: Vicky có cách tính riêng — **chờ Vicky giải thích**, đã hẹn nhắc).
+- Màn Quản trị › Hệ thống › Nhật ký thay đổi (chỉ Admin). Lọc hành động / người / đối tượng / tìm chữ; bấm dòng xem Trường – Cũ – Mới; xuất Excel; mỗi lần tải 300 dòng.
+- Collection `NhatKyThayDoi`: {NguoiSua, ThoiGian, HanhDong (sua/trangthai/huy/xoa/datlai), BoSuuTap, MaDoiTuong, TenDoiTuong, MoTa, ThayDoi[{Truong,Cu,Moi}], LyDo, Nguon}. Chỉ tạo; không ai sửa / xoá, kể cả Admin. Logic thuần: `functions/src/nhatKyLogic.ts`; app ghi qua `src/lib/ghiNhatKy.ts` (cùng batch với lần sửa).
+- **Khác Mia — rules BẮT BUỘC:** sửa KhachHang, SanPham, NhaCungCap, Xe, NguoiDung, DonHang (sửa/huỷ khi còn Moi), ChiPhi, DanhMucChiPhi, SoQuy, CongNoNCC, CaiDat phải mang `NhatKyId` MỚI trỏ tới dòng nhật ký tạo trong CHÍNH lần ghi đó (existsAfter + ThoiGian == request.time + đúng đối tượng + đúng người). Xoá ChiPhi / TraNCC: dòng nhật ký mã cố định `xoa-<BoSuuTap>-<id>`. Không kèm nhật ký → bị từ chối. Mượn nhật ký cũ / sai đối tượng / mạo danh → bị từ chối (đã thử 18 ca REST).
+- Máy chủ ghi trong transaction: sửa / huỷ phiếu nhập, đặt tồn, huỷ phiếu xuất, ngưng / mở nhân viên, đặt lại mật khẩu (không ghi mật khẩu).
+- KHÔNG ghi: chứng từ mới; gán / gỡ đơn khỏi chuyến, đổi thứ tự (điều phối — vận hành hằng ngày, quá nhiều dòng); nhận tiền tài xế, xác nhận CK (đã mang tên người làm trên chứng từ). Không dùng trigger Firestore (vướng Eventarc, xem mục Nhân viên).
+- Sửa trên Firebase Console (Admin SDK / chủ project) KHÔNG để lại nhật ký — rules không áp cho Console.

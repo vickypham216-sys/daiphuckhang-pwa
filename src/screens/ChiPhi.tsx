@@ -2,7 +2,8 @@
 // chiPhiHopLe); Kế toán xem. Nhóm lấy từ Danh mục chi phí (DanhMucChiPhi.tsx).
 // Logic: src/lib/chiPhi.ts.
 import { useState } from 'react'
-import { addDoc, collection, deleteDoc, doc, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore'
+import { addDoc, collection, query, serverTimestamp, where, type Timestamp } from 'firebase/firestore'
+import { suaKemNhatKy, xoaKemNhatKy } from '../lib/ghiNhatKy'
 import { db } from '../lib/firebase'
 import { useNghe, type CoId } from '../lib/nghe'
 import { dinhDangSo, docSo } from '../lib/so'
@@ -129,7 +130,8 @@ function FormChiPhi({ cu, uid, tenToi, dm, xong, huy }: { cu: Ban | null; uid: s
     if (l) return setLoi(l)
     setBan(true)
     try {
-      if (cu) await updateDoc(doc(db, 'ChiPhi', cu.id), { ...c, SuaBoi: uid, TenNguoiSua: tenToi, SuaLuc: serverTimestamp() })
+      if (cu) await suaKemNhatKy('ChiPhi', cu.id, 'update', { ...c, SuaBoi: uid, TenNguoiSua: tenToi, SuaLuc: serverTimestamp() },
+        { hanhDong: 'sua', moTa: 'Sửa khoản chi', ten: `${tenNhom(nhom)} ${hienNgay(c.Ngay)}`, truoc: cu })
       else await addDoc(collection(db, 'ChiPhi'), { ...c, TaoBoi: uid, TenNguoiTao: tenToi, TaoLuc: serverTimestamp() })
       xong(`${cu ? 'Đã sửa' : 'Đã ghi'} ${tenNhom(nhom)} ${dinhDangSo(c.SoTien)}đ.`)
     } catch (e) {
@@ -139,7 +141,7 @@ function FormChiPhi({ cu, uid, tenToi, dm, xong, huy }: { cu: Ban | null; uid: s
   async function xoa() {
     if (!cu || !confirm(`Xoá khoản ${tenNhom(cu.Nhom)} ${dinhDangSo(cu.SoTien)}đ ngày ${hienNgay(cu.Ngay)}?`)) return
     setBan(true)
-    try { await deleteDoc(doc(db, 'ChiPhi', cu.id)); xong('Đã xoá khoản chi.') } catch (e) { setLoi((e as Error).message); setBan(false) }
+    try { await xoaKemNhatKy('ChiPhi', cu.id, cu, { moTa: 'Xoá khoản chi', ten: `${tenNhom(cu.Nhom)} ${dinhDangSo(cu.SoTien)}đ ${hienNgay(cu.Ngay)}` }); xong('Đã xoá khoản chi.') } catch (e) { setLoi((e as Error).message); setBan(false) }
   }
 
   return (
