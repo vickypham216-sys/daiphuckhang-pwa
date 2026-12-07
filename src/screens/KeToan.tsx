@@ -17,6 +17,7 @@ import FormThuNo from './ThuNo'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import type { BanGhi } from './DanhMuc'
 import type { DongGiao, ThanhToan } from '../../functions/src/giaoLogic'
+import { tongVo } from '../../functions/src/vo'
 
 interface PhieuGiao {
   Ngay: string; BienSo: string; SoChuyen: number; TenKhach: string; TaiCho: boolean; Dong: DongGiao[]; TT: ThanhToan; PhaiThu: number
@@ -131,11 +132,12 @@ function CongNoKhach({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid: string; 
   const { ds: kh } = useNghe<BanGhi>(() => collection(db, 'KhachHang'), [])
   const { ds: spDu } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
   const { ds, loi } = useNghe<CongNo>(() => collection(db, 'CongNoKhach'), [])
-  const { ds: sp } = useNghe<{ Ten: string }>(() => collection(db, 'SanPham'), [])
-  const ten = (id: string) => sp?.find((x) => x.id === id)?.Ten ?? id
-  const coNo = (ds ?? []).filter((c) => c.NoTien !== 0 || Object.values(c.NoVo ?? {}).some((n) => n !== 0) || c.TienCoc !== 0)
+  // Vỏ chung (vo.ts): nợ vỏ là một số. Cột cọc chỉ hiện khi còn khách có cọc từ trước.
+  const coNo = (ds ?? []).filter((c) => c.NoTien !== 0 || tongVo(c.NoVo) !== 0 || (c.TienCoc ?? 0) !== 0)
     .sort((a, b) => b.NoTien - a.NoTien)
   const tong = coNo.reduce((s, c) => s + c.NoTien, 0)
+  const tongNoVo = coNo.reduce((s, c) => s + tongVo(c.NoVo), 0)
+  const coCoc = coNo.some((c) => (c.TienCoc ?? 0) !== 0)
   if (moNhap) return <NhapDauKy dong={() => setMoNhap(false)} />
   if (thu)
     return (
@@ -151,18 +153,18 @@ function CongNoKhach({ laAdmin, uid, tenToi }: { laAdmin: boolean; uid: string; 
         <button onClick={() => { setThu('moi'); setTin(null) }}>+ Thu nợ</button>
         {laAdmin && <button className="nut-vien" onClick={() => setMoNhap(true)}>Nhập đầu kỳ (Excel)</button>}
       </div>
-      <h2>Công nợ khách ({coNo.length}) · nợ tiền {dinhDangSo(tong)}đ</h2>
+      <h2>Công nợ khách ({coNo.length}) · nợ tiền {dinhDangSo(tong)}đ · nợ vỏ {dinhDangSo(tongNoVo)}</h2>
       {loi && <p className="loi">{loi}</p>}
       {ds && coNo.length === 0 && <p className="ghi-chu">Chưa có khách nào nợ.</p>}
       <table className="bang-ton">
-        <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th><th>Cọc</th></tr></thead>
+        <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th>{coCoc && <th>Cọc (cũ)</th>}</tr></thead>
         <tbody>
           {coNo.map((c) => (
             <tr key={c.id} className="bam-duoc" onClick={() => { setThu(c.id); setTin(null) }}>
               <td>{c.TenKhach}</td>
               <td>{dinhDangSo(c.NoTien)}</td>
-              <td>{Object.entries(c.NoVo ?? {}).filter(([, n]) => n).map(([k, n]) => `${n} ${ten(k)}`).join(', ') || '—'}</td>
-              <td>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>
+              <td>{tongVo(c.NoVo) ? dinhDangSo(tongVo(c.NoVo)) : '—'}</td>
+              {coCoc && <td>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>}
             </tr>
           ))}
         </tbody>

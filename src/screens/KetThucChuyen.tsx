@@ -10,6 +10,7 @@ import { dinhDangSo } from '../lib/so'
 import type { Chuyen } from '../lib/dieuPhoi'
 import type { DoiSoatChuyen, PhieuXuat } from '../lib/xuatKho'
 import { batBuocDem } from '../../functions/src/ketThucLogic'
+import { VO, voMap } from '../../functions/src/vo'
 import type { BanGhi } from './DanhMuc'
 
 const toXe = (c: Chuyen) => c.ToXeUids ?? [c.TaiXe.uid, ...c.PhuXe.map((p) => p.uid)]
@@ -18,10 +19,11 @@ export function FormKetThuc({ c, phieu, chuyenNgay, sanPham, xong }: {
   c: CoId<Chuyen>; phieu: PhieuXuat; chuyenNgay: CoId<Chuyen>[]; sanPham: CoId<BanGhi>[]; xong: (t: string) => void
 }) {
   const ten = (id: string) => String(sanPham.find((s) => s.id === id)?.Ten ?? phieu.Dong.find((d) => d.SanPhamId === id)?.Ten ?? id)
-  const coVo = (id: string) => sanPham.find((s) => s.id === id)?.CoVo === true
-  const ids = [...new Set([...phieu.Dong.map((d) => d.SanPhamId), ...Object.keys(phieu.DauChuyen?.Hang ?? {}), ...Object.keys(phieu.DauChuyen?.VoRong ?? {})])]
+  // Vỏ chung (vo.ts): đếm MỘT số vỏ rỗng cho cả xe.
+  const nhanCl = (k: string) => (k === VO ? 'vỏ rỗng' : `vỏ ${ten(k)}`)
+  const ids = [...new Set([...phieu.Dong.map((d) => d.SanPhamId), ...Object.keys(phieu.DauChuyen?.Hang ?? {})])]
   const [day, setDay] = useState<Record<string, string>>({})
-  const [vo, setVo] = useState<Record<string, string>>({})
+  const [vo, setVo] = useState('')
   const [deLai, setDeLai] = useState(false)
   const [khongDem, setKhongDem] = useState(false)
   const [ghiChu, setGhiChu] = useState('')
@@ -34,17 +36,17 @@ export function FormKetThuc({ c, phieu, chuyenNgay, sanPham, xong }: {
 
   async function gui() {
     setLoi(null)
-    if (dem && ids.some((id) => day[id] === undefined || day[id] === '' || (coVo(id) && (vo[id] === undefined || vo[id] === ''))))
+    if (dem && (ids.some((id) => day[id] === undefined || day[id] === '') || vo === ''))
       return setLoi('Nhập đủ số đếm cho mọi dòng (không có thì ghi 0).')
     setBan(true)
     try {
       const kq = await goi<{ ChenhLech: { Day: Record<string, number>; VoRong: Record<string, number> }; TienMatPhaiNop: number }>('ketThucChuyen', {
         ChuyenId: c.id, DeLai: deLai, GhiChu: ghiChu,
         DemDay: dem ? Object.fromEntries(ids.map((id) => [id, Number(day[id] || 0)])) : null,
-        DemVoRong: dem ? Object.fromEntries(ids.filter(coVo).map((id) => [id, Number(vo[id] || 0)])) : null,
+        DemVoRong: dem ? voMap(Number(vo || 0)) : null,
       })
       const cl = [...Object.entries(kq.ChenhLech.Day).map(([k, n]) => `${ten(k)}: ${n > 0 ? '+' : ''}${n}`),
-        ...Object.entries(kq.ChenhLech.VoRong).map(([k, n]) => `vỏ ${ten(k)}: ${n > 0 ? '+' : ''}${n}`)]
+        ...Object.entries(kq.ChenhLech.VoRong).map(([k, n]) => `${nhanCl(k)}: ${n > 0 ? '+' : ''}${n}`)]
       xong(`Đã chốt ${c.BienSo} · C${c.SoChuyen}. ${cl.length ? 'CHÊNH LỆCH: ' + cl.join(', ') + '.' : 'Khớp, không chênh lệch.'} Tiền mặt phải nộp: ${dinhDangSo(kq.TienMatPhaiNop)}đ.`)
     } catch (e) {
       setLoi(loiMayChu(e))
@@ -67,14 +69,19 @@ export function FormKetThuc({ c, phieu, chuyenNgay, sanPham, xong }: {
         <>
           <p className="ghi-chu">Đếm THẬT trên xe rồi nhập. App không hiện số phải có để tránh chép số.</p>
           <div className="bang-dem">
-            <div className="bang-dem-dau"><span>Sản phẩm</span><span>Hàng đầy</span><span>Vỏ rỗng</span></div>
+            <div className="bang-dem-dau"><span>Sản phẩm</span><span>Hàng đầy</span><span></span></div>
             {ids.map((id) => (
               <div key={id} className="bang-dem-dong">
                 <span>{ten(id)}</span>
                 <input inputMode="numeric" aria-label={`Đếm đầy ${ten(id)}`} placeholder="?" value={day[id] ?? ''} onChange={(e) => setDay({ ...day, [id]: e.target.value.replace(/\D/g, '') })} />
-                {coVo(id) ? <input inputMode="numeric" aria-label={`Đếm vỏ ${ten(id)}`} placeholder="?" value={vo[id] ?? ''} onChange={(e) => setVo({ ...vo, [id]: e.target.value.replace(/\D/g, '') })} /> : <span className="ghi-chu">—</span>}
+                <span />
               </div>
             ))}
+            <div className="bang-dem-dong dong-vo-chung">
+              <span><strong>Vỏ rỗng</strong><small className="ghi-chu"> · mọi loại bình</small></span>
+              <input inputMode="numeric" aria-label="Đếm vỏ rỗng" placeholder="?" value={vo} onChange={(e) => setVo(e.target.value.replace(/\D/g, ''))} />
+              <span />
+            </div>
           </div>
         </>
       )}
@@ -90,7 +97,7 @@ export function KetQuaDoiSoat({ chuyenId, sanPham }: { chuyenId: string; sanPham
   if (!ds) return null
   const ten = (id: string) => String(sanPham.find((s) => s.id === id)?.Ten ?? id)
   const cl = [...Object.entries(ds.ChenhLech.Day).map(([k, n]) => `${ten(k)}: ${n > 0 ? 'dư' : 'thiếu'} ${Math.abs(n)}`),
-    ...Object.entries(ds.ChenhLech.VoRong).map(([k, n]) => `vỏ ${ten(k)}: ${n > 0 ? 'dư' : 'thiếu'} ${Math.abs(n)}`)]
+    ...Object.entries(ds.ChenhLech.VoRong).map(([k, n]) => `${k === VO ? 'vỏ rỗng' : `vỏ ${ten(k)}`}: ${n > 0 ? 'dư' : 'thiếu'} ${Math.abs(n)}`)]
   return (
     <div className={cl.length ? 'canh-bao' : 'tin-tot'}>
       {ds.CoDem ? (cl.length ? `⚠ Chênh lệch — ${cl.join(', ')}` : '✔ Đếm khớp') : 'Không đếm (cùng tổ chạy tiếp)'}

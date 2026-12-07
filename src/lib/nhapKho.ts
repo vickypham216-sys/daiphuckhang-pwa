@@ -11,10 +11,21 @@ export interface PhieuGan { id: string; Ngay: string; Dong: { SanPhamId: string;
 export interface DongTomTat {
   d: DongNhapTT
   thanhTien: number
+  /** Hàng đầy trong kho sau khi lưu (đã trừ phiếu cũ nếu đang sửa). */
+  daySau: number
+  canhBao: string[]
+}
+
+/** Vỏ chung của cả phiếu. */
+export interface VoTomTat {
+  /** Số bình có vỏ nhận về. */
+  coVo: number
+  /** Vỏ rỗng trả NCC. */
+  tra: number
   /** Nợ vỏ NCC thay đổi: + nợ thêm, − bớt nợ. */
-  noVo: number
-  /** Kho sau khi lưu (đã trừ phiếu cũ nếu đang sửa). */
-  sau: { Day: number; VoRong: number }
+  noThem: number
+  /** Vỏ rỗng trong kho sau khi lưu. */
+  khoSau: number
   canhBao: string[]
 }
 
@@ -32,18 +43,22 @@ function lichSu(gan: PhieuGan[], boId?: string) {
   return ls
 }
 
+const tongTra = (dong: DongNhapTT[]) => dong.reduce((s, d) => s + d.VoTra, 0)
+const tongCoVo = (dong: DongNhapTT[]) => dong.reduce((s, d) => s + (d.CoVo ? d.SoLuong : 0), 0)
+
+/** `tonDay` = hàng đầy theo sản phẩm; `voKho` = vỏ rỗng chung trong kho. */
 export function tomTatNhap(
   dong: DongNhapTT[],
-  ton: Map<string, { Day: number; VoRong: number }>,
+  tonDay: Map<string, number>,
+  voKho: number,
   gan: PhieuGan[],
   cu?: { id: string; Dong: DongNhapTT[] },
-): DongTomTat[] {
+): { dong: DongTomTat[]; vo: VoTomTat } {
   const ls = lichSu(gan, cu?.id)
   const so = (n: number) => n.toLocaleString('vi-VN')
-  return dong.map((d) => {
+  const ds = dong.map((d) => {
     const c = cu?.Dong.find((x) => x.SanPhamId === d.SanPhamId)
-    const t = ton.get(d.SanPhamId) ?? { Day: 0, VoRong: 0 }
-    const sau = { Day: t.Day - (c?.SoLuong ?? 0) + d.SoLuong, VoRong: t.VoRong + (c?.VoTra ?? 0) - d.VoTra }
+    const daySau = (tonDay.get(d.SanPhamId) ?? 0) - (c?.SoLuong ?? 0) + d.SoLuong
     const canhBao: string[] = []
     const h = ls[d.SanPhamId]
     if (h && h.maxSL > 0 && d.SoLuong >= 3 * h.maxSL)
@@ -51,7 +66,10 @@ export function tomTatNhap(
     if (d.DonGia == null) canhBao.push('Chưa có giá nhập.')
     else if (h?.gia && Math.abs(d.DonGia - h.gia) > 0.2 * h.gia)
       canhBao.push(`Giá khác lần nhập trước (${so(h.gia)}đ) hơn 20%.`)
-    if (d.CoVo && d.VoTra === 0) canhBao.push('Không trả vỏ nào cho NCC — đúng chưa?')
-    return { d, thanhTien: d.SoLuong * (d.DonGia ?? 0), noVo: d.CoVo ? d.SoLuong - d.VoTra : 0, sau, canhBao }
+    return { d, thanhTien: d.SoLuong * (d.DonGia ?? 0), daySau, canhBao }
   })
+  const coVo = tongCoVo(dong), tra = tongTra(dong)
+  const vo: VoTomTat = { coVo, tra, noThem: coVo - tra, khoSau: voKho + tongTra(cu?.Dong ?? []) - tra, canhBao: [] }
+  if (coVo > 0 && tra === 0) vo.canhBao.push('Không trả vỏ nào cho NCC — đúng chưa?')
+  return { dong: ds, vo }
 }

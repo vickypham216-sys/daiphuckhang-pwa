@@ -36,6 +36,16 @@ assert.match(kiemTraPhieuGiao(p({ Vo: [vo({ VoThu: 7, CocVo: 3, GiaCocVo: 0 })] 
 // Trả vỏ cũ: thu 12 khi giao 10 → không thiếu
 assert.equal(kiemTraPhieuGiao(p({ Vo: [vo({ VoThu: 12 })] })), null)
 assert.match(kiemTraPhieuGiao(p({ Vo: [{ ...vo(), SanPhamId: "t", Ten: "Thùng" }] }))!, /không có vỏ/)
+
+// VỎ CHUNG: một dòng VO. Giao 10 bình (có vỏ) + 2 thùng: thu 7 → nợ 3.
+const vc = (x: Partial<VoGiao> = {}): VoGiao => ({ SanPhamId: "VO", Ten: "Vỏ", VoThu: 7, NoVo: 3, CocVo: 0, GiaCocVo: 0, ...x })
+assert.equal(kiemTraPhieuGiao(p({ Vo: [vc()] })), null)
+assert.match(kiemTraPhieuGiao(p({ Vo: [vc({ NoVo: 2 })] }))!, /Thiếu 3 vỏ/)
+assert.match(kiemTraPhieuGiao(p({ Vo: [vc({ NoVo: 0, CocVo: 3 })] }))!, /Không thu cọc/)
+assert.match(kiemTraPhieuGiao(p({ Vo: [vc(), vo()] }))!, /một dòng vỏ/)
+// Thu dư (trả nợ cũ), kể cả khi lần này không giao bình nào có vỏ.
+assert.equal(kiemTraPhieuGiao(p({ Vo: [vc({ VoThu: 12, NoVo: 0 })] })), null)
+assert.equal(kiemTraPhieuGiao(p({ Dong: [thung], Vo: [vc({ VoThu: 4, NoVo: 0 })], TT: { TienMat: 180000, ChuyenKhoan: 0, GhiNo: 0 } })), null)
 // Không giao được
 const khong = { Dong: [{ ...binh, SoLuong: 0 }, { ...thung, SoLuong: 0 }], Vo: [vo({ VoThu: 0 })], TT: { TienMat: 0, ChuyenKhoan: 0, GhiNo: 0 }, KhongGiao: true }
 assert.match(kiemTraPhieuGiao(p(khong))!, /lý do không giao/)

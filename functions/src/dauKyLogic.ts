@@ -5,7 +5,9 @@
 // thì tổng = tổng hiện tại − đầu kỳ cũ + đầu kỳ mới — KHÔNG đè mất phần đã
 // phát sinh qua các chuyến.
 
-export type TheoSp = Record<string, number>
+import { tongVo, voMap, type TheoSp } from './vo'
+// VỎ CHUNG (07/12/2026): bảng đầu kỳ chỉ còn MỘT cột "Nợ vỏ", không cọc.
+export type { TheoSp }
 
 export interface SoDauKy {
   NoTien: number
@@ -38,19 +40,15 @@ function sdt(s: string): string | null {
   return /^0\d{9}$/.test(x) ? x : null
 }
 
-/**
- * Tiêu đề cột theo đúng thứ tự app đọc. `spVo` = sản phẩm có vỏ.
- * Tên | SĐT | Địa chỉ | Nợ tiền | Nợ vỏ <sp>… | Vỏ cọc <sp>… | Tiền cọc
- */
-export function tieuDe(spVo: { id: string; Ten: string }[]): string[] {
-  return ['Tên khách', 'SĐT', 'Địa chỉ', 'Nợ tiền', ...spVo.map((s) => `Nợ vỏ ${s.Ten}`), ...spVo.map((s) => `Vỏ cọc ${s.Ten}`), 'Tiền cọc']
+/** Tiêu đề cột theo đúng thứ tự app đọc: Tên | SĐT | Địa chỉ | Nợ tiền | Nợ vỏ */
+export function tieuDe(): string[] {
+  return ['Tên khách', 'SĐT', 'Địa chỉ', 'Nợ tiền', 'Nợ vỏ']
 }
 
 /** Đọc bảng dán (Excel → tab). Bỏ dòng trống và dòng tiêu đề. */
-export function docBang(text: string, spVo: { id: string; Ten: string }[]): { dong: DongDauKy[]; loi: { so: number; loi: string }[] } {
+export function docBang(text: string): { dong: DongDauKy[]; loi: { so: number; loi: string }[] } {
   const dong: DongDauKy[] = []
   const loi: { so: number; loi: string }[] = []
-  const n = spVo.length
   text.split(/\r?\n/).forEach((raw, i): undefined => {
     if (!raw.trim()) return
     const c = raw.split(raw.includes('\t') ? '\t' : /[;|]/).map((x) => x.trim())
@@ -60,25 +58,13 @@ export function docBang(text: string, spVo: { id: string; Ten: string }[]): { do
     if (!Ten) { loi.push({ so, loi: 'Thiếu tên khách.' }); return undefined }
     const SoDienThoai = c[1] ? sdt(c[1]) : null
     if (c[1] && !SoDienThoai) { loi.push({ so, loi: `SĐT "${c[1]}" không hợp lệ.` }); return undefined }
-    const nums = [c[3], ...c.slice(4, 4 + 2 * n), c[4 + 2 * n]].map(docSoExcel)
+    const nums = [c[3], c[4]].map(docSoExcel)
     const sai = nums.findIndex((x) => Number.isNaN(x))
-    if (sai >= 0) { loi.push({ so, loi: `Cột ${tieuDe(spVo)[3 + sai]}: không phải số.` }); return undefined }
-    const NoVo: TheoSp = {}, CocVo: TheoSp = {}
-    spVo.forEach((s, k) => {
-      if (nums[1 + k]) NoVo[s.id] = nums[1 + k]
-      if (nums[1 + n + k]) CocVo[s.id] = nums[1 + n + k]
-    })
-    dong.push({ Ten, SoDienThoai, DiaChi: c[2] || null, NoTien: nums[0], NoVo, CocVo, TienCoc: nums[1 + 2 * n] })
+    if (sai >= 0) { loi.push({ so, loi: `Cột ${tieuDe()[3 + sai]}: không phải số.` }); return undefined }
+    dong.push({ Ten, SoDienThoai, DiaChi: c[2] || null, NoTien: nums[0], NoVo: voMap(nums[1]), CocVo: {}, TienCoc: 0 })
     return undefined
   })
   return { dong, loi }
-}
-
-const tru = (a: TheoSp = {}, b: TheoSp = {}, dau: 1 | -1) => {
-  const kq: TheoSp = { ...a }
-  for (const [k, v] of Object.entries(b)) kq[k] = (kq[k] ?? 0) + dau * v
-  for (const k of Object.keys(kq)) if (kq[k] === 0) delete kq[k]
-  return kq
 }
 
 /** Tổng mới = tổng hiện tại − đầu kỳ cũ + đầu kỳ mới. */
@@ -87,8 +73,8 @@ export function apDauKy(hienTai: Partial<SoDauKy> | undefined, cu: SoDauKy | und
   const c = cu ?? DAU_KY_RONG
   return {
     NoTien: h.NoTien - c.NoTien + moi.NoTien,
-    NoVo: tru(tru(h.NoVo, c.NoVo, -1), moi.NoVo, 1),
-    CocVo: tru(tru(h.CocVo, c.CocVo, -1), moi.CocVo, 1),
+    NoVo: voMap(tongVo(h.NoVo) - tongVo(c.NoVo) + tongVo(moi.NoVo)),
+    CocVo: voMap(tongVo(h.CocVo) - tongVo(c.CocVo) + tongVo(moi.CocVo)),
     TienCoc: h.TienCoc - c.TienCoc + moi.TienCoc,
   }
 }

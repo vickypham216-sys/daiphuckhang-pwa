@@ -12,7 +12,8 @@ import { noiDungChuyenKhoan, type TaiKhoanNhan } from '../lib/vietQR'
 import type { Chuyen } from '../lib/dieuPhoi'
 import MaQR from '../components/MaQR'
 import { boDau, type BanGhi } from './DanhMuc'
-import { kiemTraPhieuThu, tienHoanCoc, type CongNo } from '../../functions/src/thuNoLogic'
+import { kiemTraPhieuThu, type CongNo } from '../../functions/src/thuNoLogic'
+import { tongVo, voMap } from '../../functions/src/vo'
 
 const so = (s: string | undefined) => {
   const n = docSo(s ?? '')
@@ -33,36 +34,33 @@ interface Props {
   huy: () => void
 }
 
-export default function FormThuNo({ c, uid, tenToi, khach, sanPham, khachId, tk, xong, huy }: Props) {
+export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, huy }: Props) {
   const [khId, setKhId] = useState<string | null>(khachId ?? null)
   const [tim, setTim] = useState('')
   const no = useNgheMot<CongNo & { TenKhach: string }>(() => (khId ? doc(db, 'CongNoKhach', khId) : null), [khId])
   const kh = khach.find((k) => k.id === khId)
-  const spVo = sanPham.filter((s) => s.CoVo === true)
-  const giaCoc = Object.fromEntries(sanPham.map((s) => [s.id, Number(s.GiaCocVo ?? 0)]))
+  // Vỏ chung, không cọc (vo.ts): khách trả MỘT số vỏ.
+  const noVo = Math.max(0, tongVo(no?.NoVo))
 
   const [tm, setTm] = useState('')
   const [ck, setCk] = useState('')
-  const [traVo, setTraVo] = useState<Record<string, string>>({})
-  const [hoanVo, setHoanVo] = useState<Record<string, string>>({})
+  const [traVo, setTraVo] = useState('')
   const [ghiChu, setGhiChu] = useState('')
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
 
-  const theoSp = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, so(v)]).filter(([, v]) => (v as number) > 0))
-  const TraVo = theoSp(traVo), HoanCocVo = theoSp(hoanVo)
-  const TienHoanCoc = tienHoanCoc(HoanCocVo, giaCoc, no?.TienCoc ?? 0)
-  const p = { TienMat: so(tm), ChuyenKhoan: so(ck), TraVo, HoanCocVo, TienHoanCoc }
+  const TraVo = voMap(so(traVo))
+  const p = { TienMat: so(tm), ChuyenKhoan: so(ck), TraVo, HoanCocVo: {}, TienHoanCoc: 0 }
   const noiDung = noiDungChuyenKhoan(String(kh?.Ten ?? ''), 'NO')
 
   async function luu() {
     setLoi(null)
     if (!khId || !kh) return setLoi('Chưa chọn khách.')
     if (no === undefined) return setLoi('Đang tải công nợ…')
-    const l = kiemTraPhieuThu(p, no, giaCoc)
+    const l = kiemTraPhieuThu(p, no, {})
     if (l) return setLoi(l)
     const tom = [p.TienMat + p.ChuyenKhoan > 0 && `${dinhDangSo(p.TienMat + p.ChuyenKhoan)}đ`,
-      ...Object.values(TraVo).map((n) => `${n} vỏ`), TienHoanCoc > 0 && `hoàn cọc ${dinhDangSo(TienHoanCoc)}đ`].filter(Boolean).join(', ')
+      ...Object.values(TraVo).map((n) => `${n} vỏ`)].filter(Boolean).join(', ')
     if (c) {
       const b = writeBatch(db)
       b.set(doc(collection(db, 'PhieuThu')), {
@@ -104,8 +102,7 @@ export default function FormThuNo({ c, uid, tenToi, khach, sanPham, khachId, tk,
         <>
           <p className={no && no.NoTien > 0 ? 'canh-bao' : 'ghi-chu'}>
             Đang nợ: <strong>{dinhDangSo(Math.max(0, no?.NoTien ?? 0))}đ</strong>
-            {spVo.map((s) => (no?.NoVo?.[s.id] ?? 0) > 0 && ` · ${no!.NoVo[s.id]} vỏ ${String(s.Ten)}`)}
-            {(no?.TienCoc ?? 0) > 0 && ` · đang cọc ${dinhDangSo(no!.TienCoc)}đ`}
+            {noVo > 0 && ` · ${dinhDangSo(noVo)} vỏ`}
             {c && <><br /><small>(số trên máy chủ, chưa tính giao/thu trong chuyến đang chạy)</small></>}
           </p>
           <div className="bang-chia">
@@ -113,17 +110,11 @@ export default function FormThuNo({ c, uid, tenToi, khach, sanPham, khachId, tk,
             <label>Chuyển khoản<input inputMode="numeric" value={ck ? dinhDangSo(so(ck)) : ''} onChange={(e) => setCk(e.target.value.replace(/\D/g, ''))} /></label>
           </div>
           {p.ChuyenKhoan > 0 && c && <MaQR tk={tk} soTien={p.ChuyenKhoan} noiDung={noiDung} />}
-          {spVo.map((s) => {
-            const nVo = no?.NoVo?.[s.id] ?? 0, nCoc = no?.CocVo?.[s.id] ?? 0
-            if (nVo <= 0 && nCoc <= 0) return null
-            return (
-              <div key={s.id} className="bang-chia">
-                {nVo > 0 && <label>Thu vỏ nợ {String(s.Ten)}<input inputMode="numeric" placeholder={`tối đa ${nVo}`} value={traVo[s.id] ?? ''} onChange={(e) => setTraVo({ ...traVo, [s.id]: e.target.value.replace(/\D/g, '') })} /></label>}
-                {nCoc > 0 && <label>Trả vỏ cọc, hoàn tiền<input inputMode="numeric" placeholder={`tối đa ${nCoc}`} value={hoanVo[s.id] ?? ''} onChange={(e) => setHoanVo({ ...hoanVo, [s.id]: e.target.value.replace(/\D/g, '') })} /></label>}
-              </div>
-            )
-          })}
-          {TienHoanCoc > 0 && <p className="canh-bao">Trả lại khách {dinhDangSo(TienHoanCoc)}đ tiền cọc{c ? ' (trừ vào tiền mặt phải nộp)' : ''}.</p>}
+          {noVo > 0 && (
+            <label>Thu vỏ nợ <small className="ghi-chu">(mọi loại bình)</small>
+              <input inputMode="numeric" aria-label="Thu vỏ nợ" placeholder={`tối đa ${noVo}`} value={traVo} onChange={(e) => setTraVo(e.target.value.replace(/\D/g, ''))} />
+            </label>
+          )}
           <label>Ghi chú<input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>
         </>
       )}

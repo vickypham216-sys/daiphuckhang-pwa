@@ -40,13 +40,13 @@ export const SAN_PHAM: CauHinhDanhMuc = {
     { ma: 'Ten', nhan: 'Tên sản phẩm', kieu: 'chu', batBuoc: true, goiY: 'Bình 20L, Thùng 24 chai 500ml…' },
     { ma: 'DonVi', nhan: 'Đơn vị bán', kieu: 'chon', batBuoc: true, luaChon: DON_VI },
     { ma: 'GiaBan', nhan: 'Giá bán mặc định (đ)', kieu: 'tien', batBuoc: true },
-    { ma: 'CoVo', nhan: 'Có vỏ phải thu về (bình cọc vỏ)', kieu: 'co' },
-    { ma: 'GiaCocVo', nhan: 'Tiền cọc 1 vỏ (đ)', kieu: 'tien', hienKhi: (d) => d.CoVo === true, goiY: 'Để trống nếu không thu cọc' },
+    // Vỏ chung mọi loại bình, không cọc (vo.ts, 07/12/2026).
+    { ma: 'CoVo', nhan: 'Có vỏ phải thu về (vỏ chung mọi loại bình)', kieu: 'co' },
   ],
   macDinh: { DonVi: 'Bình', CoVo: false },
   tieuDe: (d) => String(d.Ten ?? ''),
   phu: (d) =>
-    [`${dinhDangSo(d.GiaBan as number)}đ / ${String(d.DonVi ?? '').toLowerCase()}`, d.CoVo ? 'có vỏ' : null, d.GiaCocVo ? `cọc ${dinhDangSo(d.GiaCocVo as number)}đ` : null]
+    [`${dinhDangSo(d.GiaBan as number)}đ / ${String(d.DonVi ?? '').toLowerCase()}`, d.CoVo ? 'có vỏ' : null]
       .filter(Boolean)
       .join(' · '),
   kiemTra: (d, tatCa) =>

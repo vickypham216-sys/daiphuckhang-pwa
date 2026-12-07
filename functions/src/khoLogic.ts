@@ -2,16 +2,26 @@
 //
 // Số TÀI CHÍNH: chỉ máy chủ ghi (firestore.rules cấm app ghi TonKho, NoVoNCC).
 //
-// Mô hình vỏ (Vicky chốt 20/11/2026: NCC đổi vỏ 1-1):
-//   TonKho/{sp}.Day     = hàng đầy trong kho
-//   TonKho/{sp}.VoRong  = vỏ rỗng trong kho (chỉ sản phẩm CoVo)
-//   NoVoNCC/{ncc__sp}.SoVo = số vỏ CÔNG TY đang nợ NCC (âm = NCC nợ công ty)
-// Nhập N bình đầy, trả NCC M vỏ rỗng:
-//   Day += N;  VoRong -= M;  NoVoNCC += N − M
+// Mô hình vỏ (Vicky chốt 20/11/2026: NCC đổi vỏ 1-1; 07/12/2026: VỎ CHUNG —
+// NCC nhận lẫn vỏ các hãng, xem vo.ts):
+//   TonKho/{sp}.Day        = hàng đầy trong kho
+//   TonKho/VO.VoRong       = vỏ rỗng trong kho (MỘT số cho mọi bình)
+//   NoVoNCC/{ncc}__VO.SoVo = số vỏ CÔNG TY đang nợ NCC đó (âm = NCC nợ công ty)
+//   (Dữ liệu cũ: TonKho/{sp}.VoRong, NoVoNCC/{ncc}__{sp} — máy chủ cộng gộp
+//    vào hai chỗ trên mỗi khi đụng tới.)
+// Nhập N bình đầy (có vỏ), trả NCC M vỏ rỗng:
+//   Day += N;  vỏ kho −= M;  nợ vỏ NCC += N − M
 
-export interface Ton {
-  Day: number
-  VoRong: number
+import { soCoVo, VO } from "./vo"
+
+/** Số trong kho mà phiếu nhập đụng tới. */
+export interface Kho {
+  /** Hàng đầy theo sản phẩm. */
+  Day: Record<string, number>
+  /** Vỏ rỗng trong kho (chung). */
+  Vo: number
+  /** Nợ vỏ theo NCC. */
+  NoVo: Record<string, number>
 }
 
 export interface DongNhap {
@@ -57,63 +67,42 @@ export function docDongNhap(vao: unknown): DongNhap[] | string {
 }
 
 /**
- * Tính tồn sau khi nhập. `ton` = tồn hiện tại theo sản phẩm (thiếu = 0),
- * `noVo` = nợ vỏ NCC hiện tại theo sản phẩm (của NCC này).
- * Lỗi khi trả NCC nhiều vỏ rỗng hơn số đang có trong kho.
+ * Kho sau khi áp các phiếu: `dau` +1 = nhập, −1 = đảo (sửa / huỷ phiếu).
+ * Lỗi khi hàng đầy hoặc vỏ rỗng âm.
  */
-export function tinhNhap(
-  dong: DongNhap[],
-  ton: Record<string, Ton>,
-  noVo: Record<string, number>,
-): { ton: Record<string, Ton>; noVo: Record<string, number> } | string {
-  const tonMoi: Record<string, Ton> = {}
-  const noMoi: Record<string, number> = {}
-  for (const d of dong) {
-    const t = ton[d.SanPhamId] ?? { Day: 0, VoRong: 0 }
-    if (d.VoTra > t.VoRong) return `${d.Ten}: kho chỉ có ${t.VoRong} vỏ rỗng, không trả NCC ${d.VoTra} vỏ được.`
-    tonMoi[d.SanPhamId] = { Day: t.Day + d.SoLuong, VoRong: t.VoRong - d.VoTra }
-    if (d.CoVo) noMoi[d.SanPhamId] = (noVo[d.SanPhamId] ?? 0) + d.SoLuong - d.VoTra
+export function apNhap(kho: Kho, phieu: { NCCId: string; Dong: DongNhap[]; dau: 1 | -1 }[]): Kho | string {
+  const Day = { ...kho.Day }
+  const NoVo = { ...kho.NoVo }
+  let Vo = kho.Vo
+  const ten: Record<string, string> = {}
+  for (const p of phieu) {
+    for (const d of p.Dong) {
+      ten[d.SanPhamId] = d.Ten
+      Day[d.SanPhamId] = (Day[d.SanPhamId] ?? 0) + p.dau * d.SoLuong
+    }
+    const tra = p.Dong.reduce((s, d) => s + d.VoTra, 0)
+    Vo -= p.dau * tra
+    if (p.Dong.some((d) => d.CoVo)) NoVo[p.NCCId] = (NoVo[p.NCCId] ?? 0) + p.dau * (soCoVo(p.Dong) - tra)
   }
-  return { ton: tonMoi, noVo: noMoi }
+  for (const [sp, n] of Object.entries(Day))
+    if (n < 0) return `${ten[sp] ?? sp}: kho chỉ còn ${kho.Day[sp] ?? 0} hàng đầy, không giảm ${(kho.Day[sp] ?? 0) - n} được — hàng của phiếu này đã xuất đi. Sửa phiếu xuất/kiểm kho trước.`
+  if (Vo < 0) return `Kho chỉ có ${kho.Vo} vỏ rỗng, không đủ ${kho.Vo - Vo} vỏ trả NCC.`
+  return { Day, Vo, NoVo }
+}
+
+/** Nhập một phiếu. */
+export const tinhNhap = (dong: DongNhap[], nccId: string, kho: Kho) => apNhap(kho, [{ NCCId: nccId, Dong: dong, dau: 1 }])
+
+/** Sửa / huỷ phiếu nhập: ĐẢO phiếu cũ rồi áp phiếu mới (moi = null → huỷ). */
+export function tinhSuaNhap(
+  cu: { NCCId: string; Dong: DongNhap[] },
+  moi: { NCCId: string; Dong: DongNhap[] } | null,
+  kho: Kho,
+): Kho | string {
+  return apNhap(kho, [{ ...cu, dau: -1 }, ...(moi ? [{ ...moi, dau: 1 as const }] : [])])
 }
 
 export const tongTienNhap = (dong: DongNhap[]) => dong.reduce((s, d) => s + d.SoLuong * (d.DonGia ?? 0), 0)
 
-export const maNoVo = (nccId: string, spId: string) => `${nccId}__${spId}`
-
-/**
- * Sửa / huỷ phiếu nhập: ĐẢO phiếu cũ rồi áp phiếu mới (moi = null → huỷ).
- * `ton` theo sản phẩm, `noVo` theo maNoVo(ncc, sp) — đủ mọi khoá bị đụng.
- * Lỗi khi đảo làm âm kho: hàng của phiếu đã xuất đi / vỏ đã dùng.
- */
-export function tinhSuaNhap(
-  cu: { NCCId: string; Dong: DongNhap[] },
-  moi: { NCCId: string; Dong: DongNhap[] } | null,
-  ton: Record<string, Ton>,
-  noVo: Record<string, number>,
-): { ton: Record<string, Ton>; noVo: Record<string, number> } | string {
-  const t: Record<string, Ton> = {}
-  const n: Record<string, number> = {}
-  const ten: Record<string, string> = {}
-  const lay = (sp: string) => (t[sp] ??= { ...(ton[sp] ?? { Day: 0, VoRong: 0 }) })
-  const ap = (p: { NCCId: string; Dong: DongNhap[] }, dau: 1 | -1) => {
-    for (const d of p.Dong) {
-      ten[d.SanPhamId] = d.Ten
-      const x = lay(d.SanPhamId)
-      x.Day += dau * d.SoLuong
-      x.VoRong -= dau * d.VoTra
-      if (d.CoVo) {
-        const k = maNoVo(p.NCCId, d.SanPhamId)
-        n[k] = (n[k] ?? noVo[k] ?? 0) + dau * (d.SoLuong - d.VoTra)
-      }
-    }
-  }
-  ap(cu, -1)
-  if (moi) ap(moi, 1)
-  for (const [sp, x] of Object.entries(t)) {
-    const goc = ton[sp] ?? { Day: 0, VoRong: 0 }
-    if (x.Day < 0) return `${ten[sp]}: kho chỉ còn ${goc.Day} hàng đầy, không giảm ${goc.Day - x.Day} được — hàng của phiếu này đã xuất đi. Sửa phiếu xuất/kiểm kho trước.`
-    if (x.VoRong < 0) return `${ten[sp]}: kho chỉ có ${goc.VoRong} vỏ rỗng, không đủ cho số vỏ trả NCC mới.`
-  }
-  return { ton: t, noVo: n }
-}
+/** Id tài liệu nợ vỏ của một NCC (vỏ chung). */
+export const maNoVo = (nccId: string) => `${nccId}__${VO}`

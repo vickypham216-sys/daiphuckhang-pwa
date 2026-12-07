@@ -183,7 +183,7 @@ function ChiTiet({ h }: { h: CoId<HD> }) {
 
       {h.Vo.length > 0 && (
         <p className="ghi-chu">
-          Vỏ: {h.Vo.map((v) => [`${v.Ten} thu ${v.VoThu}`, v.NoVo ? `nợ ${v.NoVo}` : '', v.CocVo ? `cọc ${v.CocVo}` : ''].filter(Boolean).join(', ')).join(' · ')}
+          Vỏ: {h.Vo.map((v) => [v.SanPhamId === 'VO' ? `thu ${v.VoThu}` : `${v.Ten} thu ${v.VoThu}`, v.NoVo ? `nợ ${v.NoVo}` : '', v.CocVo ? `cọc ${v.CocVo}` : ''].filter(Boolean).join(', ')).join(' · ')}
         </p>
       )}
 
