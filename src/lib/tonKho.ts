@@ -71,3 +71,17 @@ export function tomTheoDonVi(ds: { so: number; dvt: string }[]): string {
   const kq = [...m].filter(([, n]) => n !== 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n.toLocaleString('vi-VN')} ${k}`)
   return kq.length ? kq.join(' · ') : '0'
 }
+
+/**
+ * Cảnh báo khi lên đơn (07/12/2026): số được bán cho ĐƠN NÀY = có thể bán +
+ * phần chính đơn này đang được tính trong "đơn chờ" (khi sửa đơn). Không chặn.
+ */
+export function conChoDon(coTheBan: number, daTinhCuaDon: number): number {
+  return coTheBan + daTinhCuaDon
+}
+export function canhBaoLenDon(soLuong: number, duocBan: number, dvt: string): string | null {
+  if (soLuong <= 0 || soLuong <= duocBan) return null
+  return duocBan <= 0
+    ? `Kho đã hết hàng có thể bán (${duocBan.toLocaleString('vi-VN')}) — kiểm tra với thủ kho trước khi hứa khách.`
+    : `Vượt ${(soLuong - duocBan).toLocaleString('vi-VN')} ${dvt} — chỉ còn ${duocBan.toLocaleString('vi-VN')} có thể bán.`
+}

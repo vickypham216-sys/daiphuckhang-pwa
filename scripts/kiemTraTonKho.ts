@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { dongTon, hangDonCho, hangTrenXe, khopTinhTrang, tomTheoDonVi } from '../src/lib/tonKho'
+import { canhBaoLenDon, conChoDon, dongTon, hangDonCho, hangTrenXe, khopTinhTrang, tomTheoDonVi } from '../src/lib/tonKho'
 
 const chuyen = [
   { id: 'c1', XeId: 'x1', TrangThai: 'DangGiao' },
@@ -33,3 +33,9 @@ assert.ok(khopTinhTrang(dongTon('x', 0, {}, {}), 'het'))
 assert.equal(tomTheoDonVi([{ so: 855, dvt: 'Bình' }, { so: 190, dvt: 'thùng' }, { so: 5, dvt: 'bình' }, { so: 0, dvt: 'Lốc' }]), '860 bình · 190 thùng')
 assert.equal(tomTheoDonVi([]), '0')
 console.log('kiemTraTonKho: OK')
+assert.equal(conChoDon(-3, 5), 2) // sửa đơn: phần của chính đơn được cộng lại
+assert.equal(canhBaoLenDon(2, 2, 'bình'), null)
+assert.equal(canhBaoLenDon(0, -5, 'bình'), null)
+assert.match(canhBaoLenDon(5, 2, 'bình')!, /Vượt 3 bình — chỉ còn 2/)
+assert.match(canhBaoLenDon(1, 0, 'bình')!, /hết hàng có thể bán/)
+console.log('kiemTraTonKho (lên đơn): OK')

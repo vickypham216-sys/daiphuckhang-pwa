@@ -739,3 +739,4 @@ Vicky: *"tham khảo phần tồn kho bên app mia water và làm theo như vậ
 - Một kho nên không có lọc theo kho.
 - Tab Kho → Tồn kho: dùng màn này; Admin bấm dòng / ô Vỏ rỗng để đặt tồn.
 - Báo cáo → Tồn kho & vỏ: mặc định chỉ màn này; XNT theo kỳ, cân vỏ, hao hụt, khách giữ vỏ nằm sau nút "Xem chi tiết" (chỉ tải khi mở).
+- **Lên đơn (07/12/2026):** mỗi dòng sản phẩm hiện "có thể bán N"; gõ số vượt thì cảnh báo vàng "Vượt X — chỉ còn N có thể bán" (KHÔNG chặn — hàng có thể sắp nhập). Ô tìm sản phẩm cũng hiện có thể bán. Sửa đơn: cộng lại phần của chính đơn đó. Hook `src/lib/dungTonKho.ts`, hàm `canhBaoLenDon`.

@@ -637,3 +637,4 @@ label > * { min-width: 0; }
   .tk-loc .the { padding: 10px 12px; }
   .tk-loc h3 { display: none; }
 }
+.canh-bao-ton { grid-column: 1 / -1; margin: 0; padding: 6px 10px; border-radius: var(--bo-o); background: var(--vang-nen); color: var(--vang-chu); font-size: 0.85rem; }
