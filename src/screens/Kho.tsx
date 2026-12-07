@@ -272,7 +272,7 @@ function FormDatTon({ sp, ton, voKho, xong, huy }: { sp: CoId<BanGhi>; ton?: Ton
 }
 
 // ── Màn chính ───────────────────────────────────────────────────────────
-export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?: string }) {
+export default function Kho({ vaiTro, mucBanDau, chiMuc }: { vaiTro: string; mucBanDau?: string; chiMuc?: boolean }) {
   const laAdmin = vaiTro === 'Admin'
   const duocNhap = laAdmin || vaiTro === 'ThuKho'
   const [muc, setMuc] = useState<'ton' | 'xuat' | 'nhap' | 'huy'>((mucBanDau as 'ton') ?? (duocNhap ? 'xuat' : 'ton'))
@@ -302,12 +302,12 @@ export default function Kho({ vaiTro, mucBanDau }: { vaiTro: string; mucBanDau?:
 
   return (
     <div className={'man' + (muc === 'ton' ? ' man-rong' : '')}>
-      <div className="hang-nut nho">
+      {!chiMuc && <div className="hang-nut nho">
         {duocNhap && <button className={muc === 'xuat' ? '' : 'nut-vien'} onClick={() => setMuc('xuat')}>Xuất kho</button>}
         <button className={muc === 'ton' ? '' : 'nut-vien'} onClick={() => setMuc('ton')}>Tồn kho</button>
         <button className={muc === 'nhap' ? '' : 'nut-vien'} onClick={() => setMuc('nhap')}>Phiếu nhập</button>
         <button className={muc === 'huy' ? '' : 'nut-vien'} onClick={() => setMuc('huy')}>Xuất huỷ</button>
-      </div>
+      </div>}
       {tin && <p className="tin-tot" role="status">{tin}</p>}
 
       {muc === 'xuat' && <XuatKho sanPham={sanPham} ton={ton} />}
