@@ -703,3 +703,12 @@ Vicky (gửi ảnh màn đăng nhập + Tổng quan MIA): *"Update UX/UI, tôi t
 - Admin: bỏ tab "Báo cáo" khỏi dải tab (7 → 6 tab). Tab Danh mục giờ có 2 nhóm: Báo cáo (Doanh thu / Hoá đơn / Tồn kho & vỏ — bấm là mở thẳng mục đó) và Danh mục (5 mục cũ). Có nút "‹ Danh mục" để quay lại.
 - Kế toán, Thủ kho: KHÔNG có tab Danh mục (dữ liệu gốc chỉ Admin sửa) nên vẫn giữ tab Báo cáo riêng.
 - Lối tắt từ Tổng quan ("chuyến chốt bị lệch") vẫn mở đúng Báo cáo → Tồn kho.
+
+## Sửa / huỷ phiếu nhập (07/12/2026)
+Vicky: *"nhân viên làm sai mà giờ ko xoá hay sửa phiếu nhập được. Chỉnh lại cho phép edit"*.
+- Function `suaPhieuNhap` (Admin, Thủ kho): một transaction ĐẢO phiếu cũ rồi áp phiếu mới lên `TonKho` + `NoVoNCC` (logic thuần `tinhSuaNhap` + test). Sửa được NCC, ngày, số lượng, giá, vỏ trả, ghi chú. `Huy: true` = đảo + xoá phiếu.
+- **Bắt buộc lý do.** Bản trước khi sửa/huỷ chép vào `PhieuNhapSua` (Truoc, Sau, LyDo, ai, lúc). Phiếu đã sửa hiện "✎ Đã sửa n lần · người · lý do".
+- **Thủ kho chỉ sửa/huỷ trong 3 ngày** kể từ lúc tạo phiếu; Admin không giới hạn. Con số 3 ngày là Claude chọn — đổi ở `THU_KHO_SUA_TRONG_MS` + `SUA_TRONG_MS` (Kho.tsx).
+- Chặn khi đảo làm âm kho (hàng của phiếu đã xuất đi).
+- App vẫn KHÔNG ghi thẳng PhieuNhap/TonKho (rules chỉ thêm quyền đọc PhieuNhapSua).
+- Đã thử trên giả lập: Admin sửa 100/88 → 80/70: kho 120/45 → 100/63, nợ vỏ 12 → 10; Thủ kho nhập 10 thùng rồi huỷ: 30 → 40 → 30.
