@@ -819,3 +819,9 @@ Khách **nghỉ hẳn** còn nợ vỏ. Màn Quản trị › Đối tác › T�
 - Nhập số vỏ khách trả lại (≤ nợ) → kho vỏ rỗng +, nợ vỏ về 0. Phần còn lại = vỏ mất, người làm CHỌN lúc tất toán: **Đền** (nhập đơn giá/vỏ, cộng vào NoTien, thu như nợ thường) hoặc **Xoá nợ** (bắt buộc ghi lý do). App KHÔNG đặt sẵn giá đền — chưa có quy định chung.
 - Tuỳ chọn ngưng khách (mặc định bật; ghi nhật ký). Khách còn cọc vỏ cũ: app chỉ cảnh báo, không hoàn cọc.
 - Lưu `PhieuTatToanVo` (không sửa / xoá; đọc: ketoan, tattoanvo, kho). Báo cáo XNT vỏ: VoTra cộng vào dòng "Khách trả ở văn phòng".
+
+## Đưa toàn bộ tồn về 0 (08/12/2026)
+Vicky: *"Reset tồn kho về bằng 0 hết để bắt đầu sử dụng"* — chọn "chỉ tồn kho". Kho › Tồn kho › nút "Đưa toàn bộ tồn về 0…" (chỉ Admin). Function `datTonVe0`.
+- Về 0: hàng đầy mọi sản phẩm (`TonKho.Day`), vỏ rỗng (`TonKho.VoRong`, cả tài liệu cũ), hàng + vỏ trên xe (`TrenXe`). Mỗi dòng đổi có `DieuChinhTon` + nhật ký (HanhDong `datlai`).
+- KHÔNG đụng: công nợ khách / NCC, nợ vỏ NCC, đơn, chuyến, phiếu cũ, sổ quỹ.
+- Từ chối khi còn chuyến DaXuatKho / DangGiao / VeKho (xoá hàng trên xe lúc đó làm lệch chốt chuyến).
