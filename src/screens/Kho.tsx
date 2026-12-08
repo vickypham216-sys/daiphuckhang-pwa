@@ -292,6 +292,36 @@ function FormDatTon({ sp, ton, voKho, xong, huy }: { sp: CoId<BanGhi>; ton?: Ton
 }
 
 // ── Màn chính ───────────────────────────────────────────────────────────
+/** Admin: đưa TOÀN BỘ tồn (hàng đầy, vỏ rỗng, hàng trên xe) về 0 — bắt đầu dùng thật. Máy chủ: datTonVe0. */
+function VeKhong({ xong }: { xong: (t: string) => void }) {
+  const [mo, setMo] = useState(false)
+  const [lyDo, setLyDo] = useState('Bắt đầu sử dụng — xoá tồn thử')
+  const [loi, setLoi] = useState<string | null>(null)
+  const [ban, setBan] = useState(false)
+  async function chay() {
+    if (!confirm('Đưa TOÀN BỘ tồn về 0: hàng đầy mọi sản phẩm, vỏ rỗng trong kho, hàng và vỏ trên mọi xe?\nKhông đụng công nợ, đơn hàng, phiếu cũ. Mỗi dòng có ghi vào nhật ký.')) return
+    setBan(true); setLoi(null)
+    try {
+      const r = await goi<{ soDong: number }>('datTonVe0', { LyDo: lyDo })
+      setMo(false); xong(r.soDong ? `Đã đưa ${r.soDong} dòng tồn về 0. Giờ nhập tồn đầu kỳ thật (bấm từng dòng) hoặc lập phiếu nhập.` : 'Tồn đã bằng 0 sẵn — không có gì để đổi.')
+    } catch (e) { setLoi(loiMayChu(e)) }
+    setBan(false)
+  }
+  if (!mo) return <div className="hang-nut"><button className="nut-vien" onClick={() => setMo(true)}>Đưa toàn bộ tồn về 0…</button></div>
+  return (
+    <section className="the the-rong">
+      <h2>Đưa toàn bộ tồn về 0</h2>
+      <p className="ghi-chu">Dùng một lần khi bắt đầu dùng thật. Hàng đầy, vỏ rỗng trong kho và hàng / vỏ trên xe về 0. <b>Không</b> đụng nợ khách, nợ NCC, đơn, chuyến, phiếu cũ. Chuyến đang chạy phải kết thúc trước.</p>
+      <label>Lý do<input value={lyDo} maxLength={300} onChange={(e) => setLyDo(e.target.value)} /></label>
+      {loi && <p className="loi" role="alert">{loi}</p>}
+      <div className="hang-nut">
+        <button disabled={ban || !lyDo.trim()} onClick={chay}>{ban ? 'Đang ghi…' : 'Đưa về 0'}</button>
+        <button className="nut-vien" disabled={ban} onClick={() => setMo(false)}>Huỷ</button>
+      </div>
+    </section>
+  )
+}
+
 export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?: boolean }) {
   const { co, laAdmin } = useQuyen()
   const duocNhap = co('nhaphang')
@@ -352,6 +382,8 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
             : sanPham.some((s) => s.id === id) && <FormDatTon sp={sanPham.find((s) => s.id === id)!} ton={ton.get(id)} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />}
         />
       )}
+
+      {muc === 'ton' && !moNhap && laAdmin && <VeKhong xong={xong} />}
 
       {dangSua && muc === 'nhap' && (
         <FormNhap laAdmin={traNcc} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />

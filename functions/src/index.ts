@@ -385,6 +385,60 @@ export const datTonKho = onCall(async (req) => {
   return { ok: true };
 });
 
+/**
+ * ĐƯA TOÀN BỘ TỒN VỀ 0 (08/12/2026) — bắt đầu dùng thật sau thời gian thử.
+ * CHỈ Admin. Hàng đầy mọi sản phẩm, vỏ rỗng trong kho, hàng + vỏ trên xe → 0.
+ * Mỗi dòng đổi có DieuChinhTon (báo cáo XNT thấy) + Nhật ký thay đổi.
+ * KHÔNG đụng công nợ khách / NCC, đơn, chuyến, phiếu cũ. Từ chối khi còn chuyến
+ * đang chạy (đã xuất kho mà chưa kết thúc) — xoá hàng trên xe lúc đó làm lệch chốt chuyến.
+ */
+export const datTonVe0 = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "datton");
+  if (nguoi.VaiTro !== "Admin") throw new HttpsError("permission-denied", "Chỉ Admin được đưa toàn bộ tồn về 0.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do.");
+  let soDong = 0;
+  await db().runTransaction(async (tx) => {
+    const chay = await tx.get(db().collection("Chuyen").where("TrangThai", "in", ["DaXuatKho", "DangGiao", "VeKho"]));
+    if (!chay.empty) {
+      const ten = chay.docs.slice(0, 5).map((d) => `${d.data().BienSo ?? d.data().XeId ?? d.id} (${d.data().Ngay ?? ""})`).join(", ");
+      throw new HttpsError("failed-precondition", `Còn ${chay.size} chuyến đang chạy: ${ten}. Kết thúc hoặc huỷ xuất kho các chuyến này trước.`);
+    }
+    const ton = await tx.get(db().collection("TonKho"));
+    const xe = await tx.get(db().collection("TrenXe"));
+    const luc = FieldValue.serverTimestamp();
+    const voTruoc = ton.docs.reduce((n, d) => n + Number(d.data().VoRong ?? 0), 0);
+    for (const d of ton.docs) {
+      const day = Number(d.data().Day ?? 0), vo = Number(d.data().VoRong ?? 0);
+      if (day === 0 && vo === 0) continue;
+      tx.set(d.ref, { Day: 0, VoRong: 0, CapNhat: luc }, { merge: true });
+      if (d.id !== VO && day !== 0) {
+        soDong++;
+        tx.set(db().collection("DieuChinhTon").doc(), { SanPhamId: d.id, Ten: d.data().Ten ?? "", Truoc: { Day: day, VoRong: 0 }, Sau: { Day: 0, VoRong: 0 }, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
+        ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "datlai", BoSuuTap: "TonKho", MaDoiTuong: d.id, TenDoiTuong: String(d.data().Ten ?? ""), MoTa: "Đưa tồn hàng đầy về 0",
+          ThayDoi: soSanh({ Day: day }, { Day: 0 }), LyDo: lyDo });
+      }
+    }
+    if (voTruoc !== 0) {
+      soDong++;
+      tx.set(db().collection("TonKho").doc(VO), { SanPhamId: VO, Ten: TEN_VO, CoVo: true, VoRong: 0, CapNhat: luc }, { merge: true });
+      tx.set(db().collection("DieuChinhTon").doc(), { SanPhamId: VO, Ten: TEN_VO, Truoc: { Day: 0, VoRong: voTruoc }, Sau: { Day: 0, VoRong: 0 }, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "datlai", BoSuuTap: "TonKho", MaDoiTuong: VO, TenDoiTuong: TEN_VO, MoTa: "Đưa vỏ rỗng về 0",
+        ThayDoi: soSanh({ VoRong: voTruoc }, { VoRong: 0 }), LyDo: lyDo });
+    }
+    for (const d of xe.docs) {
+      const hang = d.data().Hang ?? {}, vo = d.data().VoRong ?? {};
+      const co = Object.values(hang).some((v) => Number(v) !== 0) || Object.values(vo).some((v) => Number(v) !== 0);
+      if (!co) continue;
+      soDong++;
+      tx.update(d.ref, { Hang: {}, VoRong: {} });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "datlai", BoSuuTap: "TrenXe", MaDoiTuong: d.id, TenDoiTuong: String(d.data().BienSo ?? d.id), MoTa: "Đưa hàng trên xe về 0",
+        ThayDoi: soSanh({ Hang: hang, VoRong: vo }, { Hang: {}, VoRong: {} }), LyDo: lyDo });
+    }
+  });
+  return { soDong };
+});
+
 // ── XUẤT HUỶ / VỠ (Admin, 07/12/2026) ──────────────────────────────────
 // Một transaction: trừ hàng đầy, cộng vỏ còn dùng được, trừ vỏ rỗng hỏng,
 // ghi PhieuHuy (sổ gốc, không sửa). Xem huyLogic.ts.
