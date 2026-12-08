@@ -22,12 +22,13 @@
 //                  quỹ một dòng riêng (hai quỹ có thể lệch ngược chiều).
 //   CHI  trả NCC  PhieuNhap.TraTienMat / TraChuyenKhoan (trả ngay lúc nhập, ngày
 //                  = ngày nhập) + TraNCC (trả sau). Từ 07/12/2026.
+//   THU  ThuNCC — NCC trả lại tiền (trả dư vỏ / trả dư tiền). Từ 08/12/2026.
 
 export type Quy = 'TienMat' | 'ChuyenKhoan'
-export type LoaiCT = 'NopTien' | 'GiaoCK' | 'ThuNo' | 'HoanCoc' | 'ChiPhi' | 'TraNCC' | 'KiemQuy'
+export type LoaiCT = 'NopTien' | 'GiaoCK' | 'ThuNo' | 'HoanCoc' | 'ChiPhi' | 'TraNCC' | 'ThuNCC' | 'KiemQuy'
 
 export const TEN_LOAI: Record<LoaiCT, string> = {
-  NopTien: 'Tài xế nộp tiền', GiaoCK: 'Khách chuyển khoản', ThuNo: 'Thu nợ', HoanCoc: 'Hoàn cọc vỏ', ChiPhi: 'Chi phí', TraNCC: 'Trả nhà cung cấp', KiemQuy: 'Kiểm quỹ',
+  NopTien: 'Tài xế nộp tiền', GiaoCK: 'Khách chuyển khoản', ThuNo: 'Thu nợ', HoanCoc: 'Hoàn cọc vỏ', ChiPhi: 'Chi phí', TraNCC: 'Trả nhà cung cấp', ThuNCC: 'NCC trả lại tiền', KiemQuy: 'Kiểm quỹ',
 }
 export const TEN_QUY: Record<Quy, string> = { TienMat: 'Tiền mặt', ChuyenKhoan: 'Chuyển khoản' }
 
@@ -58,6 +59,7 @@ export interface NguonSoQuy {
   /** Tuỳ chọn (test cũ không phải khai). */
   nhap?: { id: string; Ngay: string; TenNCC?: string; TraTienMat?: number; TraChuyenKhoan?: number; TaoLuc?: Ms }[]
   traNCC?: { id: string; Ngay: string; TenNCC?: string; TienMat: number; ChuyenKhoan: number; GhiChu?: string | null; TaoLuc?: Ms }[]
+  thuNCC?: { id: string; Ngay: string; TenNCC?: string; TienMat: number; ChuyenKhoan: number; GhiChu?: string | null; TaoLuc?: Ms }[]
   tenNhom: (ma: string) => string
 }
 
@@ -103,6 +105,11 @@ export function dungSoQuy(n: NguonSoQuy): DongSoQuy[] {
     const goc = { Ma: t.id, Loai: 'TraNCC' as const, Ngay: t.Ngay, Luc: ms(t.TaoLuc), DienGiai: [t.TenNCC, t.GhiChu].filter(Boolean).join(' · ') }
     them({ ...goc, Quy: 'TienMat' }, -t.TienMat)
     them({ ...goc, Quy: 'ChuyenKhoan' }, -t.ChuyenKhoan)
+  }
+  for (const t of n.thuNCC ?? []) {
+    const goc = { Ma: t.id, Loai: 'ThuNCC' as const, Ngay: t.Ngay, Luc: ms(t.TaoLuc), DienGiai: [t.TenNCC, t.GhiChu].filter(Boolean).join(' · ') }
+    them({ ...goc, Quy: 'TienMat' }, t.TienMat)
+    them({ ...goc, Quy: 'ChuyenKhoan' }, t.ChuyenKhoan)
   }
   for (const k of n.kiem) {
     const goc = { Ma: k.id, Loai: 'KiemQuy' as const, Ngay: k.Ngay, Luc: ms(k.Luc) }

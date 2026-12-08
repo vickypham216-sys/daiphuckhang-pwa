@@ -872,15 +872,15 @@ export const quyVoNCC = onCall(async (req) => {
   if (typeof y === "string") throw new HttpsError("invalid-argument", y);
   if (y.Ngay > new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)) throw new HttpsError("invalid-argument", "Không ghi ngày tương lai.");
   const ref = db().collection("QuyVoNCC").doc();
-  let kq: { SoVo: number; TienVo: number } | null = null;
+  let kq: { SoVo: number; SoVoNCC: number; Lech: number; TienVo: number } | null = null;
   await db().runTransaction(async (tx) => {
     const ncc = await tx.get(db().collection("NhaCungCap").doc(y.NCCId));
     if (!ncc.exists) throw new HttpsError("not-found", "Không tìm thấy nhà cung cấp.");
     const no = (await docNoVoNcc(tx, [y.NCCId]))[y.NCCId];
-    const k = tinhQuyVo(no.tong, y.DonGia);
+    const k = tinhQuyVo(no.tong, y.SoVoNCC, y.DonGia);
     if (typeof k === "string") throw new HttpsError("failed-precondition", k);
     const ten = String(ncc.data()?.Ten ?? "");
-    tx.set(ref, { Ngay: y.Ngay, NCCId: y.NCCId, TenNCC: ten, SoVo: k.SoVo, DonGia: y.DonGia, TienVo: k.TienVo, GhiChu: y.GhiChu || null,
+    tx.set(ref, { Ngay: y.Ngay, NCCId: y.NCCId, TenNCC: ten, SoVo: k.SoVo, SoVoNCC: k.SoVoNCC, Lech: k.Lech, DonGia: y.DonGia, TienVo: k.TienVo, GhiChu: y.GhiChu || null,
       TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp() });
     ghiNoVoNcc(tx, y.NCCId, ten, no, 0);
     kq = k;
