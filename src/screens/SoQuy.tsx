@@ -37,6 +37,7 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
   const kiem = useNghe<PhieuKiem>(tuMoc('KiemQuy'), [moc])
   const nhap = useNghe<NonNullable<NguonSoQuy['nhap']>[number]>(tuMoc('PhieuNhap'), [moc])
   const traNCC = useNghe<NonNullable<NguonSoQuy['traNCC']>[number]>(tuMoc('TraNCC'), [moc])
+  const thuNCC = useNghe<NonNullable<NguonSoQuy['thuNCC']>[number]>(tuMoc('ThuNCC'), [moc])
   const dm = useDanhMucChiPhi()
 
   const [ky, setKy] = useState<Ky>('thangnay')
@@ -46,9 +47,9 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
   const [moDauKy, setMoDauKy] = useState(false)
   const [soHien, setSoHien] = useState(200)
 
-  const loi = chuyen.loi ?? giao.loi ?? thu.loi ?? chi.loi ?? kiem.loi ?? nhap.loi ?? traNCC.loi
-  const du = chuyen.ds && giao.ds && thu.ds && chi.ds && kiem.ds && nhap.ds && traNCC.ds && dkDoc !== undefined
-  const tatCa = du ? dungSoQuy({ chuyen: chuyen.ds!, giao: giao.ds!, thu: thu.ds!, chiPhi: chi.ds!, kiem: kiem.ds!, nhap: nhap.ds!, traNCC: traNCC.ds!, tenNhom: dm.ten }) : []
+  const loi = chuyen.loi ?? giao.loi ?? thu.loi ?? chi.loi ?? kiem.loi ?? nhap.loi ?? traNCC.loi ?? thuNCC.loi
+  const du = chuyen.ds && giao.ds && thu.ds && chi.ds && kiem.ds && nhap.ds && traNCC.ds && thuNCC.ds && dkDoc !== undefined
+  const tatCa = du ? dungSoQuy({ chuyen: chuyen.ds!, giao: giao.ds!, thu: thu.ds!, chiPhi: chi.ds!, kiem: kiem.ds!, nhap: nhap.ds!, traNCC: traNCC.ds!, thuNCC: thuNCC.ds!, tenNhom: dm.ten }) : []
   const k = ky === 'tatca' ? { tu: dk.TuNgay, den: homNay } : kyBaoCao(ky)
   const sk = soQuyTheoKy(tatCa, dk, quy, k.tu, k.den)
   const hienCo = soDuHienTai(tatCa, dk)

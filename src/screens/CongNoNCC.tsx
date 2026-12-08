@@ -14,7 +14,7 @@ import { daTraLucNhap, kiemTraTraNCC, tinhCongNoNCC, type DongNoNCC, type PhieuN
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { tinhQuyVo } from '../../functions/src/quyVoNccLogic'
 
-type Quy = CoId<PhieuQuyVo & { SoVo: number; DonGia: number; GhiChu: string | null; TenNguoiTao?: string }>
+type Quy = CoId<PhieuQuyVo & { SoVo: number; SoVoNCC?: number; Lech?: number; DonGia: number; GhiChu: string | null; TenNguoiTao?: string }>
 type Tra = CoId<PhieuTraNCC & { GhiChu: string | null; TenNguoiTao?: string; TaoLuc?: Timestamp }>
 const tien = (n: number) => dinhDangSo(n) + 'đ'
 
@@ -26,15 +26,16 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
   const dk = useNghe<{ NoDauKy: number }>(() => collection(db, 'CongNoNCC'), [])
   const noVo = useNghe<{ NCCId: string; SoVo: number }>(() => collection(db, 'NoVoNCC'), [])
   const quy = useNghe<Quy>(() => collection(db, 'QuyVoNCC'), [])
+  const thu = useNghe<Tra>(() => collection(db, 'ThuNCC'), [])
   const [mo, setMo] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
 
-  const loi = ncc.loi ?? nhap.loi ?? tra.loi ?? dk.loi ?? noVo.loi ?? quy.loi
-  const du = ncc.ds && nhap.ds && tra.ds && dk.ds && noVo.ds && quy.ds
+  const loi = ncc.loi ?? nhap.loi ?? tra.loi ?? dk.loi ?? noVo.loi ?? quy.loi ?? thu.loi
+  const du = ncc.ds && nhap.ds && tra.ds && dk.ds && noVo.ds && quy.ds && thu.ds
   const vo: Record<string, number> = {}
   for (const v of noVo.ds ?? []) vo[v.NCCId] = (vo[v.NCCId] ?? 0) + (v.SoVo ?? 0)
   const ds = du ? tinhCongNoNCC((ncc.ds ?? []).map((n) => ({ id: n.id, Ten: n.Ten })), nhap.ds!, tra.ds!,
-    Object.fromEntries((dk.ds ?? []).map((d) => [d.id, d.NoDauKy])), quy.ds!) : []
+    Object.fromEntries((dk.ds ?? []).map((d) => [d.id, d.NoDauKy])), quy.ds!, thu.ds!) : []
   // Ẩn NCC đã ngưng mà không còn nợ gì.
   const ngung = new Set((ncc.ds ?? []).filter((n) => n.TrangThai === 'Inactive').map((n) => n.id))
   const hien = ds.filter((d) => !ngung.has(d.NCCId) || d.ConNo !== 0 || (vo[d.NCCId] ?? 0) !== 0)
@@ -42,8 +43,8 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
   const thieuGia = hien.reduce((s, d) => s + d.ThieuGia, 0)
 
   function xuat() {
-    taiXlsx(`Cong no NCC ${ngayVN()}`, 'Công nợ NCC', ['Nhà cung cấp', 'Nợ đầu kỳ', 'Tiền hàng nhập', 'Tiền vỏ quy đổi', 'Đã trả', 'Còn nợ', 'Nợ vỏ', 'Phiếu thiếu giá'],
-      hien.map((d) => [d.Ten, d.DauKy, d.TienHang, d.TienVo, d.DaTra, d.ConNo, vo[d.NCCId] ?? 0, d.ThieuGia]))
+    taiXlsx(`Cong no NCC ${ngayVN()}`, 'Công nợ NCC', ['Nhà cung cấp', 'Nợ đầu kỳ', 'Tiền hàng nhập', 'Tiền vỏ quy đổi', 'Đã trả', 'NCC trả lại', 'Còn nợ', 'Nợ vỏ', 'Phiếu thiếu giá'],
+      hien.map((d) => [d.Ten, d.DauKy, d.TienHang, d.TienVo, d.DaTra, d.DaThu, d.ConNo, vo[d.NCCId] ?? 0, d.ThieuGia]))
   }
 
   return (
@@ -67,14 +68,14 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
               {hien.map((d) => [
                 <tr key={d.NCCId} className={'bam-duoc' + (mo === d.NCCId ? ' dang-mo' : '')} onClick={() => setMo(mo === d.NCCId ? null : d.NCCId)}>
                   <td style={{ textAlign: 'left' }}><strong>{d.Ten}</strong>
-                    <small className="ghi-chu">{[d.DauKy > 0 && `đầu kỳ ${dinhDangSo(d.DauKy)}`, `nhập ${dinhDangSo(d.TienHang)}`, d.TienVo !== 0 && `tiền vỏ ${dinhDangSo(d.TienVo)}`, `đã trả ${dinhDangSo(d.DaTra)}`, d.ThieuGia > 0 && `${d.ThieuGia} phiếu thiếu giá`].filter(Boolean).join(' · ')}</small></td>
+                    <small className="ghi-chu">{[d.DauKy > 0 && `đầu kỳ ${dinhDangSo(d.DauKy)}`, `nhập ${dinhDangSo(d.TienHang)}`, d.TienVo !== 0 && `tiền vỏ ${dinhDangSo(d.TienVo)}`, `đã trả ${dinhDangSo(d.DaTra)}`, d.DaThu > 0 && `NCC trả lại ${dinhDangSo(d.DaThu)}`, d.ThieuGia > 0 && `${d.ThieuGia} phiếu thiếu giá`].filter(Boolean).join(' · ')}</small></td>
                   <td><strong className={d.ConNo < 0 ? 'sq-thu' : ''}>{dinhDangSo(d.ConNo)}</strong></td>
                   <td>{dinhDangSo(vo[d.NCCId] ?? 0)}</td>
                 </tr>,
                 mo === d.NCCId && (
                   <tr key={d.NCCId + '-mo'} className="dong-mo-rong"><td colSpan={3}>
                     <ChiTiet d={d} laAdmin={laAdmin} uid={uid} tenToi={tenToi} noVo={vo[d.NCCId] ?? 0} quy={(quy.ds ?? []).filter((q) => q.NCCId === d.NCCId)} nhap={(nhap.ds ?? []).filter((p) => p.NCCId === d.NCCId)}
-                      tra={(tra.ds ?? []).filter((t) => t.NCCId === d.NCCId)} xong={(t) => setTin(t)} />
+                      tra={(tra.ds ?? []).filter((t) => t.NCCId === d.NCCId)} thu={(thu.ds ?? []).filter((t) => t.NCCId === d.NCCId)} xong={(t) => setTin(t)} />
                   </td></tr>
                 ),
               ])}
@@ -86,10 +87,16 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
   )
 }
 
-function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, xong }: {
-  d: DongNoNCC; laAdmin: boolean; uid: string; tenToi: string; noVo: number; quy: Quy[]; nhap: PhieuNhapTien[]; tra: Tra[]; xong: (t: string) => void
+function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, thu, xong }: {
+  d: DongNoNCC; laAdmin: boolean; uid: string; tenToi: string; noVo: number; quy: Quy[]; nhap: PhieuNhapTien[]; tra: Tra[]; thu: Tra[]; xong: (t: string) => void
 }) {
+  // Chiều tiền: mình trả NCC, hay NCC trả lại mình (đang âm = NCC giữ tiền mình).
+  const [chieu, setChieu] = useState<'tra' | 'thu'>(d.ConNo < 0 ? 'thu' : 'tra')
+  const [moQuy, setMoQuy] = useState(noVo !== 0)
   const [giaVo, setGiaVo] = useState('')
+  // Số vỏ theo NCC (đối chiếu) — mặc định = số app; thiếu / dư như nợ vỏ.
+  const [voNcc, setVoNcc] = useState(noVo ? dinhDangSo(Math.abs(noVo)) : '')
+  const [thieu, setThieu] = useState(noVo >= 0)
   const [ngayQuy, setNgayQuy] = useState(ngayVN())
   const [ngay, setNgay] = useState(ngayVN())
   const [tm, setTm] = useState('')
@@ -116,22 +123,33 @@ function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, xong }: {
     chay(() => addDoc(collection(db, 'TraNCC'), { ...t, TenNCC: d.Ten, GhiChu: ghiChu.trim() || null, TaoBoi: uid, TenNguoiTao: tenToi, TaoLuc: serverTimestamp() }),
       `Đã ghi trả ${d.Ten} ${tien(tong)} — sổ quỹ đã trừ.`)
   }
-  const xemQuy = tinhQuyVo(noVo, so(giaVo))
+  function thuTien() {
+    const t = { Ngay: ngay, NCCId: d.NCCId, TienMat: so(tm), ChuyenKhoan: so(ck) }
+    const l = kiemTraTraNCC(t, ngayVN())
+    if (l) return setLoi(l.replace('trả', 'nhận'))
+    const tong = t.TienMat + t.ChuyenKhoan
+    if (tong > -d.ConNo && !confirm(`NCC trả ${tien(tong)} nhiều hơn số họ đang giữ của mình ${tien(Math.max(0, -d.ConNo))}. Vẫn ghi?`)) return
+    chay(() => addDoc(collection(db, 'ThuNCC'), { ...t, TenNCC: d.Ten, GhiChu: ghiChu.trim() || null, TaoBoi: uid, TenNguoiTao: tenToi, TaoLuc: serverTimestamp() }),
+      `Đã ghi ${d.Ten} trả lại ${tien(tong)} — sổ quỹ đã cộng.`)
+  }
+  const soNcc = (thieu ? 1 : -1) * so(voNcc)
+  const xemQuy = tinhQuyVo(noVo, soNcc, so(giaVo))
+  const moTaVo = (n: number) => (n > 0 ? `thiếu ${dinhDangSo(n)} vỏ` : n < 0 ? `dư ${dinhDangSo(-n)} vỏ` : 'không nợ vỏ')
   function quyVo() {
     if (typeof xemQuy === 'string') return setLoi(xemQuy)
     if (!so(giaVo)) return setLoi('Nhập giá mỗi vỏ (theo hoá đơn NCC).')
-    const cau = xemQuy.SoVo > 0
-      ? `Quy ${xemQuy.SoVo} vỏ thiếu × ${tien(so(giaVo))} = ${tien(xemQuy.TienVo)} cộng vào nợ ${d.Ten}, nợ vỏ về 0?`
-      : `Quy ${-xemQuy.SoVo} vỏ trả dư × ${tien(so(giaVo))} = ${tien(-xemQuy.TienVo)} trừ vào nợ ${d.Ten}, nợ vỏ về 0?`
+    const lech = xemQuy.Lech !== 0 ? `\n⚠ LỆCH: app ghi ${moTaVo(noVo)}, NCC tính ${moTaVo(soNcc)} (lệch ${xemQuy.Lech > 0 ? '+' : ''}${xemQuy.Lech}). Tiền tính theo số NCC — nên kiểm lại ô "vỏ trả" trên các phiếu nhập.` : ''
+    const cau = `Quy theo NCC: ${moTaVo(soNcc)} × ${tien(so(giaVo))} = ${xemQuy.TienVo >= 0 ? 'cộng' : 'trừ'} ${tien(Math.abs(xemQuy.TienVo))} ${xemQuy.TienVo >= 0 ? 'vào' : 'khỏi'} nợ ${d.Ten}; nợ vỏ về 0?${lech}`
     if (!confirm(cau)) return
-    chay(() => goi('quyVoNCC', { NCCId: d.NCCId, DonGia: so(giaVo), Ngay: ngayQuy, GhiChu: ghiChu.trim() }).catch((e) => { throw new Error(loiMayChu(e)) }),
+    chay(() => goi('quyVoNCC', { NCCId: d.NCCId, DonGia: so(giaVo), SoVoNCC: soNcc, Ngay: ngayQuy, GhiChu: ghiChu.trim() }).catch((e) => { throw new Error(loiMayChu(e)) }),
       `Đã quy nợ vỏ ${d.Ten} ra tiền: ${xemQuy.TienVo > 0 ? '+' : '−'}${tien(Math.abs(xemQuy.TienVo))} vào công nợ. Trả tiền thật thì ghi ở "Trả tiền".`)
     setGiaVo('')
   }
   // Lịch sử: phiếu nhập + phiếu trả + quy vỏ, mới → cũ, 15 dòng.
   const ls = [
     ...nhap.map((p) => ({ k: 'n' as const, Ngay: p.Ngay, mo: `Nhập hàng ${dinhDangSo(p.TongTien)}đ${daTraLucNhap(p) ? ` · trả ngay ${dinhDangSo(daTraLucNhap(p))}đ` : ''}${p.Dong.some((x) => x.DonGia == null) ? ' · thiếu giá' : ''}`, t: null as Tra | null })),
-    ...quy.map((q) => ({ k: 'q' as const, Ngay: q.Ngay, mo: `Quy ${q.SoVo > 0 ? `${q.SoVo} vỏ thiếu` : `${-q.SoVo} vỏ trả dư`} × ${dinhDangSo(q.DonGia)}đ = ${q.TienVo > 0 ? '+' : '−'}${dinhDangSo(Math.abs(q.TienVo))}đ${q.GhiChu ? ` — ${q.GhiChu}` : ''}`, t: null as Tra | null })),
+    ...quy.map((q) => ({ k: 'q' as const, Ngay: q.Ngay, mo: `Quy vỏ: NCC tính ${moTaVo(q.SoVoNCC ?? q.SoVo)} × ${dinhDangSo(q.DonGia)}đ = ${q.TienVo >= 0 ? '+' : '−'}${dinhDangSo(Math.abs(q.TienVo))}đ${q.Lech ? ` · ⚠ lệch app ${q.Lech > 0 ? '+' : ''}${q.Lech} (app ${moTaVo(q.SoVo)})` : ''}${q.GhiChu ? ` — ${q.GhiChu}` : ''}`, t: null as Tra | null })),
+    ...thu.map((t) => ({ k: 'h' as const, Ngay: t.Ngay, mo: `NCC trả lại ${[t.TienMat && `${dinhDangSo(t.TienMat)}đ TM`, t.ChuyenKhoan && `${dinhDangSo(t.ChuyenKhoan)}đ CK`].filter(Boolean).join(' + ')}${t.GhiChu ? ` — ${t.GhiChu}` : ''}`, t })),
     ...tra.map((t) => ({ k: 't' as const, Ngay: t.Ngay, mo: `Trả ${[t.TienMat && `${dinhDangSo(t.TienMat)}đ TM`, t.ChuyenKhoan && `${dinhDangSo(t.ChuyenKhoan)}đ CK`].filter(Boolean).join(' + ')}${t.GhiChu ? ` — ${t.GhiChu}` : ''}`, t })),
   ].sort((a, b) => (a.Ngay < b.Ngay ? 1 : a.Ngay > b.Ngay ? -1 : 0)).slice(0, 15)
 
@@ -139,15 +157,21 @@ function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, xong }: {
     <div className="form-dm" onClick={(e) => e.stopPropagation()}>
       {laAdmin && (
         <>
-          <h3>Trả tiền {d.Ten}</h3>
-          <label>Ngày trả<input type="date" value={ngay} max={ngayVN()} onChange={(e) => e.target.value && setNgay(e.target.value)} /></label>
+          <div className="dai-chip" role="tablist" aria-label="Chiều tiền">
+            <button role="tab" aria-selected={chieu === 'tra'} className={chieu === 'tra' ? 'chip dang-chon' : 'chip'} onClick={() => setChieu('tra')}>Mình trả NCC</button>
+            <button role="tab" aria-selected={chieu === 'thu'} className={chieu === 'thu' ? 'chip dang-chon' : 'chip'} onClick={() => setChieu('thu')}>NCC trả lại mình</button>
+          </div>
+          <h3>{chieu === 'tra' ? `Trả tiền ${d.Ten}` : `${d.Ten} trả lại tiền`}</h3>
+          {chieu === 'thu' && <p className="ghi-chu">Tiền NCC đưa lại (trả dư vỏ, trả dư tiền…). Sổ quỹ cộng vào{d.ConNo < 0 ? <>; NCC đang giữ của mình <b>{tien(-d.ConNo)}</b></> : ''}.</p>}
+          <label>{chieu === 'tra' ? 'Ngày trả' : 'Ngày nhận'}<input type="date" value={ngay} max={ngayVN()} onChange={(e) => e.target.value && setNgay(e.target.value)} /></label>
           {o(tm, setTm, 'Tiền mặt (két)')}
           {o(ck, setCk, 'Chuyển khoản')}
-          {d.ConNo > 0 && <button type="button" className="nut-lien" onClick={() => { setTm(dinhDangSo(d.ConNo)); setCk('') }}>Trả hết {tien(d.ConNo)} tiền mặt</button>}
+          {chieu === 'tra' && d.ConNo > 0 && <button type="button" className="nut-lien" onClick={() => { setTm(dinhDangSo(d.ConNo)); setCk('') }}>Trả hết {tien(d.ConNo)} tiền mặt</button>}
+          {chieu === 'thu' && d.ConNo < 0 && <button type="button" className="nut-lien" onClick={() => { setTm(dinhDangSo(-d.ConNo)); setCk('') }}>Nhận đủ {tien(-d.ConNo)} tiền mặt</button>}
           <label>Ghi chú<input value={ghiChu} maxLength={300} onChange={(e) => setGhiChu(e.target.value)} placeholder="VD: trả nợ tháng 11" /></label>
           {loi && <p className="loi" role="alert">{loi}</p>}
           <div className="hang-nut">
-            <button disabled={ban} onClick={traTien}>{ban ? 'Đang ghi…' : 'Ghi trả tiền'}</button>
+            <button disabled={ban} onClick={chieu === 'tra' ? traTien : thuTien}>{ban ? 'Đang ghi…' : chieu === 'tra' ? 'Ghi trả tiền' : 'Ghi NCC trả lại'}</button>
             <button className="nut-vien" disabled={ban} onClick={() => setSuaDk(!suaDk)}>Nợ đầu kỳ: {tien(d.DauKy)}</button>
           </div>
           {suaDk && (
@@ -160,14 +184,24 @@ function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, xong }: {
           )}
         </>
       )}
-      {laAdmin && noVo !== 0 && (
+      {laAdmin && !moQuy && <div className="hang-nut"><button className="nut-vien" onClick={() => setMoQuy(true)}>Quy nợ vỏ ra tiền…</button></div>}
+      {laAdmin && moQuy && (
         <>
-          <h3>Quy nợ vỏ ra tiền</h3>
-          <p className="ghi-chu">{noVo > 0 ? <>Đang <b>thiếu NCC {dinhDangSo(noVo)} vỏ</b> — quy ra tiền thì cộng vào nợ NCC.</> : <>Đang <b>trả dư {dinhDangSo(-noVo)} vỏ</b> — quy ra tiền thì trừ vào nợ NCC.</>} Nợ vỏ về 0. Giá theo hoá đơn NCC.</p>
+          <h3>Quy nợ vỏ ra tiền (cuối tháng)</h3>
+          <p className="ghi-chu">App đang ghi: <b>{moTaVo(noVo)}</b>. Nhập số vỏ <b>theo hoá đơn NCC</b> để đối chiếu — tiền tính theo số NCC, nợ vỏ về 0.</p>
           <label>Ngày<input type="date" value={ngayQuy} max={ngayVN()} onChange={(e) => e.target.value && setNgayQuy(e.target.value)} /></label>
+          <fieldset className="tt-xuly">
+            <legend>Số vỏ theo NCC</legend>
+            <label className="o-tick"><input type="radio" name={'tv' + d.NCCId} checked={thieu} onChange={() => setThieu(true)} /> Mình thiếu vỏ NCC</label>
+            <label className="o-tick"><input type="radio" name={'tv' + d.NCCId} checked={!thieu} onChange={() => setThieu(false)} /> Mình trả dư vỏ</label>
+            {o(voNcc, setVoNcc, 'Số vỏ theo NCC')}
+          </fieldset>
+          {typeof xemQuy !== 'string' && xemQuy.Lech !== 0 && <p className="canh-bao">⚠ Lệch: app {moTaVo(noVo)}, NCC {moTaVo(soNcc)} (lệch {xemQuy.Lech > 0 ? '+' : ''}{xemQuy.Lech} vỏ). Kiểm lại ô "vỏ trả" trên phiếu nhập trước khi quy.</p>}
+          {typeof xemQuy !== 'string' && xemQuy.Lech === 0 && so(voNcc) > 0 && <p className="ghi-chu">✓ Khớp số app.</p>}
           {o(giaVo, setGiaVo, 'Giá mỗi vỏ (đ)')}
-          {typeof xemQuy !== 'string' && so(giaVo) > 0 && <p className="ghi-chu">{dinhDangSo(Math.abs(xemQuy.SoVo))} vỏ × {tien(so(giaVo))} = <b>{xemQuy.TienVo > 0 ? '+' : '−'}{tien(Math.abs(xemQuy.TienVo))}</b> vào nợ · còn nợ {tien(d.ConNo)} → <b>{tien(d.ConNo + xemQuy.TienVo)}</b></p>}
-          <div className="hang-nut"><button disabled={ban || !so(giaVo)} onClick={quyVo}>{ban ? 'Đang ghi…' : 'Quy ra tiền'}</button></div>
+          {typeof xemQuy !== 'string' && so(giaVo) > 0 && <p className="ghi-chu">{dinhDangSo(Math.abs(soNcc))} vỏ × {tien(so(giaVo))} = <b>{xemQuy.TienVo >= 0 ? '+' : '−'}{tien(Math.abs(xemQuy.TienVo))}</b> vào nợ · còn nợ {tien(d.ConNo)} → <b>{tien(d.ConNo + xemQuy.TienVo)}</b></p>}
+          {typeof xemQuy === 'string' && <p className="ghi-chu">{xemQuy}</p>}
+          <div className="hang-nut"><button disabled={ban || !so(giaVo) || typeof xemQuy === 'string'} onClick={quyVo}>{ban ? 'Đang ghi…' : 'Quy ra tiền'}</button></div>
         </>
       )}
       <h3>Lịch sử gần đây</h3>
@@ -175,7 +209,8 @@ function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, xong }: {
         <ul className="cn-ls">
           {ls.map((x, i) => (
             <li key={i}><span>{hienNgay(x.Ngay)}</span> {x.mo}
-              {x.t && laAdmin && <button className="nut-lien" disabled={ban} onClick={() => confirm(`Xoá phiếu trả ${x.mo}? Sổ quỹ sẽ cộng lại số tiền này.`) && chay(() => xoaKemNhatKy('TraNCC', x.t!.id, x.t!, { moTa: 'Xoá phiếu trả NCC', ten: `${d.Ten} · ${x.mo}` }), 'Đã xoá phiếu trả.')}> xoá</button>}
+              {x.t && laAdmin && x.k === 't' && <button className="nut-lien" disabled={ban} onClick={() => confirm(`Xoá phiếu trả ${x.mo}? Sổ quỹ sẽ cộng lại số tiền này.`) && chay(() => xoaKemNhatKy('TraNCC', x.t!.id, x.t!, { moTa: 'Xoá phiếu trả NCC', ten: `${d.Ten} · ${x.mo}` }), 'Đã xoá phiếu trả.')}> xoá</button>}
+              {x.t && laAdmin && x.k === 'h' && <button className="nut-lien" disabled={ban} onClick={() => confirm(`Xoá phiếu ${x.mo}? Sổ quỹ sẽ trừ lại số tiền này.`) && chay(() => xoaKemNhatKy('ThuNCC', x.t!.id, x.t!, { moTa: 'Xoá phiếu NCC trả lại tiền', ten: `${d.Ten} · ${x.mo}` }), 'Đã xoá phiếu.')}> xoá</button>}
             </li>
           ))}
         </ul>

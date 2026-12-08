@@ -834,3 +834,5 @@ Vicky: *"Nhập 100b có nước thì không tách tồn vỏ 100b. Vỏ chỉ t
 - **Cuối tháng quy nợ vỏ NCC ra tiền**: Công nợ NCC › chọn NCC › "Quy nợ vỏ ra tiền". Giá mỗi vỏ NHẬP TAY mỗi lần. Quy HẾT nợ vỏ → về 0. Function `quyVoNCC` (quyền trancc), phiếu `QuyVoNCC` {SoVo, DonGia, TienVo có dấu} — không sửa / xoá. Logic `functions/src/quyVoNccLogic.ts`.
 - Tiền vỏ vào **công nợ NCC** (thiếu vỏ: nợ +; dư vỏ: nợ −). Trả tiền thật qua Trả NCC → sổ quỹ. **Không vào lãi lỗ** — vỏ chỉ đếm số.
 - CHƯA CÓ: NCC trả TIỀN MẶT lại (khi mình không còn nợ tiền NCC) — hiện chỉ thành nợ âm, chưa có phiếu thu vào sổ quỹ.
+- **Đối chiếu số vỏ NCC** (08/12): lúc quy nhập "Số vỏ theo NCC" (thiếu / dư). TIỀN TÍNH THEO SỐ NCC (số trên hoá đơn); phiếu lưu cả `SoVo` (app), `SoVoNCC`, `Lech` = NCC − app; lệch thì cảnh báo trước khi quy và hiện ⚠ trong lịch sử. Nợ vỏ app vẫn về 0.
+- **NCC trả lại tiền** (08/12): collection `ThuNCC` (cùng dạng TraNCC, quyền trancc, xoá kèm nhật ký `xoa-ThuNCC-<id>`). Sổ quỹ: THU loại "NCC trả lại tiền". Công nợ NCC: còn nợ += số NCC trả lại (bù phần âm). Màn Công nợ NCC › chọn NCC › "NCC trả lại mình".

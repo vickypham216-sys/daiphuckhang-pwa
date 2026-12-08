@@ -38,6 +38,7 @@ export const TEN_BO_SUU_TAP: Record<string, string> = {
   Chuyen: "Chuyến / phiếu xuất",
   TonKho: "Tồn kho",
   TrenXe: "Hàng trên xe",
+  ThuNCC: "NCC trả lại tiền",
   CongNoKhach: "Công nợ khách",
   VaiTro: "Quyền theo vai trò",
 }

@@ -61,4 +61,8 @@ const ncc = dungSoQuy({ ...n, chuyen: [], giao: [], thu: [], chiPhi: [], kiem: [
   nhap: [{ id: 'n1', Ngay: '2026-12-06', TenNCC: 'Lavie', TraTienMat: 700, TraChuyenKhoan: 0 }, { id: 'n2', Ngay: '2026-12-06', TenNCC: 'Aqua' }],
   traNCC: [{ id: 'r1', Ngay: '2026-12-07', TenNCC: 'Lavie', TienMat: 0, ChuyenKhoan: 400, GhiChu: 'trả nợ T11' }] })
 assert.deepEqual(ncc.map((x) => `${x.Ma}:${x.Quy}:${x.SoTien}:${x.DienGiai}`), ['n1:TienMat:-700:Lavie — trả lúc nhập hàng', 'r1:ChuyenKhoan:-400:Lavie · trả nợ T11'])
+// NCC trả lại tiền → THU
+const thuN = dungSoQuy({ ...n, chuyen: [], giao: [], thu: [], chiPhi: [], kiem: [],
+  thuNCC: [{ id: 't1', Ngay: '2026-12-08', TenNCC: 'Lavie', TienMat: 120, ChuyenKhoan: 0, GhiChu: 'trả dư vỏ' }] })
+assert.deepEqual(thuN.map((x) => `${x.Ma}:${x.Loai}:${x.Quy}:${x.SoTien}`), ['t1:ThuNCC:TienMat:120'])
 console.log('kiemTraSoQuy: OK')

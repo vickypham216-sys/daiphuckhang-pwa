@@ -1,5 +1,5 @@
 // Công nợ TIỀN với nhà cung cấp (07/12/2026, theo Mia). KHÔNG lưu số dư:
-//   còn nợ = nợ đầu kỳ + Σ tiền hàng phiếu nhập + Σ tiền vỏ (QuyVoNCC, có dấu) − Σ đã trả (lúc nhập + phiếu trả sau)
+//   còn nợ = nợ đầu kỳ + Σ tiền hàng phiếu nhập + Σ tiền vỏ (QuyVoNCC, có dấu) − Σ đã trả (lúc nhập + phiếu trả sau) + Σ NCC trả lại (ThuNCC)
 // Âm = mình trả dư / ứng trước, NCC đang giữ tiền của mình.
 // Phiếu nhập thiếu giá → tiền hàng thiếu → nợ thấp hơn thật: đếm để cảnh báo.
 // Test: scripts/kiemTraCongNoNCC.ts.
@@ -7,15 +7,15 @@
 export interface PhieuNhapTien { NCCId: string; TenNCC?: string; Ngay: string; TongTien: number; TraTienMat?: number; TraChuyenKhoan?: number; Dong: { DonGia?: number | null }[] }
 export interface PhieuTraNCC { NCCId: string; TenNCC?: string; Ngay: string; TienMat: number; ChuyenKhoan: number }
 export interface PhieuQuyVo { NCCId: string; TenNCC?: string; Ngay: string; TienVo: number }
-export interface DongNoNCC { NCCId: string; Ten: string; DauKy: number; TienHang: number; TienVo: number; DaTra: number; ConNo: number; ThieuGia: number; CuoiNgay: string }
+export interface DongNoNCC { NCCId: string; Ten: string; DauKy: number; TienHang: number; TienVo: number; DaTra: number; DaThu: number; ConNo: number; ThieuGia: number; CuoiNgay: string }
 
 export const daTraLucNhap = (p: { TraTienMat?: number; TraChuyenKhoan?: number }) => (p.TraTienMat ?? 0) + (p.TraChuyenKhoan ?? 0)
 
-export function tinhCongNoNCC(ncc: { id: string; Ten: string }[], nhap: PhieuNhapTien[], tra: PhieuTraNCC[], dauKy: Record<string, number>, quyVo: PhieuQuyVo[] = []): DongNoNCC[] {
+export function tinhCongNoNCC(ncc: { id: string; Ten: string }[], nhap: PhieuNhapTien[], tra: PhieuTraNCC[], dauKy: Record<string, number>, quyVo: PhieuQuyVo[] = [], thu: PhieuTraNCC[] = []): DongNoNCC[] {
   const m = new Map<string, DongNoNCC>()
   const lay = (id: string, ten?: string) => {
     let d = m.get(id)
-    if (!d) { d = { NCCId: id, Ten: ten ?? id, DauKy: dauKy[id] ?? 0, TienHang: 0, TienVo: 0, DaTra: 0, ConNo: 0, ThieuGia: 0, CuoiNgay: '' }; m.set(id, d) }
+    if (!d) { d = { NCCId: id, Ten: ten ?? id, DauKy: dauKy[id] ?? 0, TienHang: 0, TienVo: 0, DaTra: 0, DaThu: 0, ConNo: 0, ThieuGia: 0, CuoiNgay: '' }; m.set(id, d) }
     return d
   }
   for (const n of ncc) lay(n.id, n.Ten)
@@ -37,7 +37,12 @@ export function tinhCongNoNCC(ncc: { id: string; Ten: string }[], nhap: PhieuNha
     d.TienVo += q.TienVo
     if (q.Ngay > d.CuoiNgay) d.CuoiNgay = q.Ngay
   }
-  return [...m.values()].map((d) => ({ ...d, ConNo: d.DauKy + d.TienHang + d.TienVo - d.DaTra }))
+  for (const t of thu) {
+    const d = lay(t.NCCId, t.TenNCC)
+    d.DaThu += t.TienMat + t.ChuyenKhoan
+    if (t.Ngay > d.CuoiNgay) d.CuoiNgay = t.Ngay
+  }
+  return [...m.values()].map((d) => ({ ...d, ConNo: d.DauKy + d.TienHang + d.TienVo - d.DaTra + d.DaThu }))
     .sort((a, b) => b.ConNo - a.ConNo || a.Ten.localeCompare(b.Ten, 'vi'))
 }
 
