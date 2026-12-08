@@ -30,7 +30,8 @@ export interface BienDong { ngay: string; sp: string; day: number; voRong: numbe
 export interface CanVo {
   khoDay: number; khoRong: number; xeDay: number; xeRong: number
   khachNo: number; khachCoc: number; noNCC: number
-  /** Vỏ đang lưu hành = kho (đầy + rỗng) + trên xe (đầy + rỗng) + khách giữ (nợ + cọc). */
+  /** Vỏ tính = vỏ RỖNG (kho + xe) + khách giữ (nợ + cọc). Bình còn nước KHÔNG tính
+   *  (Vicky 08/12/2026: "vỏ chỉ tính khi đã bán hết nước"). khoDay/xeDay chỉ để xem. */
   luuHanh: number
   /** Vỏ của công ty = lưu hành − vỏ đang nợ NCC (vỏ của NCC nằm trong số trên). */
   cuaCongTy: number
@@ -49,7 +50,7 @@ export function canVo(
   const khachNo = congNo.reduce((s, c) => s + Math.max(0, c.NoVo?.[sp] ?? 0), 0)
   const khachCoc = congNo.reduce((s, c) => s + (c.CocVo?.[sp] ?? 0), 0)
   const noNCC = noVoNcc.filter((n) => n.SanPhamId === sp).reduce((s, n) => s + n.SoVo, 0)
-  const luuHanh = khoDay + khoRong + xeDay + xeRong + khachNo + khachCoc
+  const luuHanh = khoRong + xeRong + khachNo + khachCoc
   return { khoDay, khoRong, xeDay, xeRong, khachNo, khachCoc, noNCC, luuHanh, cuaCongTy: luuHanh - noNCC }
 }
 
