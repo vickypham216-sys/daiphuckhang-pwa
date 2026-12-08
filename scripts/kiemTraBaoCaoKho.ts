@@ -5,7 +5,7 @@ import { VO } from '../functions/src/vo'
 // Cân vỏ
 const c = canVo('b', { Day: 70, VoRong: 20 }, [{ Hang: { b: 9, t: 2 }, VoRong: { b: 15 } }, { Hang: { b: 1 } }],
   [{ NoVo: { b: 3 }, CocVo: { b: 2 } }, { NoVo: { b: -1 } }], [{ SanPhamId: 'b', SoVo: 10 }, { SanPhamId: 't', SoVo: 99 }])
-assert.deepEqual(c, { khoDay: 70, khoRong: 20, xeDay: 10, xeRong: 15, khachNo: 3, khachCoc: 2, noNCC: 10, luuHanh: 120, cuaCongTy: 110 })
+assert.deepEqual(c, { khoDay: 70, khoRong: 20, xeDay: 10, xeRong: 15, khachNo: 3, khachCoc: 2, noNCC: 10, luuHanh: 40, cuaCongTy: 30 })
 
 // Cân vỏ CHUNG: dữ liệu cũ theo sản phẩm (b, c) + dữ liệu mới (VO) gộp hết; t không có vỏ.
 const cc = canVoChung(new Set(['b', 'c']),
@@ -13,7 +13,7 @@ const cc = canVoChung(new Set(['b', 'c']),
   [{ Hang: { b: 9, c: 1, t: 2 }, VoRong: { b: 15, VO: 2 } }],
   [{ NoVo: { b: 3, c: -1 }, CocVo: { b: 2 } }, { NoVo: { VO: 4 } }],
   [{ SoVo: 10 }, { SoVo: 5 }])
-assert.deepEqual(cc, { khoDay: 75, khoRong: 30, xeDay: 10, xeRong: 17, khachNo: 6, khachCoc: 2, noNCC: 15, luuHanh: 140, cuaCongTy: 125 })
+assert.deepEqual(cc, { khoDay: 75, khoRong: 30, xeDay: 10, xeRong: 17, khachNo: 6, khachCoc: 2, noNCC: 15, luuHanh: 55, cuaCongTy: 40 })
 
 // XNT — dựng lại đúng lịch sử:
 // tồn 18/11: 50 đầy, 120 rỗng

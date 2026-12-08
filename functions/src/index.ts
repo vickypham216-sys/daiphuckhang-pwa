@@ -20,6 +20,7 @@ import { tinhQuyen } from "./quyenLogic";
 import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Kho } from "./khoLogic";
 import { TEN_VO, VO, gopVo, tongVo, voMap } from "./vo";
 import { docYeuCau, tinhTatToan } from "./tatToanVoLogic";
+import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
 import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
@@ -860,6 +861,31 @@ export const xacNhanCK = onCall(async (req) => {
     }
   });
   return { ok: true };
+});
+
+// ── QUY NỢ VỎ NCC RA TIỀN (08/12/2026) — cuối tháng trả tiền cho vỏ thiếu
+// (hoặc NCC trả lại cho vỏ dư). Một transaction: đọc nợ vỏ, ghi phiếu QuyVoNCC
+// (tiền vào công nợ NCC), nợ vỏ về 0. Xem quyVoNccLogic.ts.
+export const quyVoNCC = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "trancc");
+  const y = docYeuCauQuyVo(req.data);
+  if (typeof y === "string") throw new HttpsError("invalid-argument", y);
+  if (y.Ngay > new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)) throw new HttpsError("invalid-argument", "Không ghi ngày tương lai.");
+  const ref = db().collection("QuyVoNCC").doc();
+  let kq: { SoVo: number; TienVo: number } | null = null;
+  await db().runTransaction(async (tx) => {
+    const ncc = await tx.get(db().collection("NhaCungCap").doc(y.NCCId));
+    if (!ncc.exists) throw new HttpsError("not-found", "Không tìm thấy nhà cung cấp.");
+    const no = (await docNoVoNcc(tx, [y.NCCId]))[y.NCCId];
+    const k = tinhQuyVo(no.tong, y.DonGia);
+    if (typeof k === "string") throw new HttpsError("failed-precondition", k);
+    const ten = String(ncc.data()?.Ten ?? "");
+    tx.set(ref, { Ngay: y.Ngay, NCCId: y.NCCId, TenNCC: ten, SoVo: k.SoVo, DonGia: y.DonGia, TienVo: k.TienVo, GhiChu: y.GhiChu || null,
+      TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp() });
+    ghiNoVoNcc(tx, y.NCCId, ten, no, 0);
+    kq = k;
+  });
+  return { id: ref.id, ...kq! };
 });
 
 // ── TẤT TOÁN VỎ (07/12/2026) — khách nghỉ: thu vỏ về kho, phần mất đền hoặc

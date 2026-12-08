@@ -32,7 +32,7 @@ const COT_KHO: DinhNghiaCot<DongKho>[] = [
   { ma: 'xeRong', ten: 'Vỏ rỗng trên xe', lay: vo((d) => d.c.xeRong) },
   { ma: 'khachNo', ten: 'Khách nợ vỏ', macDinh: true, lay: vo((d) => d.c.khachNo) },
   { ma: 'khachCoc', ten: 'Khách cọc vỏ (cũ)', lay: vo((d) => d.c.khachCoc) },
-  { ma: 'luuHanh', ten: 'Vỏ lưu hành', lay: vo((d) => d.c.luuHanh) },
+  { ma: 'luuHanh', ten: 'Vỏ rỗng + khách giữ', lay: vo((d) => d.c.luuHanh) },
   { ma: 'noNCC', ten: 'Nợ vỏ NCC', lay: vo((d) => d.c.noNCC) },
   { ma: 'cuaCongTy', ten: 'Vỏ của công ty', macDinh: true, lay: vo((d) => d.c.cuaCongTy) },
   { ma: 'dauDay', ten: 'Tồn đầu kỳ', macDinh: true, lay: hang((d) => d.x.dauDay) },
@@ -152,15 +152,13 @@ function ChiTietKho() {
         {!dangTai && (
           <section className="the the-rong the-so">
             <h3>Vỏ (chung mọi loại bình)</h3>
-            <Dong nhan="Trong bình đầy ở kho" so={cVo.khoDay} />
-            <Dong nhan="Trong bình đầy trên xe" so={cVo.xeDay} />
             <Dong nhan="Vỏ rỗng trong kho" so={cVo.khoRong} />
             <Dong nhan="Vỏ rỗng trên xe" so={cVo.xeRong} />
             <Dong nhan="Khách đang nợ vỏ" so={cVo.khachNo} />
             {cVo.khachCoc !== 0 && <Dong nhan="Khách đang cọc vỏ (cũ)" so={cVo.khachCoc} />}
-            <Dong nhan="Vỏ đang lưu hành" so={cVo.luuHanh} dam nho="kho + xe + khách giữ" />
             <Dong nhan="Đang nợ nhà cung cấp" so={-cVo.noNCC} />
-            <Dong nhan="Vỏ của công ty" so={cVo.cuaCongTy} dam />
+            <Dong nhan="Vỏ của công ty" so={cVo.cuaCongTy} dam nho="rỗng + khách nợ − nợ NCC" />
+            <p className="ghi-chu">Bình còn nước không tính vỏ (kho {dinhDangSo(cVo.khoDay)} · trên xe {dinhDangSo(cVo.xeDay)}) — vỏ chỉ tính khi đã hết nước.</p>
           </section>
         )}
       </div>

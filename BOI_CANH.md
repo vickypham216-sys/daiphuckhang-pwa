@@ -825,3 +825,12 @@ Vicky: *"Reset tồn kho về bằng 0 hết để bắt đầu sử dụng"* �
 - Về 0: hàng đầy mọi sản phẩm (`TonKho.Day`), vỏ rỗng (`TonKho.VoRong`, cả tài liệu cũ), hàng + vỏ trên xe (`TrenXe`). Mỗi dòng đổi có `DieuChinhTon` + nhật ký (HanhDong `datlai`).
 - KHÔNG đụng: công nợ khách / NCC, nợ vỏ NCC, đơn, chuyến, phiếu cũ, sổ quỹ.
 - Từ chối khi còn chuyến DaXuatKho / DangGiao / VeKho (xoá hàng trên xe lúc đó làm lệch chốt chuyến).
+
+## Vỏ chỉ tính khi hết nước + Quy nợ vỏ NCC ra tiền (08/12/2026)
+Vicky: *"Nhập 100b có nước thì không tách tồn vỏ 100b. Vỏ chỉ tính khi đã bán hết nước."* Đã hỏi lại, Vicky chốt:
+- **Cân vỏ** (báo cáo Tồn kho & vỏ): vỏ của công ty = vỏ RỖNG (kho + xe) + khách nợ (+ cọc cũ) − nợ vỏ NCC. Bình còn nước KHÔNG tính (chỉ hiện để xem). `canVo` trong `src/lib/baoCaoKho.ts`.
+- Giao bình đầy, khách chưa trả vỏ → khách nợ 1 vỏ (giữ như cũ).
+- Nhập NCC: vỏ trả mặc định = số bình nhập (đã có từ trước); thiếu → nợ vỏ NCC +, dư → âm.
+- **Cuối tháng quy nợ vỏ NCC ra tiền**: Công nợ NCC › chọn NCC › "Quy nợ vỏ ra tiền". Giá mỗi vỏ NHẬP TAY mỗi lần. Quy HẾT nợ vỏ → về 0. Function `quyVoNCC` (quyền trancc), phiếu `QuyVoNCC` {SoVo, DonGia, TienVo có dấu} — không sửa / xoá. Logic `functions/src/quyVoNccLogic.ts`.
+- Tiền vỏ vào **công nợ NCC** (thiếu vỏ: nợ +; dư vỏ: nợ −). Trả tiền thật qua Trả NCC → sổ quỹ. **Không vào lãi lỗ** — vỏ chỉ đếm số.
+- CHƯA CÓ: NCC trả TIỀN MẶT lại (khi mình không còn nợ tiền NCC) — hiện chỉ thành nợ âm, chưa có phiếu thu vào sổ quỹ.

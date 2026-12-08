@@ -344,6 +344,11 @@ service cloud.firestore {
     // ── TRẢ NHÀ CUNG CẤP (07/12/2026): trả SAU lúc nhập; Admin ghi / xoá (nhầm
     // thì xoá rồi ghi lại), không sửa. Trả ngay lúc nhập nằm trong PhieuNhap
     // (function nhapHang). CongNoNCC: nợ ĐẦU KỲ (trước khi dùng app) — Admin khai.
+    // Quy nợ vỏ NCC ra tiền (08/12/2026): chỉ function quyVoNCC ghi. Không sửa / xoá.
+    match /QuyVoNCC/{id} {
+      allow read: if coQuyen('ketoan') || coQuyen('trancc');
+      allow write: if false;
+    }
     match /TraNCC/{id} {
       allow read: if coQuyen('ketoan') || coQuyen('trancc');
       allow create: if coQuyen('trancc')
