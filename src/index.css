@@ -884,11 +884,12 @@ button.app-thuong-hieu:hover { filter: none; }
 /* Đặt hàng (09/12/2026): dùng khung lọc trái của Hàng hóa (.hh). */
 .dh-tao { width: auto; min-height: 40px; padding: 6px 16px; }
 .dh-goi-y { font-size: 0.8rem; margin: 6px 0 0; }
-.dh-tb { min-width: 900px; }
-.dh-tb td:nth-child(2), .dh-tb td:nth-child(3), .dh-tb td:nth-child(4), .dh-tb td:nth-child(5), .dh-tb td:nth-child(9),
-.dh-tb th:nth-child(2), .dh-tb th:nth-child(3), .dh-tb th:nth-child(4), .dh-tb th:nth-child(5), .dh-tb th:nth-child(9) { text-align: left; }
-.dh-tb td:nth-child(3) { white-space: normal; min-width: 160px; }
-.dh-tb td.dh-hang { white-space: normal; min-width: 170px; max-width: 240px; color: var(--chu-phu); font-size: 0.85rem; }
+.dh-tb { min-width: 780px; }
+/* Không có cột tên hàng (Vicky 09/12: không cần) — bấm dòng xem chi tiết. */
+.dh-tb td:nth-child(2), .dh-tb td:nth-child(3), .dh-tb td:nth-child(4), .dh-tb td:nth-child(8),
+.dh-tb th:nth-child(2), .dh-tb th:nth-child(3), .dh-tb th:nth-child(4), .dh-tb th:nth-child(8) { text-align: left; }
+.dh-tb td:first-child { white-space: nowrap; }
+.dh-tb td:nth-child(3) { white-space: normal; min-width: 200px; }
 .dh-dong { cursor: pointer; }
 .dh-dong:hover td, .dh-tb tr.dang-mo td { background: var(--nhat); }
 .dh-tb tr.dong-mo-rong > td { text-align: left; white-space: normal; background: var(--nen); padding: 10px 14px; }
@@ -898,3 +899,4 @@ button.app-thuong-hieu:hover { filter: none; }
 .dh-nut-loc { width: auto; flex: none; min-height: 44px; padding: 6px 12px; }
 @media (min-width: 900px) { .dh-nut-loc { display: none; } }
 @media (max-width: 899px) { .dh-gon > .the:not(:first-child) { display: none !important; } }
+.dh-tb .hh-tong td { text-align: right; }

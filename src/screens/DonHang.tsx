@@ -611,10 +611,10 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
           <div className="bang-cuon chi-may-tinh">
             <table className="bang-bc dh-tb">
               <thead>
-                <tr><th>Ngày giao</th><th>Thời gian tạo</th><th>Khách hàng</th><th>Hàng</th><th>Xe</th><th>Khách cần trả</th><th>Khách đã trả</th><th>Trạng thái</th><th>Người tạo</th></tr>
+                <tr><th>Ngày giao</th><th>Thời gian tạo</th><th>Khách hàng</th><th>Xe</th><th>Khách cần trả</th><th>Khách đã trả</th><th>Trạng thái</th><th>Người tạo</th></tr>
               </thead>
               <tbody>
-                <tr className="hh-tong"><td colSpan={5} /><td>{dinhDangSo(tongCan)}</td><td>{dinhDangSo(tongDaTra)}</td><td colSpan={2} /></tr>
+                <tr className="hh-tong"><td colSpan={4} /><td>{dinhDangSo(tongCan)}</td><td>{dinhDangSo(tongDaTra)}</td><td colSpan={2} /></tr>
                 {hien.map((d) => {
                   const tra = daTra[d.id]
                   const can = tongTien(d.Dong)
@@ -624,14 +624,13 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
                       <td>{hienNgay(d.NgayGiao)}</td>
                       <td>{(d as { TaoLuc?: { toDate(): Date } }).TaoLuc?.toDate().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) ?? ''}</td>
                       <td><b>{d.TenKhach}</b>{d.SoDienThoai && <small>{d.SoDienThoai}</small>}</td>
-                      <td className="dh-hang">{tomTatDong(d.Dong)}</td>
                       <td>{d.XeGan ?? (d.XeDuKien && d.TrangThai === 'Moi' ? <small>dự kiến {d.XeDuKien.BienSo}</small> : '')}</td>
                       <td>{dinhDangSo(can)}</td>
                       <td className={tra != null && tra !== can ? 'so-am' : ''}>{tra != null ? dinhDangSo(tra) : d.TrangThai === 'DaGiao' ? '0' : ''}</td>
                       <td>{nhanTT(d)}</td>
                       <td>{d.TenNguoiTao}</td>
                     </tr>,
-                    mo === d.id && <tr key={d.id + '-ct'} className="dong-mo-rong"><td colSpan={9}>{chiTiet(d)}</td></tr>,
+                    mo === d.id && <tr key={d.id + '-ct'} className="dong-mo-rong"><td colSpan={8}>{chiTiet(d)}</td></tr>,
                   ]
                 })}
               </tbody>
