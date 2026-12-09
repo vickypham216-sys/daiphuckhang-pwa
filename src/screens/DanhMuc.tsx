@@ -4,12 +4,13 @@
 // chung một chỗ. KHÔNG có nút xoá: chứng từ cũ còn trỏ tới xe, sản phẩm,
 // khách — xoá đi là chứng từ cũ mồ côi. Thay bằng "Ngưng dùng".
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { addDoc, collection, onSnapshot, serverTimestamp } from 'firebase/firestore'
+import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore'
+import { laLoiMatMang, taoCoMa } from '../lib/maSo'
 import { db } from '../lib/firebase'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { dinhDangSo, docSo } from '../lib/so'
 
-export type KieuTruong = 'chu' | 'sdt' | 'tien' | 'so' | 'co' | 'chon' | 'dai'
+export type KieuTruong = 'chu' | 'sdt' | 'tien' | 'so' | 'co' | 'chon' | 'dai' | 'ngay' | 'email'
 
 export interface Truong {
   ma: string
@@ -72,9 +73,12 @@ function OTruong({ t, gt, doi }: { t: Truong; gt: unknown; doi: (v: unknown) => 
         placeholder={t.goiY}
       />
     )
+  else if (t.kieu === 'ngay')
+    o = <input type="date" value={String(gt ?? '')} onChange={(e) => doi(e.target.value)} />
   else
     o = (
       <input
+        type={t.kieu === 'email' ? 'email' : undefined}
         inputMode={t.kieu === 'sdt' ? 'tel' : undefined}
         value={String(gt ?? '')}
         onChange={(e) => doi(e.target.value)}
@@ -109,7 +113,7 @@ function lamSach(ch: CauHinhDanhMuc, d: BanGhi, tatCa: BanGhi[]): { du: Record<s
   return loi ? { loi } : { du }
 }
 
-function FormBanGhi({
+export function FormBanGhi({
   ch,
   dau,
   tatCa,
@@ -169,6 +173,26 @@ function FormBanGhi({
 export const boDau = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
+/**
+ * Thêm khách (09/12/2026): Mã KH để trống → tự cấp KH000001… (bỏ qua mã đã
+ * gõ tay). Mất mạng → lưu không mã. Trả mã đã cấp / đã gõ (null nếu không có).
+ */
+export async function taoKhach(du: Record<string, unknown>, tatCa: BanGhi[], uid: string): Promise<{ id: string; ma: string | null }> {
+  const ref = doc(collection(db, 'KhachHang'))
+  const ghi = (ma: string | null) => ({ ...du, MaKH: ma, TrangThai: 'Active', TaoLuc: serverTimestamp(), TaoBoi: uid })
+  if (du.MaKH) {
+    await setDoc(ref, ghi(String(du.MaKH)))
+    return { id: ref.id, ma: String(du.MaKH) }
+  }
+  try {
+    return { id: ref.id, ma: await taoCoMa('KhachHang', ref, ghi, new Set(tatCa.map((x) => String(x.MaKH ?? '')).filter(Boolean))) }
+  } catch (e) {
+    if (!laLoiMatMang(e)) throw e
+    await setDoc(ref, ghi(null))
+    return { id: ref.id, ma: null }
+  }
+}
+
 export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid: string; duocSua: boolean }) {
   const [ds, setDs] = useState<BanGhi[] | null>(null)
   const [loiTai, setLoiTai] = useState<string | null>(null)
@@ -199,6 +223,12 @@ export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid:
   }, [tatCa, tim, hienNgung, ch])
 
   async function them(du: Record<string, unknown>) {
+    if (ch.boSuuTap === 'KhachHang') {
+      const { ma } = await taoKhach(du, tatCa, uid)
+      setTin(`Đã thêm khách ${ch.tieuDe(du)}${ma ? ` (${ma})` : ''}.`)
+      setMoThem(false)
+      return
+    }
     await addDoc(collection(db, ch.boSuuTap), { ...du, TrangThai: 'Active', TaoLuc: serverTimestamp(), TaoBoi: uid })
     setTin(`Đã thêm ${ch.tenMot} ${ch.tieuDe(du)}.`)
     setMoThem(false)

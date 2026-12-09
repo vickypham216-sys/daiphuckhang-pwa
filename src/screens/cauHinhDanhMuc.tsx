@@ -37,6 +37,7 @@ export const SAN_PHAM: CauHinhDanhMuc = {
   boSuuTap: 'SanPham',
   tenMot: 'sản phẩm',
   truong: [
+    { ma: 'MaHang', nhan: 'Mã hàng', kieu: 'chu', goiY: 'VHW20, vb… (không bắt buộc)' },
     { ma: 'Ten', nhan: 'Tên sản phẩm', kieu: 'chu', batBuoc: true, goiY: 'Bình 20L, Thùng 24 chai 500ml…' },
     { ma: 'DonVi', nhan: 'Đơn vị bán', kieu: 'chon', batBuoc: true, luaChon: DON_VI },
     { ma: 'GiaBan', nhan: 'Giá bán mặc định (đ)', kieu: 'tien', batBuoc: true },
@@ -58,14 +59,29 @@ export const KHACH_HANG: CauHinhDanhMuc = {
   tenMot: 'khách hàng',
   coTimKiem: true,
   truong: [
+    // Theo mẫu "Thêm khách hàng" KiotViet (Vicky 09/12/2026). Mã để trống → tự cấp KH000001.
+    { ma: 'MaKH', nhan: 'Mã khách hàng', kieu: 'chu', goiY: 'Để trống: tự cấp mã (KH000001…)' },
     { ma: 'Ten', nhan: 'Tên khách / cửa hàng', kieu: 'chu', batBuoc: true },
     { ma: 'SoDienThoai', nhan: 'Số điện thoại', kieu: 'sdt' },
-    { ma: 'DiaChi', nhan: 'Địa chỉ giao', kieu: 'dai', batBuoc: true },
+    { ma: 'DiaChi', nhan: 'Địa chỉ giao', kieu: 'dai', batBuoc: true, goiY: 'Số nhà, toà nhà, ngõ, đường' },
+    { ma: 'KhuVuc', nhan: 'Khu vực', kieu: 'chu', goiY: 'Tỉnh/TP - Quận/Huyện' },
+    { ma: 'PhuongXa', nhan: 'Phường / xã', kieu: 'chu' },
+    { ma: 'Nhom', nhan: 'Nhóm khách', kieu: 'chu', goiY: 'Đại lý, văn phòng, quán ăn…' },
+    { ma: 'NgaySinh', nhan: 'Ngày sinh', kieu: 'ngay' },
+    { ma: 'GioiTinh', nhan: 'Giới tính', kieu: 'chon', luaChon: [{ giaTri: '', nhan: '—' }, { giaTri: 'Nam', nhan: 'Nam' }, { giaTri: 'Nu', nhan: 'Nữ' }] },
+    { ma: 'Email', nhan: 'Email', kieu: 'email' },
+    { ma: 'Facebook', nhan: 'Facebook', kieu: 'chu' },
     { ma: 'GhiChu', nhan: 'Ghi chú cho tài xế', kieu: 'dai', goiY: 'Giờ giao, gửi bảo vệ, tầng mấy…' },
   ],
   tieuDe: (d) => String(d.Ten ?? ''),
-  phu: (d) => [d.SoDienThoai, d.DiaChi].filter(Boolean).join(' · ') || '—',
+  phu: (d) => [d.MaKH, d.SoDienThoai, d.DiaChi].filter(Boolean).join(' · ') || '—',
   kiemTra: (d: BanGhi, tatCa) => {
+    if (d.MaKH) {
+      d.MaKH = String(d.MaKH).toUpperCase().replace(/\s+/g, '')
+      const trungMa = tatCa.find((x) => String(x.MaKH ?? '').toUpperCase() === d.MaKH)
+      if (trungMa) return `Mã ${String(d.MaKH)} đã là của khách "${String(trungMa.Ten)}".`
+    }
+    if (d.Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.Email))) return `Email "${String(d.Email)}" không hợp lệ.`
     if (d.SoDienThoai) {
       const s = chuanHoaSdt(String(d.SoDienThoai))
       if (!s) return `Số điện thoại "${String(d.SoDienThoai)}" không hợp lệ (cần 10 số).`

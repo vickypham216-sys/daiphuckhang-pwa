@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { daTraTheoDon, gopDon, locDon, quaHan } from '../src/lib/dsDon'
+import { daTraTheoDon, giaoTheoDon, gopDon, locDon, quaHan, soNgayCho } from '../src/lib/dsDon'
 
 const H = '2026-12-09'
 const d = (id: string, NgayGiao: string, TrangThai: string, TenKhach = id, TenNguoiTao = 'Lan') => ({ id, NgayGiao, TrangThai, TenKhach, TenNguoiTao, SoDienThoai: '0909' + id })
@@ -18,4 +18,16 @@ assert.deepEqual(locDon(ds, { tu: '2026-11-09', den: '9999-12-31', giuChuaGiao: 
 assert.equal(locDon(ds, { tu: '2026-11-09', den: '9999-12-31', giuChuaGiao: true, trangThai: tatCa, tim: '', nguoiTao: 'Hoa' }, H).length, 0)
 assert.deepEqual(gopDon([{ id: 'a', v: 1 }], [{ id: 'a', v: 2 }, { id: 'b', v: 3 }]).map((x) => x.v), [2, 3])
 assert.deepEqual(daTraTheoDon([{ DonId: 'a', TT: { TienMat: 10, ChuyenKhoan: 5 } }, { DonId: null, TT: { TienMat: 9, ChuyenKhoan: 0 } }]), { a: 15 })
+// Tìm theo mã đơn / mã KH.
+assert.deepEqual(locDon([{ ...d('m', H, 'Moi'), MaDon: 'DH000123', MaKH: 'KH002239' }, d('n', H, 'Moi')], { tu: H, den: H, giuChuaGiao: false, trangThai: tatCa, tim: 'dh000123', nguoiTao: '' }, H).map((x) => x.id), ['m'])
+assert.equal(locDon([{ ...d('m', H, 'Moi'), MaKH: 'KH002239' }], { tu: H, den: H, giuChuaGiao: false, trangThai: tatCa, tim: 'kh002239', nguoiTao: '' }, H).length, 1)
+assert.deepEqual(giaoTheoDon([
+  { DonId: 'a', Dong: [{ SanPhamId: 'x', SoLuong: 3 }, { SanPhamId: 'y', SoLuong: 1 }] },
+  { DonId: 'a', Dong: [{ SanPhamId: 'x', SoLuong: 2 }] },
+  { DonId: 'b', KhongGiao: true, Dong: [{ SanPhamId: 'x', SoLuong: 9 }] },
+  { DonId: null, Dong: [{ SanPhamId: 'x', SoLuong: 9 }] },
+]), { a: { x: 5, y: 1 } })
+assert.equal(soNgayCho('2026-12-01', 'Moi', H), 8)
+assert.equal(soNgayCho('2026-12-01', 'DaGiao', H), null)
+assert.equal(soNgayCho(null, 'Moi', H), null)
 console.log('kiemTraDsDon: OK')
