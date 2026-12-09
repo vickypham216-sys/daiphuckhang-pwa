@@ -16,7 +16,7 @@ import KeToan from './screens/KeToan'
 import BaoCao from './screens/BaoCao'
 import TongQuan from './screens/TongQuan'
 import HangHoa from './screens/HangHoa'
-import MenuNgang, { MOI_MUC, locMenu, type MucMenu } from './components/MenuNgang'
+import MenuNgang, { BangMenu, UU_TIEN_TAB, MOI_MUC, locMenu, type MucMenu } from './components/MenuNgang'
 import { KHACH_HANG, NHA_CUNG_CAP, SAN_PHAM, XE } from './screens/cauHinhDanhMuc'
 import { TEN_VAI_TRO } from './types'
 
@@ -134,6 +134,7 @@ export default function App() {
   // Mục đang mở từ menu ngang (null = Tổng quan / Chuyến của tôi).
   const [qt, setQt] = useState<MucQT | null>(null)
   const [moTk, setMoTk] = useState(false)
+  const [moBang, setMoBang] = useState(false)
   // "Chỉ đường" từ Tổng quan: tìm mục menu khớp màn + mục con.
   const di = (m: string, muc?: string) => {
     const goc = MOI_MUC.find((x) => x.man === m && x.con === muc) ?? MOI_MUC.find((x) => x.man === m)
@@ -177,6 +178,9 @@ export default function App() {
   const chiMuc = qt != null
   const nhomSang = qt ? nhom.find((n) => n.cot.some((c) => c.muc.some((m) => m.ten === qt.ten)))?.ten ?? null : manHien === 'trangchu' ? 'Tổng quan' : null
   const coMenu = nhom.length > 0
+  // Thanh tab đáy (chỉ điện thoại): Tổng quan + 3 lối tắt theo quyền + Menu.
+  const loiTat = UU_TIEN_TAB.map((t) => ({ ...t, muc: MOI_MUC.find((m) => m.ten === t.ten)! })).filter((t) => t.muc && duocMuc(t.muc)).slice(0, 3)
+  const trongLoiTat = qt != null && loiTat.some((t) => t.muc.ten === qt.ten)
 
   return (
     <CungCapQuyen q={quyen}>
@@ -217,8 +221,31 @@ export default function App() {
           </div>
         </div>
       </header>
+      {coMenu && (
+        <nav className="tabbar" aria-label="Chức năng">
+          {!laTaiXe && (
+            <button className={manHien === 'trangchu' && !moBang ? 'active' : ''} onClick={() => { setMoBang(false); chonTab('trangchu') }}>
+              <span className="tabbar-boc"><Icon ten="trangchu" /></span><span className="tabbar-nhan">Tổng quan</span>
+            </button>
+          )}
+          {laTaiXe && (
+            <button className={manHien === 'chuyen' && !moBang ? 'active' : ''} onClick={() => { setMoBang(false); chonTab('chuyen') }}>
+              <span className="tabbar-boc"><Icon ten="chuyen" /></span><span className="tabbar-nhan">Chuyến</span>
+            </button>
+          )}
+          {loiTat.map((t) => (
+            <button key={t.ten} className={qt?.ten === t.ten && !moBang ? 'active' : ''} onClick={() => { setMoBang(false); moQT(t.muc) }}>
+              <span className="tabbar-boc"><Icon ten={t.icon} /></span><span className="tabbar-nhan">{t.nhan}</span>
+            </button>
+          ))}
+          <button className={moBang || (qt != null && !trongLoiTat) ? 'active' : ''} aria-expanded={moBang} onClick={() => setMoBang(!moBang)}>
+            <span className="tabbar-boc"><Icon ten="danhmuc" /></span><span className="tabbar-nhan">Menu</span>
+          </button>
+        </nav>
+      )}
+      {moBang && <BangMenu nhom={nhom} dang={qt} mo={moQT} dong={() => setMoBang(false)} />}
       {qt && <div className="thanh-tieu-de"><h1 className="man-con-tieu-de">{qt.ten}</h1></div>}
-      <main className="noi-dung" onClick={() => moTk && setMoTk(false)}>
+      <main className={'noi-dung' + (coMenu ? ' co-tabbar' : '')} onClick={() => moTk && setMoTk(false)}>
         {manHien === 'baocao' ? (
           <BaoCao key={'bc' + lanDi} mucBanDau={mucDi} chiMuc={chiMuc} />
         ) : manHien === 'ketoan' ? (

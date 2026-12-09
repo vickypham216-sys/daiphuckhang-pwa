@@ -125,3 +125,44 @@ export default function MenuNgang({ nhom, dang, nhomSang, mo, tongQuan }: {
     </nav>
   )
 }
+
+/**
+ * Điện thoại (Vicky 09/12: "điện thoại giữ thanh tab đáy"): các ô tab đáy là
+ * lối tắt theo quyền, ô cuối "Menu" mở bảng toàn bộ nhóm (cùng nội dung menu ngang).
+ * Thứ tự ưu tiên lối tắt — lấy 3 mục đầu người đó được dùng.
+ */
+export const UU_TIEN_TAB: { ten: string; nhan: string; icon: string }[] = [
+  { ten: 'Đặt hàng', nhan: 'Đơn hàng', icon: 'donhang' },
+  { ten: 'Điều phối', nhan: 'Điều phối', icon: 'dieuphoi' },
+  { ten: 'Tồn kho & kiểm kho', nhan: 'Kho', icon: 'kho' },
+  { ten: 'Xuất kho & chốt chuyến', nhan: 'Xuất kho', icon: 'xuatkho' },
+  { ten: 'Sổ quỹ', nhan: 'Sổ quỹ', icon: 'soquy' },
+  { ten: 'Nhận tiền tài xế', nhan: 'Nhận tiền', icon: 'tienmat' },
+  { ten: 'Doanh thu', nhan: 'Báo cáo', icon: 'baocao' },
+  { ten: 'Danh sách khách hàng', nhan: 'Khách hàng', icon: 'khach' },
+]
+
+/** Bảng menu toàn bộ (điện thoại) — trượt lên từ đáy, trên thanh tab. */
+export function BangMenu({ nhom, dang, mo, dong }: { nhom: NhomMenu[]; dang: MucMenu | null; mo: (m: MucMenu) => void; dong: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && dong()
+    document.addEventListener('keydown', k)
+    return () => document.removeEventListener('keydown', k)
+  }, [dong])
+  return (
+    <div className="bm-nen" onClick={dong}>
+      <div className="bm" role="dialog" aria-label="Menu chức năng" onClick={(e) => e.stopPropagation()}>
+        {nhom.map((n) => (
+          <section key={n.ten} className="bm-nhom">
+            <h2>{n.ten}</h2>
+            {n.cot.flatMap((c) => c.muc).map((m) => (
+              <button key={m.ten} className={'mn-muc' + (dang?.ten === m.ten ? ' sang' : '')} onClick={() => { dong(); mo(m) }}>
+                <span>{m.ten}</span><small>{m.mo}</small>
+              </button>
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}
