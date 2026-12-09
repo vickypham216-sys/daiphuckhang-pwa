@@ -159,6 +159,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Bộ đếm mã tự tăng (09/12/2026): BoDem/DonHang (DH000001), BoDem/KhachHang
+    // (KH000001). App tăng trong cùng transaction tạo đơn / khách. Chỉ được
+    // TĂNG (KH có thể nhảy qua mã đã gõ tay), không sửa trường khác, không xoá.
+    match /BoDem/{loai} {
+      allow read: if laNhanVien();
+      allow create, update: if ((loai == 'DonHang' && coQuyen('donhang')) || (loai == 'KhachHang' && coQuyen('khach')))
+        && request.resource.data.keys().hasOnly(['So'])
+        && request.resource.data.So is int
+        && request.resource.data.So > (resource == null ? 0 : resource.data.So)
+        && request.resource.data.So <= (resource == null ? 0 : resource.data.So) + 100000;
+      allow delete: if false;
+    }
+
     // Khách hàng: Admin, Sales, Điều phối thêm/sửa — họ là người gặp khách mới.
     match /KhachHang/{id} {
       allow read: if laNhanVien();
