@@ -1,7 +1,7 @@
 // Trang chủ — Tổng quan hôm nay, theo vai trò. Mỗi việc cần xử lý bấm là tới
 // đúng màn (như "chỉ đường bấm được" bên MIA). Chỉ đọc dữ liệu của hôm nay /
 // việc đang treo — không nạp lịch sử.
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { collection, query, where } from 'firebase/firestore'
 import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
@@ -9,12 +9,50 @@ import { useNghe } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN, type DonHang } from '../lib/donHang'
 import { TEN_TRANG_THAI_CHUYEN, type Chuyen } from '../lib/dieuPhoi'
-import { phanTram, tongHop, type PhieuBC } from '../lib/baoCao'
-import { cungGioHomQua, tienDo } from '../lib/tongQuan'
+import { kyBaoCao, phanTram, theoMoc, tienGon, tongHop, type Dong3, type PhieuBC } from '../lib/baoCao'
+import { cungGioHomQua, cungKyThangTruoc, gioPhieu, theoGio, theoThu, tienDo, truocGio } from '../lib/tongQuan'
+import BieuDoCot from '../components/BieuDoCot'
 
 export type DiToi = (man: string, muc?: string) => void
 
-interface PG extends PhieuBC { ChuyenId: string; CoGiamGia?: boolean; CK?: { TrangThai: string } | null; GioMay?: number; TaoLuc?: { toMillis(): number } }
+interface PG extends PhieuBC { id: string; ChuyenId: string; CoGiamGia?: boolean; CK?: { TrangThai: string } | null; GioMay?: number; TaoLuc?: { toMillis(): number } }
+
+type KyBD = '7ngay' | 'thangnay' | 'thangtruoc'
+const TEN_KY_BD: Record<KyBD, string> = { '7ngay': '7 ngày qua', thangnay: 'Tháng này', thangtruoc: 'Tháng trước' }
+type KieuBD = 'ngay' | 'gio' | 'thu'
+
+/** % so sánh: mũi tên + màu; null (kỳ trước = 0) → gạch. */
+function PhanTram({ pt }: { pt: number | null }) {
+  if (pt == null) return <strong className="pt-trung">—</strong>
+  return <strong className={pt > 0 ? 'pt-tang' : pt < 0 ? 'pt-giam' : 'pt-trung'}>{pt > 0 ? '↑' : pt < 0 ? '↓' : ''}{Math.abs(pt)}%</strong>
+}
+
+/** Top 10 dạng thanh ngang (tên trái, thanh tỉ lệ, số phải). */
+function TopMuoi({ ds, giaTri, donVi }: { ds: Dong3[]; giaTri: (d: Dong3) => number; donVi: string }) {
+  const top = [...ds].sort((a, b) => giaTri(b) - giaTri(a)).slice(0, 10).filter((d) => giaTri(d) > 0)
+  const max = Math.max(1, ...top.map(giaTri))
+  if (!top.length) return <p className="ghi-chu">Chưa có số liệu trong kỳ.</p>
+  return (
+    <ol className="top-muoi">
+      {top.map((d) => (
+        <li key={d.khoa}>
+          <span className="top-ten" title={d.ten}>{d.ten}</span>
+          <span className="top-thanh"><span style={{ width: `${(giaTri(d) / max) * 100}%` }} /></span>
+          <span className="top-so">{donVi === 'đ' ? tienGon(giaTri(d)) : dinhDangSo(giaTri(d))}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function luc(ms: number | null, bayGio: number): string {
+  if (ms == null) return ''
+  const phut = Math.floor((bayGio - ms) / 60_000)
+  if (phut < 1) return 'vừa xong'
+  if (phut < 60) return `${phut} phút trước`
+  if (phut < 24 * 60) return `${Math.floor(phut / 60)} giờ trước`
+  return `${Math.floor(phut / 1440)} ngày trước`
+}
 
 /** Một việc cần xử lý: số + nhãn + bấm tới đâu. Không có gì thì ẩn hẳn (đỡ nhiễu). */
 function Viec({ so, nhan, phu, di, gap }: { so: number; nhan: string; phu?: string; di: () => void; gap?: boolean }) {
@@ -51,6 +89,26 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const { ds: doiSoat } = useNghe<{ ChenhLech: { Day: Record<string, number>; VoRong: Record<string, number> } }>(
     () => query(collection(db, 'DoiSoatChuyen'), where('Ngay', '==', docDoiSoat ? homNay : '0000-00-00')), [homNay, docDoiSoat])
 
+  // Lịch sử cho biểu đồ / top 10 / so cùng kỳ tháng trước: từ đầu tháng trước tới hôm qua.
+  // Chỉ người xem được Báo cáo mới nạp (đỡ lượt đọc + đúng phân quyền số liệu).
+  const xemBC = co('baocao')
+  const dauThangTruoc = kyBaoCao('thangtruoc', homNay).tu
+  const { ds: pgCu } = useNghe<PG>(() => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', xemBC ? dauThangTruoc : '9999'), where('Ngay', '<=', xemBC ? homQua : '9999')), [homNay, xemBC])
+  const [ky, setKy] = useState<KyBD>('7ngay')
+  const [kieu, setKieu] = useState<KieuBD>('ngay')
+  const [topHang, setTopHang] = useState<'sl' | 'dt'>('sl')
+  const tatCa = useMemo(() => [...(pgCu ?? []), ...(pg ?? [])], [pgCu, pg])
+  const kyChon = kyBaoCao(ky, homNay)
+  const trongKy = useMemo(() => tatCa.filter((p) => p.Ngay >= kyChon.tu && p.Ngay <= kyChon.den), [tatCa, kyChon.tu, kyChon.den])
+  const thKy = useMemo(() => tongHop(trongKy), [trongKy])
+  const cot = kieu === 'gio' ? theoGio(trongKy) : kieu === 'thu' ? theoThu(trongKy)
+    : theoMoc(trongKy, kyChon.tu, kyChon.den).map((m) => ({ nhan: m.nhan, giaTri: m.doanhThu, luot: m.luot }))
+  const ckThang = cungKyThangTruoc(homNay)
+  const tThang = useMemo(() => tongHop(truocGio((pgCu ?? []).filter((p) => p.Ngay === ckThang.ngay), Date.now() - ckThang.lui * 86_400_000)), [pgCu, ckThang.ngay, ckThang.lui])
+  const bayGio = Date.now()
+  const hoatDong = [...(xemBC ? tatCa : pg ?? [])].filter((p) => !p.KhongGiao)
+    .map((p) => ({ p, g: gioPhieu(p) })).sort((a, b) => (b.g ?? 0) - (a.g ?? 0)).slice(0, 12)
+
   const t = useMemo(() => tongHop(pg ?? []), [pg])
   const tq = useMemo(() => tongHop(cungGioHomQua(pgQua ?? [], Date.now())), [pgQua])
   const pt = phanTram(t.doanhThu, tq.doanhThu)
@@ -79,48 +137,42 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const coViec = [chuaGan.length && xemDieuPhoi, chuaXuat.length && xemKho, (veKho ?? []).length && xemKho, (choNop ?? []).length && xemTien, soCk && xemTien, giam.length && xemTien, lech.length && docDoiSoat].some(Boolean)
 
   return (
-    <div className="man man-rong">
-      <section className="the the-rong">
-        <div>
-          <h2>Hôm nay · {hienNgay(homNay)}</h2>
-          <p className="ghi-chu">Tính từ phiếu giao đã ghi — đơn mới đặt chưa tính vào đây.</p>
-        </div>
-      <div className="o-so">
-        <div className="o-so-mot o-so-chinh">
-          <span>Doanh thu</span>
-          <strong>{pg ? dinhDangSo(t.doanhThu) + 'đ' : '…'}</strong>
-          {pgQua && (
-            <small className={'so-sanh ' + (pt != null && pt > 0 ? 'tang' : 'giam')}>
-              {pt == null ? '' : `${pt > 0 ? '▲' : pt < 0 ? '▼' : '='} ${Math.abs(pt)}% · `}hôm qua cùng giờ {dinhDangSo(tq.doanhThu)}đ
-            </small>
+    <div className="man man-rong tq">
+      <section className="the the-rong tq-kq">
+        <h2>Kết quả bán hàng hôm nay <small className="ghi-chu">· {hienNgay(homNay)}</small></h2>
+        <div className="tq-kpi">
+          <div>
+            <span className="tq-icon tq-icon-xanh" aria-hidden="true">$</span>
+            <p><small>{pg ? dinhDangSo(t.luotGiao) : '…'} hóa đơn</small><strong>{pg ? dinhDangSo(t.doanhThu) : '…'}</strong><small>Doanh thu</small></p>
+          </div>
+          <div>
+            <span className="tq-icon tq-icon-cam" aria-hidden="true">⇄</span>
+            <p><small>Đã thu (TM + CK)</small><strong>{dinhDangSo(t.tienMat + t.chuyenKhoan)}</strong><small>Ghi nợ {dinhDangSo(t.ghiNo)}</small></p>
+          </div>
+          <div>
+            <span className="tq-icon tq-icon-xanh-la" aria-hidden="true">%</span>
+            <p><small>So với hôm qua cùng giờ</small>{pgQua ? <PhanTram pt={pt} /> : <strong>…</strong>}<small>{dinhDangSo(tq.doanhThu)}đ</small></p>
+          </div>
+          {xemBC && (
+            <div>
+              <span className="tq-icon tq-icon-tim" aria-hidden="true">%</span>
+              <p><small>So với cùng kỳ tháng trước</small>{pgCu ? <PhanTram pt={phanTram(t.doanhThu, tThang.doanhThu)} /> : <strong>…</strong>}<small>{hienNgay(ckThang.ngay)} · {dinhDangSo(tThang.doanhThu)}đ</small></p>
+            </div>
           )}
         </div>
-        <div className="o-so-mot">
-          <span>Lượt giao</span>
-          <strong>{dinhDangSo(t.luotGiao)}</strong>
-          <small>hôm qua cùng giờ {dinhDangSo(tq.luotGiao)}</small>
-        </div>
-        <div className="o-so-mot">
-          <span>Tiền mặt đã thu</span>
-          <strong>{dinhDangSo(t.tienMat)}đ</strong>
-          <small>CK {dinhDangSo(t.chuyenKhoan)}đ · nợ {dinhDangSo(t.ghiNo)}đ</small>
-        </div>
-        <div className="o-so-mot">
-          <span>Đơn cho ngày mai</span>
-          <strong>{dinhDangSo(donMai.length)}</strong>
-          {xemDon && <button className="nut-chu nut-trong-o" onClick={() => di('donhang')}>Xem đơn ›</button>}
-        </div>
-      </div>
       </section>
 
-      <div className="luoi-2">
+      <aside className="tq-phai">
       <section className="the the-rong">
         <h2>Cần xử lý</h2>
         {coViec ? <ul className="ds-viec">{viec}</ul> : <p className="tin-tot">✔ Không có việc nào đang chờ.</p>}
       </section>
 
       <section className="the the-rong">
-        <h2>Chuyến hôm nay ({dsChuyen.length})</h2>
+        <div className="tq-dau">
+          <h2>Chuyến hôm nay ({dsChuyen.length})</h2>
+          {xemDon && <button className="nut-chu" onClick={() => di('donhang')}>Ngày mai: {dinhDangSo(donMai.length)} đơn ›</button>}
+        </div>
         {chuyen && dsChuyen.length === 0 && <p className="ghi-chu">Chưa có chuyến nào.</p>}
         <ul className="ds-chuyen-tq">
           {dsChuyen.map((c) => {
@@ -147,7 +199,61 @@ export default function TongQuan({ di }: { di: DiToi }) {
           })}
         </ul>
       </section>
-      </div>
+
+      {xemBC && (
+        <section className="the the-rong">
+          <h2>Hoạt động gần đây</h2>
+          {hoatDong.length === 0 && <p className="ghi-chu">Chưa có phiếu giao nào.</p>}
+          <ul className="tq-hd">
+            {hoatDong.map(({ p, g }) => (
+              <li key={p.id}>
+                <span className="tq-hd-cham" aria-hidden="true" />
+                <p><b>{p.TenNguoiTao ?? 'Tài xế'}</b> vừa {p.TaiCho ? 'bán tại chỗ' : 'giao'} cho <b>{p.TenKhach ?? 'khách lẻ'}</b> với giá trị <b>{dinhDangSo(p.Dong.reduce((x, d) => x + d.SoLuong * d.DonGia, 0))}</b>
+                  <small>{[luc(g, bayGio) || (p.Ngay === homNay ? 'hôm nay' : hienNgay(p.Ngay)), p.BienSo].filter(Boolean).join(' · ')}</small></p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      </aside>
+
+      {xemBC && (
+        <div className="tq-trai">
+          <section className="the the-rong">
+            <div className="tq-dau">
+              <h2>Doanh thu thuần <span className="tq-tong">{pgCu ? dinhDangSo(thKy.doanhThu) + 'đ' : '…'}</span></h2>
+              <select value={ky} onChange={(e) => setKy(e.target.value as KyBD)} aria-label="Kỳ">
+                {(Object.keys(TEN_KY_BD) as KyBD[]).map((k) => <option key={k} value={k}>{TEN_KY_BD[k]}</option>)}
+              </select>
+            </div>
+            <div className="tq-tab" role="tablist">
+              {([['ngay', 'Theo ngày'], ['gio', 'Theo giờ'], ['thu', 'Theo thứ']] as [KieuBD, string][]).map(([k, ten]) => (
+                <button key={k} role="tab" aria-selected={kieu === k} className={'chip' + (kieu === k ? ' dang-chon' : '')} onClick={() => setKieu(k)}>{ten}</button>
+              ))}
+            </div>
+            {pgCu ? <BieuDoCot ds={cot.map((c) => ({ nhan: c.nhan, giaTri: c.giaTri, phu: `${c.luot} phiếu` }))} tieuDeBang={[kieu === 'gio' ? 'Giờ' : kieu === 'thu' ? 'Thứ' : 'Ngày', 'Doanh thu']} />
+              : <p className="ghi-chu">Đang tải…</p>}
+          </section>
+          <div className="luoi-2">
+            <section className="the the-rong">
+              <div className="tq-dau">
+                <h2>Top 10 hàng bán chạy</h2>
+                <select value={topHang} onChange={(e) => setTopHang(e.target.value as 'sl' | 'dt')} aria-label="Xếp theo">
+                  <option value="sl">Theo số lượng</option>
+                  <option value="dt">Theo doanh thu</option>
+                </select>
+              </div>
+              <p className="ghi-chu">{TEN_KY_BD[ky]}</p>
+              <TopMuoi ds={thKy.theoSanPham} giaTri={(d) => (topHang === 'sl' ? d.soLuong : d.doanhThu)} donVi={topHang === 'sl' ? '' : 'đ'} />
+            </section>
+            <section className="the the-rong">
+              <h2>Top 10 khách mua nhiều nhất</h2>
+              <p className="ghi-chu">{TEN_KY_BD[ky]} · theo doanh thu</p>
+              <TopMuoi ds={thKy.theoKhach} giaTri={(d) => d.doanhThu} donVi="đ" />
+            </section>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

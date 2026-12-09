@@ -23,3 +23,53 @@ export function cungGioHomQua<T extends { GioMay?: number | null; TaoLuc?: { toM
 export function tienDo(donIds: string[], phieuDonIds: Set<string>): { xong: number; tong: number } {
   return { xong: donIds.filter((id) => phieuDonIds.has(id)).length, tong: donIds.length }
 }
+
+/** Phiếu ghi trước mốc giờ `moc` (ms). Phiếu không có giờ → tính. */
+export function truocGio<T extends { GioMay?: number | null; TaoLuc?: { toMillis(): number } | null }>(ds: T[], moc: number): T[] {
+  return ds.filter((p) => {
+    const g = gioPhieu(p)
+    return g == null || g <= moc
+  })
+}
+
+/** Cùng ngày tháng trước (31/03 → 28 hoặc 29/02). Trả kèm số ngày lùi để lọc cùng giờ. */
+export function cungKyThangTruoc(homNay: string): { ngay: string; lui: number } {
+  const [y, m, d] = homNay.split('-').map(Number)
+  const cuoiThangTruoc = new Date(Date.UTC(y, m - 1, 0)).getUTCDate()
+  const ngay = new Date(Date.UTC(y, m - 2, Math.min(d, cuoiThangTruoc))).toISOString().slice(0, 10)
+  const lui = Math.round((Date.parse(homNay + 'T00:00:00Z') - Date.parse(ngay + 'T00:00:00Z')) / 86_400_000)
+  return { ngay, lui }
+}
+
+interface PhieuGio { GioMay?: number | null; TaoLuc?: { toMillis(): number } | null; Ngay: string; KhongGiao?: boolean; Dong: { SoLuong: number; DonGia: number }[] }
+const dt = (p: PhieuGio) => p.Dong.reduce((s, d) => s + d.SoLuong * d.DonGia, 0)
+
+/** Doanh thu theo giờ trong ngày (giờ VN). Chỉ trả các giờ từ giờ sớm nhất → muộn nhất có phiếu (ít nhất 7h–18h). */
+export function theoGio(ds: PhieuGio[]): { nhan: string; giaTri: number; luot: number }[] {
+  const o = Array.from({ length: 24 }, () => ({ giaTri: 0, luot: 0 }))
+  for (const p of ds) {
+    if (p.KhongGiao) continue
+    const g = gioPhieu(p)
+    if (g == null) continue
+    const h = new Date(g + 7 * 3600_000).getUTCHours()
+    o[h].giaTri += dt(p)
+    o[h].luot++
+  }
+  const co = o.map((x, i) => (x.luot ? i : -1)).filter((i) => i >= 0)
+  const tu = Math.min(7, ...co), den = Math.max(18, ...co)
+  return o.slice(tu, den + 1).map((x, i) => ({ nhan: `${tu + i}h`, ...x }))
+}
+
+export const TEN_THU = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+/** Doanh thu theo thứ trong tuần (theo ngày giao), T2 → CN. */
+export function theoThu(ds: PhieuGio[]): { nhan: string; giaTri: number; luot: number }[] {
+  const o = TEN_THU.map((nhan) => ({ nhan, giaTri: 0, luot: 0 }))
+  for (const p of ds) {
+    if (p.KhongGiao) continue
+    const [y, m, d] = p.Ngay.split('-').map(Number)
+    const i = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7
+    o[i].giaTri += dt(p)
+    o[i].luot++
+  }
+  return o
+}
