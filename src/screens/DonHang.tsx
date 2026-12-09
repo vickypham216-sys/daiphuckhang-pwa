@@ -20,6 +20,8 @@ import { boDau, type BanGhi } from './DanhMuc'
 import { luaChonXe, type Chuyen } from '../lib/dieuPhoi'
 import { ganDonVaoChuyen } from '../lib/ganDon'
 import { Icon } from '../components/BieuTuong'
+import { useNghe } from '../lib/nghe'
+import { CHUA_GIAO, daTraTheoDon, gopDon, locDon, quaHan, type KyDon } from '../lib/dsDon'
 
 type CoId<T> = T & { id: string }
 
@@ -414,32 +416,98 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, uid, tenToi, xong, huy }: F
   )
 }
 
+/** Chi tiết một đơn (dùng chung cho bảng máy tính và thẻ điện thoại). */
+function ChiTietDon({ d, daTra, sua, huy }: { d: CoId<Don>; daTra?: number; sua: () => void; huy: () => void }) {
+  return (
+    <div className="dong-nv-than">
+      <p className="ghi-chu">
+        📍 {d.DiaChi}
+        {d.SoDienThoai && <> · 📞 <a className="goi" href={`tel:${d.SoDienThoai}`}>{d.SoDienThoai}</a></>}
+      </p>
+      {d.GhiChuKhach && <p className="ghi-chu">Khách: {d.GhiChuKhach}</p>}
+      <table className="bang-chi-tiet">
+        <tbody>
+          {d.Dong.map((x) => (
+            <tr key={x.SanPhamId}>
+              <td>{x.Ten}</td>
+              <td>× {x.SoLuong}</td>
+              <td>{dinhDangSo(x.DonGia)}</td>
+              <td>{dinhDangSo(x.SoLuong * x.DonGia)}</td>
+            </tr>
+          ))}
+          <tr className="dong-tong">
+            <td colSpan={3}>Tổng</td>
+            <td>{dinhDangSo(tongTien(d.Dong))}đ</td>
+          </tr>
+        </tbody>
+      </table>
+      {daTra != null && <p className="ghi-chu">Khách đã trả lúc giao: {dinhDangSo(daTra)}đ</p>}
+      {d.GhiChu && <p className="ghi-chu">Ghi chú: {d.GhiChu}</p>}
+      {d.LyDoHuy && <p className="loi">Lý do huỷ: {d.LyDoHuy}</p>}
+      <p className="ghi-chu">Người tạo: {d.TenNguoiTao}</p>
+      {d.TrangThai === 'Moi' && (
+        <div className="hang-nut">
+          <button onClick={sua}>Sửa</button>
+          <button className="nut-nguy" onClick={huy}>Huỷ đơn</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const KY_DON: [KyDon, string][] = [['gan', '30 ngày gần đây'], ['homnay', 'Hôm nay'], ['ngaymai', 'Ngày mai'], ['7ngay', '7 ngày qua'], ['thangnay', 'Tháng này'], ['tuychon', 'Tùy chọn']]
+const TT_DON = ['Moi', 'DaGan', 'DaGiao', 'KhongGiao', 'Huy'] as const
+
+function khoangKy(ky: KyDon, tuChon: string, denChon: string): { tu: string; den: string } {
+  const h = ngayVN()
+  switch (ky) {
+    case 'gan': return { tu: ngayVN(-30), den: '9999-12-31' }
+    case 'homnay': return { tu: h, den: h }
+    case 'ngaymai': return { tu: ngayVN(1), den: ngayVN(1) }
+    case '7ngay': return { tu: ngayVN(-6), den: h }
+    case 'thangnay': return { tu: h.slice(0, 8) + '01', den: h.slice(0, 8) + '31' }
+    case 'tuychon': return { tu: tuChon <= denChon ? tuChon : denChon, den: tuChon <= denChon ? denChon : tuChon }
+  }
+}
+
 export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi: string; duocGan: boolean }) {
-  const [ngay, setNgay] = useState(ngayVN(1))
-  const [ds, setDs] = useState<CoId<Don>[] | null>(null)
-  const [loiTai, setLoiTai] = useState<string | null>(null)
+  const homNay = ngayVN()
+  const [ky, setKy] = useState<KyDon>('gan')
+  const [tuChon, setTuChon] = useState(homNay)
+  const [denChon, setDenChon] = useState(ngayVN(1))
+  const [trangThai, setTrangThai] = useState<string[]>(['Moi', 'DaGan', 'DaGiao', 'KhongGiao'])
+  const [tim, setTim] = useState('')
+  const [nguoiTao, setNguoiTao] = useState('')
+  const [moLoc, setMoLoc] = useState(false)
   const [form, setForm] = useState<'moi' | CoId<Don> | null>(null)
   const [mo, setMo] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
   const sanPham = useDanhSach('SanPham')
   const khach = useDanhSach('KhachHang')
   const xe = useDanhSach('Xe')
+  const { tu, den } = khoangKy(ky, tuChon, denChon)
 
-  useEffect(() => {
-    setDs(null)
-    return onSnapshot(
-      query(collection(db, 'DonHang'), where('NgayGiao', '==', ngay)),
-      (s) => setDs(s.docs.map((x) => ({ ...(x.data() as Don), id: x.id }))),
-      (e) => setLoiTai(e.message),
-    )
-  }, [ngay])
-
-  const thuTu: Record<string, number> = { Moi: 0, DaGan: 1, DaGiao: 2, KhongGiao: 3, Huy: 4 }
-  const hien = (ds ?? []).slice().sort((a, b) => thuTu[a.TrangThai] - thuTu[b.TrangThai] || a.TenKhach.localeCompare(b.TenKhach, 'vi'))
+  // Hai nguồn: (1) MỌI đơn chưa giao, bất kể ngày giao — lỗi cũ là chỉ đọc 1 ngày
+  // nên đơn hôm trước chưa giao biến mất; (2) đơn trong kỳ (kể cả đã giao / huỷ).
+  const { ds: choGiao, loi: loi1 } = useNghe<Don>(() => query(collection(db, 'DonHang'), where('TrangThai', 'in', [...CHUA_GIAO])), [])
+  const { ds: trongKy, loi: loi2 } = useNghe<Don>(() => query(collection(db, 'DonHang'), where('NgayGiao', '>=', tu), where('NgayGiao', '<=', den)), [tu, den])
+  const tuPhieu = tu < '2000' ? '2000-01-01' : tu
+  const { ds: phieu } = useNghe<{ DonId?: string | null; TT: { TienMat: number; ChuyenKhoan: number } }>(
+    () => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tuPhieu)), [tuPhieu])
+  const daTra = useMemo(() => daTraTheoDon(phieu ?? []), [phieu])
+  const tatCa = useMemo(() => gopDon(choGiao, trongKy), [choGiao, trongKy])
+  const dsNguoiTao = [...new Set(tatCa.map((d) => d.TenNguoiTao))].sort((a, b) => a.localeCompare(b, 'vi'))
+  const hien = locDon(tatCa, { tu, den, giuChuaGiao: ky === 'gan', trangThai, tim, nguoiTao }, homNay)
+  const daTai = choGiao != null && trongKy != null
   const conHieuLuc = hien.filter((d) => d.TrangThai !== 'Huy')
-  // Tổng số lượng theo sản phẩm — điều phối nhìn để biết cần bao nhiêu hàng.
+  const tongCan = conHieuLuc.reduce((s, d) => s + tongTien(d.Dong), 0)
+  const tongDaTra = conHieuLuc.reduce((s, d) => s + (daTra[d.id] ?? 0), 0)
+  const soChuaGiao = hien.filter((d) => (CHUA_GIAO as readonly string[]).includes(d.TrangThai)).length
+  const soQuaHan = hien.filter((d) => quaHan(d, homNay)).length
+  // Tổng số lượng theo sản phẩm của đơn chưa giao — điều phối nhìn để biết cần bao nhiêu hàng.
   const tongSp = new Map<string, number>()
-  for (const d of conHieuLuc) for (const x of d.Dong) tongSp.set(x.Ten, (tongSp.get(x.Ten) ?? 0) + x.SoLuong)
+  for (const d of hien) if ((CHUA_GIAO as readonly string[]).includes(d.TrangThai)) for (const x of d.Dong) tongSp.set(x.Ten, (tongSp.get(x.Ten) ?? 0) + x.SoLuong)
+  const doiTT = (t: string) => setTrangThai((c) => (c.includes(t) ? c.filter((x) => x !== t) : [...c, t]))
 
   async function huyDon(d: CoId<Don>) {
     const lyDo = prompt(`Huỷ đơn của ${d.TenKhach}? Nhập lý do:`)
@@ -475,74 +543,115 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
       </div>
     )
 
-  return (
-    <div className="man">
-      {tin && <p className="tin-tot" role="status">{tin}</p>}
-      <button onClick={() => { setForm('moi'); setTin(null) }}>+ Tạo đơn</button>
+  const nhanTT = (d: CoId<Don>) => quaHan(d, homNay)
+    ? <span className="nhan-tt tt-KhongGiao">Quá hạn · {TEN_TRANG_THAI_DON[d.TrangThai]}</span>
+    : <span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span>
+  const chiTiet = (d: CoId<Don>) => <ChiTietDon d={d} daTra={daTra[d.id]} sua={() => { setForm(d); setTin(null) }} huy={() => huyDon(d)} />
 
-      <section className="the the-rong">
-        <div className="hang-ngay">
-          <h2>Đơn giao {hienNgay(ngay)}</h2>
-          <input type="date" value={ngay} onChange={(e) => e.target.value && setNgay(e.target.value)} aria-label="Chọn ngày giao" />
-        </div>
-        <div className="hang-nut nho">
-          <button className={ngay === ngayVN() ? '' : 'nut-vien'} onClick={() => setNgay(ngayVN())}>Hôm nay</button>
-          <button className={ngay === ngayVN(1) ? '' : 'nut-vien'} onClick={() => setNgay(ngayVN(1))}>Ngày mai</button>
-        </div>
-        {conHieuLuc.length > 0 && (
-          <p className="ghi-chu">
-            {conHieuLuc.length} đơn · {[...tongSp].map(([t, n]) => `${t}: ${n}`).join(' · ')}
-          </p>
+  return (
+    <div className="man man-rong hh dh">
+      <aside className={'hh-loc' + (moLoc ? '' : ' dh-gon')}>
+        <section className="the the-rong dh-tim-hang">
+          <label className="hh-tim">
+            <span className="an-chu">Tìm đơn</span>
+            <input type="search" placeholder="Tên khách, SĐT, địa chỉ" value={tim} onChange={(e) => setTim(e.target.value)} />
+          </label>
+          <button className="nut-vien dh-nut-loc" aria-expanded={moLoc} onClick={() => setMoLoc(!moLoc)}>Bộ lọc{moLoc ? ' ▴' : ' ▾'}</button>
+        </section>
+        <section className="the the-rong">
+          <h3>Ngày giao</h3>
+          {KY_DON.map(([m, ten]) => (
+            <label key={m} className="hh-chon">
+              <input type="radio" name="dh-ky" checked={ky === m} onChange={() => setKy(m)} />
+              <span>{ten}</span>
+            </label>
+          ))}
+          {ky === 'tuychon' && (
+            <div className="hang-ngay-2">
+              <input type="date" value={tuChon} onChange={(e) => e.target.value && setTuChon(e.target.value)} aria-label="Từ ngày" />
+              <input type="date" value={denChon} onChange={(e) => e.target.value && setDenChon(e.target.value)} aria-label="Đến ngày" />
+            </div>
+          )}
+          {ky === 'gan' && <p className="ghi-chu dh-goi-y">Đơn chưa giao luôn hiện, kể cả ngày giao cũ hơn.</p>}
+        </section>
+        <section className="the the-rong">
+          <h3>Trạng thái</h3>
+          {TT_DON.map((t) => (
+            <label key={t} className="hh-chon">
+              <input type="checkbox" checked={trangThai.includes(t)} onChange={() => doiTT(t)} />
+              <span>{TEN_TRANG_THAI_DON[t]}</span>
+              <small>{tatCa.filter((d) => d.TrangThai === t && ((d.NgayGiao >= tu && d.NgayGiao <= den) || (ky === 'gan' && (CHUA_GIAO as readonly string[]).includes(t)))).length}</small>
+            </label>
+          ))}
+        </section>
+        {dsNguoiTao.length > 1 && (
+          <section className="the the-rong">
+            <h3>Người tạo</h3>
+            <select value={nguoiTao} onChange={(e) => setNguoiTao(e.target.value)} aria-label="Người tạo">
+              <option value="">Tất cả</option>
+              {dsNguoiTao.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </section>
         )}
-        {loiTai && <p className="loi">{loiTai}</p>}
-        {!ds && !loiTai && <p>Đang tải…</p>}
-        {ds && hien.length === 0 && <p className="ghi-chu">Chưa có đơn nào cho ngày này.</p>}
-        <ul className="ds-nv">
+      </aside>
+
+      <section className="the the-rong hh-bang">
+        <div className="tq-dau">
+          <h2>Đặt hàng <small className="ghi-chu">· {hien.length} đơn{soChuaGiao ? ` · ${soChuaGiao} chưa giao` : ''}</small></h2>
+          <button className="dh-tao" onClick={() => { setForm('moi'); setTin(null) }}>+ Đặt hàng</button>
+        </div>
+        {tin && <p className="tin-tot" role="status">{tin}</p>}
+        {soQuaHan > 0 && <p className="loi">⚠ {soQuaHan} đơn đã qua ngày giao mà chưa giao — gán xe lại hoặc huỷ.</p>}
+        {tongSp.size > 0 && <p className="ghi-chu">Hàng cần cho đơn chưa giao: {[...tongSp].map(([t, n]) => `${t}: ${n}`).join(' · ')}</p>}
+        {(loi1 || loi2) && <p className="loi">{loi1 ?? loi2}</p>}
+        {!daTai && !(loi1 || loi2) && <p>Đang tải…</p>}
+        {daTai && hien.length === 0 && <p className="ghi-chu">Không có đơn nào khớp bộ lọc.</p>}
+
+        {hien.length > 0 && (
+          <div className="bang-cuon chi-may-tinh">
+            <table className="bang-bc dh-tb">
+              <thead>
+                <tr><th>Ngày giao</th><th>Thời gian tạo</th><th>Khách hàng</th><th>Hàng</th><th>Xe</th><th>Khách cần trả</th><th>Khách đã trả</th><th>Trạng thái</th><th>Người tạo</th></tr>
+              </thead>
+              <tbody>
+                <tr className="hh-tong"><td colSpan={5} /><td>{dinhDangSo(tongCan)}</td><td>{dinhDangSo(tongDaTra)}</td><td colSpan={2} /></tr>
+                {hien.map((d) => {
+                  const tra = daTra[d.id]
+                  const can = tongTien(d.Dong)
+                  return [
+                    <tr key={d.id} className={'dh-dong' + (mo === d.id ? ' dang-mo' : '') + (d.TrangThai === 'Huy' ? ' hh-ngung' : '')} onClick={() => setMo(mo === d.id ? null : d.id)}
+                      tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setMo(mo === d.id ? null : d.id)} aria-expanded={mo === d.id}>
+                      <td>{hienNgay(d.NgayGiao)}</td>
+                      <td>{(d as { TaoLuc?: { toDate(): Date } }).TaoLuc?.toDate().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) ?? ''}</td>
+                      <td><b>{d.TenKhach}</b>{d.SoDienThoai && <small>{d.SoDienThoai}</small>}</td>
+                      <td className="dh-hang">{tomTatDong(d.Dong)}</td>
+                      <td>{d.XeGan ?? (d.XeDuKien && d.TrangThai === 'Moi' ? <small>dự kiến {d.XeDuKien.BienSo}</small> : '')}</td>
+                      <td>{dinhDangSo(can)}</td>
+                      <td className={tra != null && tra !== can ? 'so-am' : ''}>{tra != null ? dinhDangSo(tra) : d.TrangThai === 'DaGiao' ? '0' : ''}</td>
+                      <td>{nhanTT(d)}</td>
+                      <td>{d.TenNguoiTao}</td>
+                    </tr>,
+                    mo === d.id && <tr key={d.id + '-ct'} className="dong-mo-rong"><td colSpan={9}>{chiTiet(d)}</td></tr>,
+                  ]
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <ul className="ds-nv chi-dien-thoai">
           {hien.map((d) => (
             <li key={d.id} className={'dong-nv' + (d.TrangThai === 'Huy' ? ' da-ngung' : '')}>
               <button className="dong-nv-dau" onClick={() => setMo(mo === d.id ? null : d.id)} aria-expanded={mo === d.id}>
                 <span>
                   <strong>{d.TenKhach}</strong>
-                  <small>{tomTatDong(d.Dong)}</small>
+                  <small>Giao {hienNgay(d.NgayGiao)} · {tomTatDong(d.Dong)} · {dinhDangSo(tongTien(d.Dong))}đ</small>
                   {d.XeGan && <small>🚚 {d.XeGan}</small>}
                   {!d.XeGan && d.XeDuKien && d.TrangThai === 'Moi' && <small>🚚 Dự kiến xe {d.XeDuKien.BienSo}</small>}
                 </span>
-                <span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span>
+                {nhanTT(d)}
               </button>
-              {mo === d.id && (
-                <div className="dong-nv-than">
-                  <p className="ghi-chu">
-                    📍 {d.DiaChi}
-                    {d.SoDienThoai && <> · 📞 <a className="goi" href={`tel:${d.SoDienThoai}`}>{d.SoDienThoai}</a></>}
-                  </p>
-                  {d.GhiChuKhach && <p className="ghi-chu">Khách: {d.GhiChuKhach}</p>}
-                  <table className="bang-chi-tiet">
-                    <tbody>
-                      {d.Dong.map((x) => (
-                        <tr key={x.SanPhamId}>
-                          <td>{x.Ten}</td>
-                          <td>× {x.SoLuong}</td>
-                          <td>{dinhDangSo(x.DonGia)}</td>
-                          <td>{dinhDangSo(x.SoLuong * x.DonGia)}</td>
-                        </tr>
-                      ))}
-                      <tr className="dong-tong">
-                        <td colSpan={3}>Tổng</td>
-                        <td>{dinhDangSo(tongTien(d.Dong))}đ</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                  {d.GhiChu && <p className="ghi-chu">Ghi chú: {d.GhiChu}</p>}
-                  {d.LyDoHuy && <p className="loi">Lý do huỷ: {d.LyDoHuy}</p>}
-                  <p className="ghi-chu">Người tạo: {d.TenNguoiTao}</p>
-                  {d.TrangThai === 'Moi' && (
-                    <div className="hang-nut">
-                      <button onClick={() => { setForm(d); setTin(null) }}>Sửa</button>
-                      <button className="nut-nguy" onClick={() => huyDon(d)}>Huỷ đơn</button>
-                    </div>
-                  )}
-                </div>
-              )}
+              {mo === d.id && chiTiet(d)}
             </li>
           ))}
         </ul>

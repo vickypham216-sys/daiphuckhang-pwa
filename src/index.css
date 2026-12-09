@@ -869,3 +869,32 @@ button.app-thuong-hieu:hover { filter: none; }
 .hh-tb { min-width: 860px; }
 .hh-tb td:first-child { min-width: 150px; }
 @media (max-width: 899px) { .hh-loc { gap: 8px; } .hh-loc .the { padding: 10px 14px; } .hh-chon { min-height: 32px; } }
+
+/* Điện thoại giữ thanh tab ĐÁY (Vicky 09/12/2026); máy tính dùng menu ngang. */
+@media (max-width: 899px) {
+  .mn, .nut-ban-hang { display: none; }
+  .app-header.co-menu { padding-bottom: 10px; }
+}
+@media (min-width: 900px) { .tabbar, .bm-nen { display: none !important; } }
+.bm-nen { position: fixed; inset: 0; z-index: 19; background: rgba(15, 23, 42, .45); }
+.bm { position: absolute; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 140px); overflow-y: auto;
+  background: var(--the); color: var(--chu); border-radius: 16px 16px 0 0; padding: 8px 10px 12px; box-shadow: 0 -10px 30px rgba(0,0,0,.2); }
+.bm-nhom h2 { margin: 12px 10px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--chu-phu); }
+
+/* Đặt hàng (09/12/2026): dùng khung lọc trái của Hàng hóa (.hh). */
+.dh-tao { width: auto; min-height: 40px; padding: 6px 16px; }
+.dh-goi-y { font-size: 0.8rem; margin: 6px 0 0; }
+.dh-tb { min-width: 900px; }
+.dh-tb td:nth-child(2), .dh-tb td:nth-child(3), .dh-tb td:nth-child(4), .dh-tb td:nth-child(5), .dh-tb td:nth-child(9),
+.dh-tb th:nth-child(2), .dh-tb th:nth-child(3), .dh-tb th:nth-child(4), .dh-tb th:nth-child(5), .dh-tb th:nth-child(9) { text-align: left; }
+.dh-tb td:nth-child(3) { white-space: normal; min-width: 160px; }
+.dh-tb td.dh-hang { white-space: normal; min-width: 170px; max-width: 240px; color: var(--chu-phu); font-size: 0.85rem; }
+.dh-dong { cursor: pointer; }
+.dh-dong:hover td, .dh-tb tr.dang-mo td { background: var(--nhat); }
+.dh-tb tr.dong-mo-rong > td { text-align: left; white-space: normal; background: var(--nen); padding: 10px 14px; }
+@media (max-width: 699px) { .dh .hh-loc .the:nth-child(4) { display: block; } }
+.dh-tim-hang { display: flex; gap: 8px; align-items: center; }
+.dh-tim-hang .hh-tim { flex: 1; }
+.dh-nut-loc { width: auto; flex: none; min-height: 44px; padding: 6px 12px; }
+@media (min-width: 900px) { .dh-nut-loc { display: none; } }
+@media (max-width: 899px) { .dh-gon > .the:not(:first-child) { display: none !important; } }
