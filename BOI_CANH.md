@@ -928,3 +928,8 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - lib/xuatHD.ts (+ scripts/kiemTraXuatHD.ts): MST 10 số / 10-3 chi nhánh / 12 số CCCD, chuẩn hoá bỏ khoảng trắng-dấu chấm; CCCD 12 số; STK 6–20 số; Công ty bắt buộc tên + MST + địa chỉ.
 - Hiện: danh sách khách thêm "MST …"; chi tiết Hoá đơn thêm dòng "Xuất HĐ" (tên · MST · địa chỉ · email · CCCD) lấy từ khách hiện tại.
 - App chưa phát hành HĐĐT: thông tin này để kế toán lập hoá đơn bên phần mềm HĐĐT.
+
+## Hoá đơn — chọn cột hiển thị theo nhóm (10/12/2026)
+- Nút "☷ Cột hiển thị (n)" đã có từ trước nhưng chỉ trên máy tính và là một lưới 32 ô. Nay: hiện cả trên điện thoại (chọn cột nào thì thẻ hiện thêm dòng đó), nằm góc phải tiêu đề bảng.
+- Hộp chọn chia nhóm: Hoá đơn / Khách hàng / Giao hàng / Đơn đặt / Tiền / Vỏ / Xuất hoá đơn, mỗi nhóm có "cả nhóm / bỏ nhóm" (`DinhNghiaCot.nhom`, `nhomCot()` trong lib/cotBang.ts — dùng chung cho Báo cáo kho).
+- Cột mới: Kênh bán, Người nhận đặt, Thanh toán dự kiến (từ đơn); Nhóm khách; Tên xuất HĐ, Mã số thuế, Địa chỉ xuất HĐ, Email nhận HĐ (từ khách). Xuất Excel theo đúng cột đang chọn.

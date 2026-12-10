@@ -1,7 +1,7 @@
 // Nút "Cột hiển thị" (danh sách tick, như KiotViet) + "Xuất Excel" + bảng
 // theo cột đã chọn. Lựa chọn lưu trên máy này (mỗi màn một khoá).
 import { useEffect, useRef, useState } from 'react'
-import { cotDangChon, docCotDaLuu, type DinhNghiaCot } from '../lib/cotBang'
+import { cotDangChon, docCotDaLuu, nhomCot, type DinhNghiaCot } from '../lib/cotBang'
 import { taiXlsx } from '../lib/xuatExcel'
 import { dinhDangSo } from '../lib/so'
 
@@ -48,22 +48,37 @@ export function NutCot<T>({ ds, chon, luu }: { ds: DinhNghiaCot<T>[]; chon: stri
       </button>
       {mo && (
         <div className="chon-cot-hop" role="group" aria-label="Chọn cột hiển thị và xuất file">
-          <div className="chon-cot-luoi">
-            {ds.map((c) => (
-              <label key={c.ma} className="o-tick">
-                <input
-                  type="checkbox"
-                  checked={s.has(c.ma)}
-                  onChange={(e) => {
-                    const moi = e.target.checked ? [...chon, c.ma] : chon.filter((x) => x !== c.ma)
-                    // Không cho bỏ hết — bảng rỗng vô nghĩa.
+          {nhomCot(ds).map(([nhom, cs]) => (
+            <fieldset key={nhom} className="chon-cot-nhom">
+              {nhom && (
+                <legend>
+                  {nhom}
+                  <button type="button" className="nut-chu" onClick={() => {
+                    const ma = cs.map((c) => c.ma)
+                    const het = ma.every((m) => s.has(m))
+                    const moi = het ? chon.filter((x) => !ma.includes(x)) : [...chon, ...ma.filter((m) => !s.has(m))]
                     if (moi.length) luu(moi)
-                  }}
-                />
-                {c.ten}
-              </label>
-            ))}
-          </div>
+                  }}>{cs.every((c) => s.has(c.ma)) ? 'bỏ nhóm' : 'cả nhóm'}</button>
+                </legend>
+              )}
+              <div className="chon-cot-luoi">
+                {cs.map((c) => (
+                  <label key={c.ma} className="o-tick">
+                    <input
+                      type="checkbox"
+                      checked={s.has(c.ma)}
+                      onChange={(e) => {
+                        const moi = e.target.checked ? [...chon, c.ma] : chon.filter((x) => x !== c.ma)
+                        // Không cho bỏ hết — bảng rỗng vô nghĩa.
+                        if (moi.length) luu(moi)
+                      }}
+                    />
+                    {c.ten}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
           <div className="hang-nut nho">
             <button type="button" className="nut-vien" onClick={() => luu(ds.map((c) => c.ma))}>Chọn tất cả</button>
             <button type="button" className="nut-vien" onClick={() => luu(null)}>Về mặc định</button>
