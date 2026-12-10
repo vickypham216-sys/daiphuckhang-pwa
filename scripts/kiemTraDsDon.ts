@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { daTraTheoDon, giaoTheoDon, gopDon, locDon, quaHan, soNgayCho } from '../src/lib/dsDon'
+import { daTraTheoDon, giaoTheoDon, gopDon, khopTra, locDon, quaHan, soNgayCho } from '../src/lib/dsDon'
 
 const H = '2026-12-09'
 const d = (id: string, NgayGiao: string, TrangThai: string, TenKhach = id, TenNguoiTao = 'Lan') => ({ id, NgayGiao, TrangThai, TenKhach, TenNguoiTao, SoDienThoai: '0909' + id })
@@ -30,4 +30,11 @@ assert.deepEqual(giaoTheoDon([
 assert.equal(soNgayCho('2026-12-01', 'Moi', H), 8)
 assert.equal(soNgayCho('2026-12-01', 'DaGiao', H), null)
 assert.equal(soNgayCho(null, 'Moi', H), null)
+assert.equal(khopTra(100, undefined, 'chua'), true)
+assert.equal(khopTra(100, 0, 'chua'), true)
+assert.equal(khopTra(100, 40, 'thieu'), true)
+assert.equal(khopTra(100, 40, 'du'), false)
+assert.equal(khopTra(100, 100, 'du'), true)
+assert.equal(khopTra(100, 120, 'thieu'), false)
+assert.equal(khopTra(100, 40, ''), true)
 console.log('kiemTraDsDon: OK')

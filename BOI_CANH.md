@@ -867,3 +867,8 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Cột "Còn cần thu" = khách cần trả − đã trả LÚC GIAO. Thu nợ về sau ghi theo khách, không trừ vào từng hoá đơn.
 - Đơn giao trễ (ngày hẹn ngoài kỳ) được đọc thêm theo id để có mã đơn, người lên đơn.
 - Hàm thuần: maHoaDon, trangThaiHD, khopThanhToan (src/lib/hoaDon.ts, test kiemTraHoaDon).
+
+## Đặt hàng: chọn dữ liệu hiển thị + thêm lọc (10/12/2026)
+- Nút "☷ Cột hiển thị (n)" hiện cả trên điện thoại; có Chọn tất cả / Về mặc định / Xong. Thẻ điện thoại hiện đúng các cột đã chọn.
+- Thêm cột tuỳ chọn: Hàng đặt, Tổng số lượng (không bật sẵn — Vicky đã bỏ cột hàng khỏi mặc định).
+- Lọc thêm: Thanh toán (chưa trả / trả thiếu / đã trả đủ — khopTra trong dsDon.ts), Khu vực, Xe giao (kể cả "Chưa gán xe"), nút Bỏ lọc.
