@@ -979,3 +979,9 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - `phanBoNo`: áp phần người thu chọn trước (không vượt còn nợ), phần còn lại cũ trước; đánh dấu `tu` → màn chi tiết khách ghi "(tự trừ)".
 - `lib/noKhach.ts`: tách `useNoKhach` + `inPhieu` khỏi ChiTietKhach để form thu nợ dùng chung.
 - Thử emulator: thu 600.000, chọn HD000777 đủ 500.000 → PhanBo lưu đúng, nợ 3.450.000 → 2.850.000, chi tiết khách HD000777 "Đã trả đủ", 100.000 tự trừ nợ đầu kỳ. In phiếu đúng. 1280px + 390px.
+
+## Tự huỷ chuyến khi mọi đơn đã huỷ (10/12/2026)
+
+- Callable `tuHuyChuyen({ChuyenIds})`: chuyến `LapKeHoach`, có đơn, MỌI đơn `Huy`, chưa có phiếu giao (`chuyenNenTuHuy`, xuatLogic, có test) → `TrangThai: 'Huy'`, `LyDoHuy: 'Tự huỷ: mọi đơn của chuyến đã huỷ'`, ghi nhật ký. Điều kiện thuần dữ liệu nên nhân viên nào gọi cũng được (tài khoản phải đang hoạt động).
+- Đặt hàng: `huyNhieu` gọi sau khi huỷ xong; lỗi thì bỏ qua (không chặn huỷ đơn). Tin báo "Đã tự huỷ N chuyến không còn đơn nào."
+- KHÔNG tự huỷ: chuyến đã xuất kho / đang giao / về kho (hàng đã rời kho → tài xế "Xong giao, về kho", kho chốt); chuyến rỗng do điều phối bỏ đơn (điều phối có thể gán đơn khác). Chuyến cũ đã kẹt từ trước không tự đổi — chỉ áp dụng từ lần huỷ đơn kế tiếp.

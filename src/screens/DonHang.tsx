@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { collection, doc, setDoc, increment, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { db } from '../lib/firebase'
+import { goi } from '../lib/goiMayChu'
 import { dinhDangSo, docSo } from '../lib/so'
 import { useCoTheBan } from '../lib/dungTonKho'
 import { canhBaoLenDon, conChoDon } from '../lib/tonKho'
@@ -840,8 +841,15 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
       }
     }
     const ok = ds.length - loi.length
+    // Chuyến chưa bắt đầu mà mọi đơn đã huỷ → máy chủ tự huỷ chuyến (10/12/2026).
+    const chuyenIds = [...new Set(ds.filter((d) => !loi.includes(d.MaDon ?? d.TenKhach) && d.ChuyenId).map((d) => d.ChuyenId!))]
+    let soChuyenHuy = 0
+    for (let i = 0; i < chuyenIds.length; i += 30)
+      try {
+        soChuyenHuy += (await goi<{ daHuy: string[] }>('tuHuyChuyen', { ChuyenIds: chuyenIds.slice(i, i + 30) })).daHuy.length
+      } catch { /* không tự huỷ được thì điều phối huỷ tay — không chặn việc huỷ đơn */ }
     setTin(
-      (ok ? `Đã huỷ ${ok} đơn.` : '') +
+      (ok ? `Đã huỷ ${ok} đơn.` : '') + (soChuyenHuy ? ` Đã tự huỷ ${soChuyenHuy} chuyến không còn đơn nào.` : '') +
       (loi.length ? ` Không huỷ được ${loi.length} đơn (${loi.slice(0, 5).join(', ')}${loi.length > 5 ? '…' : ''}) — có thể vừa được gán xe.` : ''),
     )
     setChon(new Set())

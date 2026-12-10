@@ -94,3 +94,11 @@ export function apChinhXuat(dong: DongXuat[], chinh: Record<string, number>, ten
   }
   return kq
 }
+
+/**
+ * Chuyến tự huỷ khi mọi đơn đã huỷ (Vicky 10/12/2026). Chỉ chuyến CHƯA bắt đầu
+ * (LapKeHoach): đã xuất kho / đang giao thì hàng đã rời kho, phải về kho chốt.
+ */
+export function chuyenNenTuHuy(trangThai: string, trangThaiDon: (string | undefined)[], soPhieuGiao: number): boolean {
+  return trangThai === "LapKeHoach" && trangThaiDon.length > 0 && soPhieuGiao === 0 && trangThaiDon.every((t) => t === "Huy")
+}
