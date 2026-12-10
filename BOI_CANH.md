@@ -910,3 +910,8 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Bấm dòng (ngoài chế độ huỷ) mở chi tiết ở ngăn bên phải (toàn màn hình trên điện thoại) thay vì mở rộng ngay trong bảng.
 - Bảng cuộn trong khung, tiêu đề dính; dòng tổng chuyển thành dòng tóm tắt phía trên bảng. "Hàng cần cho đơn chưa giao" thu gọn mặc định.
 - Thẻ điện thoại còn 2 dòng: tên + tiền / mã·ngày·xe + trạng thái.
+
+## Đặt hàng — trả bộ lọc về cột trái kiểu KiotViet, bản gọn (10/12/2026)
+- Theo yêu cầu: cột lọc trái giữ như KiotViet, chỉ tối ưu. Cột trái 232px, dính khi cuộn và tự cuộn riêng; 3 nhóm thu gọn được (Ngày giao / Trạng thái có số đếm + "Chỉ đơn quá hạn" / Lọc thêm); chữ nhỏ, dòng thấp.
+- Bên phải: một thanh (tìm, Huỷ đơn, Xuất file, Cột, + Đặt hàng) + bảng. Giữ: nút Huỷ đơn bật ô chọn, ngăn chi tiết bên phải, bảng cuộn trong khung.
+- Điện thoại: cột trái mở thành bảng trượt qua nút "Bộ lọc", nút cuối "Xem N đơn".
