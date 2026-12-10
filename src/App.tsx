@@ -7,6 +7,7 @@ import NhanVien from './screens/NhanVien'
 import NhatKyThayDoi from './screens/NhatKyThayDoi'
 import PhanQuyen from './screens/PhanQuyen'
 import { CungCapQuyen, useTinhQuyen } from './lib/quyen'
+import ChiTietKhach from './screens/ChiTietKhach'
 import DanhMuc from './screens/DanhMuc'
 import DonHang from './screens/DonHang'
 import DieuPhoi from './screens/DieuPhoi'
@@ -277,7 +278,7 @@ export default function App() {
         ) : manHien === 'kenhban' ? (
           <DanhMuc key="kenh" ch={KENH_BAN} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'khach' ? (
-          <DanhMuc key="kh" ch={KHACH_HANG} uid={phien.uid} duocSua={co('khach')} />
+          <DanhMuc key="kh" ch={KHACH_HANG} uid={phien.uid} duocSua={co('khach')} chiTiet={(x, sua) => <ChiTietKhach key={x.id} kh={x} sua={sua} />} />
         ) : (
           <TongQuan di={di} />
         )}

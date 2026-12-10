@@ -217,7 +217,11 @@ export async function taoKhach(du: Record<string, unknown>, tatCa: BanGhi[], uid
   }
 }
 
-export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid: string; duocSua: boolean }) {
+export default function DanhMuc({ ch, uid, duocSua, chiTiet }: {
+  ch: CauHinhDanhMuc; uid: string; duocSua: boolean
+  /** Có = bấm dòng mở màn chi tiết (ai cũng xem); `sua` = form sửa + nút ngưng (chỉ người được sửa). */
+  chiTiet?: (x: BanGhi & { id: string }, sua: ReactNode | undefined) => ReactNode
+}) {
   const [ds, setDs] = useState<BanGhi[] | null>(null)
   const [loiTai, setLoiTai] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
@@ -287,8 +291,25 @@ export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid:
     }
   }
 
+  const phanSua = (x: BanGhi) => (
+    <>
+      <FormBanGhi
+        ch={ch}
+        dau={x}
+        tatCa={tatCa.filter((y) => y.id !== x.id)}
+        luu={(du) => sua(x.id!, du)}
+        huy={() => setDangSua(null)}
+        nutLuu="Lưu thay đổi"
+      />
+      <hr />
+      <button className={x.TrangThai === 'Inactive' ? 'nut-vien' : 'nut-nguy'} onClick={() => doiTrangThai(x)}>
+        {x.TrangThai === 'Inactive' ? 'Dùng lại' : 'Ngưng dùng'}
+      </button>
+    </>
+  )
+
   return (
-    <div className="man">
+    <div className={'man' + (chiTiet ? ' man-rong' : '')}>
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       {duocSua &&
         (moThem ? (
@@ -315,7 +336,7 @@ export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid:
             <li key={x.id} className={'dong-nv' + (x.TrangThai === 'Inactive' ? ' da-ngung' : '')}>
               <button
                 className="dong-nv-dau"
-                onClick={() => duocSua && setDangSua(dangSua === x.id ? null : x.id!)}
+                onClick={() => (duocSua || chiTiet) && setDangSua(dangSua === x.id ? null : x.id!)}
                 aria-expanded={dangSua === x.id}
               >
                 <span>
@@ -326,18 +347,7 @@ export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid:
               </button>
               {dangSua === x.id && (
                 <div className="dong-nv-than">
-                  <FormBanGhi
-                    ch={ch}
-                    dau={x}
-                    tatCa={tatCa.filter((y) => y.id !== x.id)}
-                    luu={(du) => sua(x.id!, du)}
-                    huy={() => setDangSua(null)}
-                    nutLuu="Lưu thay đổi"
-                  />
-                  <hr />
-                  <button className={x.TrangThai === 'Inactive' ? 'nut-vien' : 'nut-nguy'} onClick={() => doiTrangThai(x)}>
-                    {x.TrangThai === 'Inactive' ? 'Dùng lại' : 'Ngưng dùng'}
-                  </button>
+                  {chiTiet ? chiTiet(x as BanGhi & { id: string }, duocSua ? phanSua(x) : undefined) : phanSua(x)}
                 </div>
               )}
             </li>
