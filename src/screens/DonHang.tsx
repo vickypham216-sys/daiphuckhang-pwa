@@ -741,6 +741,9 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const [xeLoc, setXeLoc] = useState('')
   const [locTra, setLocTra] = useState<LocTra>('')
   const [moLoc, setMoLoc] = useState(false)
+  const [cheDoHuy, setCheDoHuy] = useState(false)
+  const [chiQuaHan, setChiQuaHan] = useState(false)
+  const [moHang, setMoHang] = useState(false)
   const [form, setForm] = useState<'moi' | CoId<Don> | null>(null)
   const [chep, setChep] = useState(false)
   const [cot, setCot] = useState<string[]>(docCot)
@@ -752,6 +755,11 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     return () => document.removeEventListener('mousedown', dong)
   }, [moCot])
   const [mo, setMo] = useState<string | null>(null)
+  useEffect(() => {
+    const phim = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMo(null); setMoLoc(false) } }
+    document.addEventListener('keydown', phim)
+    return () => document.removeEventListener('keydown', phim)
+  }, [])
   const [tin, setTin] = useState<string | null>(null)
   const [chon, setChon] = useState<Set<string>>(new Set())
   const [huy, setHuy] = useState<CoId<Don>[] | null>(null)
@@ -795,9 +803,9 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
       khopTra(tongTien(d.Dong), daTra[d.id], locTra) &&
       (!kenhLoc || (kenhLoc === '-' ? !d.KenhBanId : d.KenhBanId === kenhLoc)) &&
       (!nguoiNhanLoc || (d.NguoiNhanDat ?? d.TenNguoiTao) === nguoiNhanLoc) &&
-      (!ptttLoc || ptttHienThi(ptttDon[d.id], d.ThanhToanDuKien).ds.includes(ptttLoc)),
+      (!ptttLoc || ptttHienThi(ptttDon[d.id], d.ThanhToanDuKien).ds.includes(ptttLoc)) &&
+      (!chiQuaHan || quaHan(d, homNay)),
   )
-  const coLocPhu = nguoiTao || khuVuc || xeLoc || locTra || kenhLoc || nguoiNhanLoc || ptttLoc
   const daTai = choGiao != null && trongKy != null
   const conHieuLuc = hien.filter((d) => d.TrangThai !== 'Huy')
   const tongCan = conHieuLuc.reduce((s, d) => s + tongTien(d.Dong), 0)
@@ -829,6 +837,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     setChon(new Set())
     setHuy(null)
     setMo(null)
+    if (!loi.length) setCheDoHuy(false)
   }
 
   if (form)
@@ -889,110 +898,73 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   }
   const xuatDs = () => taiXlsx(`dat-hang-${homNay}.xlsx`, 'Đặt hàng', cotHien.map((c) => c.ten), hien.map((d) => cotHien.map((c) => c.xuat?.(d, ngCanh) ?? '')))
 
-  return (
-    <div className="man man-rong hh dh">
-      <aside className={'hh-loc' + (moLoc ? '' : ' dh-gon')}>
-        <section className="the the-rong dh-tim-hang">
-          <label className="hh-tim">
-            <span className="an-chu">Tìm đơn</span>
-            <input type="search" placeholder="Mã đơn, mã KH, tên khách, SĐT" value={tim} onChange={(e) => setTim(e.target.value)} />
-          </label>
-          <button className="nut-vien dh-nut-loc" aria-expanded={moLoc} onClick={() => setMoLoc(!moLoc)}>Bộ lọc{moLoc ? ' ▴' : ' ▾'}</button>
-        </section>
-        <section className="the the-rong">
-          <h3>Ngày giao</h3>
-          {KY_DON.map(([m, ten]) => (
-            <label key={m} className="hh-chon">
-              <input type="radio" name="dh-ky" checked={ky === m} onChange={() => setKy(m)} />
-              <span>{ten}</span>
-            </label>
-          ))}
-          {ky === 'tuychon' && (
-            <div className="hang-ngay-2">
-              <input type="date" value={tuChon} onChange={(e) => e.target.value && setTuChon(e.target.value)} aria-label="Từ ngày" />
-              <input type="date" value={denChon} onChange={(e) => e.target.value && setDenChon(e.target.value)} aria-label="Đến ngày" />
-            </div>
-          )}
-          {ky === 'gan' && <p className="ghi-chu dh-goi-y">Đơn chưa giao luôn hiện, kể cả ngày giao cũ hơn.</p>}
-        </section>
-        <section className="the the-rong">
-          <h3>Trạng thái</h3>
-          {TT_DON.map((t) => (
-            <label key={t} className="hh-chon">
-              <input type="checkbox" checked={trangThai.includes(t)} onChange={() => doiTT(t)} />
-              <span>{TEN_TRANG_THAI_DON[t]}</span>
-              <small>{tatCa.filter((d) => d.TrangThai === t && ((d.NgayGiao >= tu && d.NgayGiao <= den) || (ky === 'gan' && (CHUA_GIAO as readonly string[]).includes(t)))).length}</small>
-            </label>
-          ))}
-        </section>
-        {dsNguoiTao.length > 1 && (
-          <section className="the the-rong">
-            <h3>Người tạo</h3>
-            <select value={nguoiTao} onChange={(e) => setNguoiTao(e.target.value)} aria-label="Người tạo">
-              <option value="">Tất cả</option>
-              {dsNguoiTao.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </section>
-        )}
-        {dsNguoiNhan.length > 1 && (
-          <section className="the the-rong">
-            <h3>Người nhận đặt</h3>
-            <select value={nguoiNhanLoc} onChange={(e) => setNguoiNhanLoc(e.target.value)} aria-label="Người nhận đặt">
-              <option value="">Tất cả</option>
-              {dsNguoiNhan.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </section>
-        )}
-        <section className="the the-rong">
-          <h3>Kênh bán</h3>
-          <select value={kenhLoc} onChange={(e) => setKenhLoc(e.target.value)} aria-label="Kênh bán">
-            <option value="">Tất cả</option>
-            <option value="-">Chưa ghi kênh (đơn cũ)</option>
-            {kenhTatCa.map((k) => <option key={k.id} value={k.id}>{k.Ten}{k.TrangThai === 'Inactive' ? ' (đã ngưng)' : ''}</option>)}
-          </select>
-        </section>
-        <section className="the the-rong">
-          <h3>Phương thức thanh toán</h3>
-          <select value={ptttLoc} onChange={(e) => setPtttLoc(e.target.value as PTTT | '')} aria-label="Phương thức thanh toán">
-            <option value="">Tất cả</option>
-            {DS_PTTT.map((k) => <option key={k} value={k}>{TEN_PTTT[k]}</option>)}
-          </select>
-          <p className="ghi-chu dh-goi-y">Đơn đã giao: theo phiếu giao. Chưa giao: theo dự kiến.</p>
-        </section>
-        <section className="the the-rong">
-          <h3>Tiền đã trả</h3>
-          <select value={locTra} onChange={(e) => setLocTra(e.target.value as LocTra)} aria-label="Thanh toán">
-            {(Object.keys(TEN_LOC_TRA) as LocTra[]).map((k) => <option key={k} value={k}>{TEN_LOC_TRA[k]}</option>)}
-          </select>
-        </section>
-        {dsKhuVuc.length > 0 && (
-          <section className="the the-rong">
-            <h3>Khu vực</h3>
-            <select value={khuVuc} onChange={(e) => setKhuVuc(e.target.value)} aria-label="Khu vực">
-              <option value="">Tất cả</option>
-              {dsKhuVuc.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </section>
-        )}
-        <section className="the the-rong">
-          <h3>Xe giao</h3>
-          <select value={xeLoc} onChange={(e) => setXeLoc(e.target.value)} aria-label="Xe giao">
-            <option value="">Tất cả</option>
-            <option value="-">Chưa gán xe</option>
-            {dsXe.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </section>
-        {coLocPhu && <button className="nut-vien" onClick={() => { setNguoiTao(''); setKhuVuc(''); setXeLoc(''); setLocTra(''); setKenhLoc(''); setNguoiNhanLoc(''); setPtttLoc('') }}>Bỏ lọc</button>}
-      </aside>
+  const soLocPhu = [nguoiTao, khuVuc, xeLoc, locTra, kenhLoc, nguoiNhanLoc, ptttLoc].filter(Boolean).length
+  const boLocPhu = () => { setNguoiTao(''); setKhuVuc(''); setXeLoc(''); setLocTra(''); setKenhLoc(''); setNguoiNhanLoc(''); setPtttLoc('') }
+  const demTT = (t: string) => tatCa.filter((d) => d.TrangThai === t && ((d.NgayGiao >= tu && d.NgayGiao <= den) || (ky === 'gan' && (CHUA_GIAO as readonly string[]).includes(t)))).length
+  const dangMo = mo ? tatCa.find((d) => d.id === mo) : undefined
+  const batHuy = () => { setCheDoHuy(true); setChon(new Set()); setMo(null) }
+  const tatHuy = () => { setCheDoHuy(false); setChon(new Set()) }
+  // Bấm dòng: chế độ huỷ → chọn / bỏ chọn; bình thường → mở chi tiết.
+  const bamDong = (d: DongDS) => (cheDoHuy ? huyDuoc(d) && doiChon(d.id) : setMo(mo === d.id ? null : d.id))
+  const phuThe = (d: DongDS) => cotHien
+    .filter((c) => !['khach', 'trangThai', 'canTra'].includes(c.ma))
+    .map((c) => { const v = c.xuat?.(d, ngCanh); return v === '' || v == null ? null : typeof v === 'number' ? dinhDangSo(v) : c.ma === 'ngayGiao' ? hienNgay(String(v)) : String(v) })
+    .filter(Boolean).join(' · ')
+  const chon1 = (nhan: string, v: string, dat: (v: string) => void, ds: [string, string][]) => (
+    <label className="dh-loc-o">
+      <span>{nhan}</span>
+      <select value={v} onChange={(e) => dat(e.target.value)}>
+        <option value="">Tất cả</option>
+        {ds.map(([g, t]) => <option key={g} value={g}>{t}</option>)}
+      </select>
+    </label>
+  )
 
-      <section className="the the-rong hh-bang">
-        <div className="tq-dau">
-          <h2>Đặt hàng <small className="ghi-chu">· {hien.length} đơn{soChuaGiao ? ` · ${soChuaGiao} chưa giao` : ''}</small></h2>
-          <div className="dh-nut-dau">
-            <button className="dh-tao" onClick={() => { setChep(false); setForm('moi'); setTin(null) }}>+ Đặt hàng</button>
+  return (
+    <div className="man man-rong dh2">
+      {/* Thanh công cụ: tìm + ngày giao + bộ lọc + thao tác — một hàng (máy tính), hai hàng (điện thoại). */}
+      <section className="the the-rong dh2-dau">
+        <div className="dh2-hang">
+          <label className="dh2-tim">
+            <span className="an-chu">Tìm đơn</span>
+            <input type="search" placeholder="Tìm mã đơn, mã KH, tên khách, SĐT" value={tim} onChange={(e) => setTim(e.target.value)} />
+          </label>
+          <label className="dh2-ky">
+            <span className="an-chu">Ngày giao</span>
+            <select value={ky} onChange={(e) => setKy(e.target.value as KyDon)} title="Ngày giao">
+              {KY_DON.map(([m, ten]) => <option key={m} value={m}>Giao: {ten}</option>)}
+            </select>
+          </label>
+          <div className="dh2-loc">
+            <button className={'nut-vien dh-nho' + (soLocPhu ? ' dang-loc' : '')} aria-expanded={moLoc} onClick={() => setMoLoc(!moLoc)}>
+              Bộ lọc{soLocPhu ? ` (${soLocPhu})` : ''} ▾
+            </button>
+            {moLoc && (
+              <>
+                <div className="dh2-loc-nen" onClick={() => setMoLoc(false)} />
+                <div className="dh2-loc-tha" role="dialog" aria-label="Bộ lọc">
+                  <div className="dh2-loc-luoi">
+                    {dsNguoiTao.length > 1 && chon1('Người tạo', nguoiTao, setNguoiTao, dsNguoiTao.map((n) => [n, n]))}
+                    {dsNguoiNhan.length > 1 && chon1('Người nhận đặt', nguoiNhanLoc, setNguoiNhanLoc, dsNguoiNhan.map((n) => [n, n]))}
+                    {chon1('Kênh bán', kenhLoc, setKenhLoc, [['-', 'Chưa ghi kênh (đơn cũ)'], ...kenhTatCa.map((k): [string, string] => [k.id, k.Ten + (k.TrangThai === 'Inactive' ? ' (đã ngưng)' : '')])])}
+                    {chon1('Phương thức thanh toán', ptttLoc, (v) => setPtttLoc(v as PTTT | ''), DS_PTTT.map((k): [string, string] => [k, TEN_PTTT[k]]))}
+                    {chon1('Tiền đã trả', locTra, (v) => setLocTra(v as LocTra), (Object.keys(TEN_LOC_TRA) as LocTra[]).filter(Boolean).map((k): [string, string] => [k, TEN_LOC_TRA[k]]))}
+                    {chon1('Xe giao', xeLoc, setXeLoc, [['-', 'Chưa gán xe'], ...dsXe.map((n): [string, string] => [n, n])])}
+                    {dsKhuVuc.length > 0 && chon1('Khu vực', khuVuc, setKhuVuc, dsKhuVuc.map((n) => [n, n]))}
+                  </div>
+                  <div className="dh-cot-nut">
+                    <button className="nut-vien dh-nho" onClick={boLocPhu} disabled={!soLocPhu}>Bỏ lọc</button>
+                    <button className="dh-nho" onClick={() => setMoLoc(false)}>Xong</button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+          <div className="dh2-nut">
+            {!cheDoHuy && <button className="nut-vien dh-nho nut-nguy-vien" onClick={batHuy} title="Chọn nhiều đơn để huỷ">Huỷ đơn</button>}
             <button className="nut-vien dh-nho chi-may-tinh-flex" onClick={xuatDs} disabled={!hien.length}>Xuất file</button>
             <div className="dh-cot">
-              <button className="nut-vien dh-nho" aria-expanded={moCot} aria-haspopup="true" onClick={() => setMoCot(!moCot)} title="Chọn dữ liệu hiển thị">☷ Cột hiển thị ({cot.length})</button>
+              <button className="nut-vien dh-nho" aria-expanded={moCot} aria-haspopup="true" onClick={() => setMoCot(!moCot)} title="Chọn dữ liệu hiển thị">☷ Cột ({cot.length})</button>
               {moCot && (
                 <div className="dh-cot-tha" role="group" aria-label="Chọn cột hiển thị">
                   <p className="dh-cot-goi-y">Chọn dữ liệu muốn xem. Máy này sẽ nhớ lựa chọn.</p>
@@ -1010,83 +982,108 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
                 </div>
               )}
             </div>
+            <button className="dh-tao" onClick={() => { setChep(false); setForm('moi'); setTin(null) }}>+ Đặt hàng</button>
           </div>
         </div>
-        {tin && <p className="tin-tot" role="status">{tin}</p>}
-        {dangChon.length > 0 && (
-          <div className="dh-thanh-chon" role="region" aria-label="Thao tác với đơn đã chọn">
-            <span>Đã chọn <b>{dangChon.length}</b> đơn · {dinhDangSo(dangChon.reduce((t, d) => t + tongTien(d.Dong), 0))}đ</span>
-            <button className="nut-nguy dh-nho" onClick={() => setHuy(dangChon)}>Huỷ {dangChon.length} đơn</button>
-            <button className="nut-vien dh-nho" onClick={() => setChon(new Set())}>Bỏ chọn</button>
+        {ky === 'tuychon' && (
+          <div className="dh2-ngay">
+            <input type="date" value={tuChon} onChange={(e) => e.target.value && setTuChon(e.target.value)} aria-label="Từ ngày" />
+            <span>→</span>
+            <input type="date" value={denChon} onChange={(e) => e.target.value && setDenChon(e.target.value)} aria-label="Đến ngày" />
           </div>
         )}
-        {soQuaHan > 0 && <p className="loi">⚠ {soQuaHan} đơn đã qua ngày giao mà chưa giao — gán xe lại hoặc huỷ.</p>}
-        {tongSp.size > 0 && <p className="ghi-chu">Hàng cần cho đơn chưa giao: {[...tongSp].map(([t, n]) => `${t}: ${n}`).join(' · ')}</p>}
+        {/* Trạng thái: chip bật / tắt có đếm. Quá hạn: chip đỏ lọc nhanh. */}
+        <div className="dh2-chip">
+          {soQuaHan > 0 || chiQuaHan ? (
+            <button className={'chip chip-do' + (chiQuaHan ? ' dang-chon' : '')} aria-pressed={chiQuaHan} onClick={() => setChiQuaHan(!chiQuaHan)}>⚠ Quá hạn {tatCa.filter((d) => quaHan(d, homNay)).length}</button>
+          ) : null}
+          {TT_DON.map((t) => (
+            <button key={t} className={'chip' + (trangThai.includes(t) ? ' dang-chon' : '')} aria-pressed={trangThai.includes(t)} onClick={() => doiTT(t)}>
+              {TEN_TRANG_THAI_DON[t]} <b>{demTT(t)}</b>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="the the-rong dh2-bang">
+        {cheDoHuy ? (
+          <div className="dh-thanh-chon" role="region" aria-label="Chọn đơn để huỷ">
+            <span>
+              <b>Chọn đơn cần huỷ</b> · đã chọn {dangChon.length}
+              {dangChon.length > 0 && ` · ${dinhDangSo(dangChon.reduce((t, d) => t + tongTien(d.Dong), 0))}đ`}
+              <small className="ghi-chu"> — {laAdmin ? 'đơn chờ gán xe, hoặc đơn gán xe đã quá ngày chưa giao' : 'chỉ đơn chờ gán xe'}</small>
+            </span>
+            <button className="nut-vien dh-nho" disabled={!choChon.length} onClick={() => setChon(chonHet ? new Set() : new Set(choChon.map((d) => d.id)))}>
+              {chonHet ? 'Bỏ chọn hết' : `Chọn hết (${choChon.length})`}
+            </button>
+            <button className="nut-nguy dh-nho" disabled={!dangChon.length} onClick={() => setHuy(dangChon)}>Huỷ {dangChon.length || ''} đơn</button>
+            <button className="nut-vien dh-nho" onClick={tatHuy}>Thoát</button>
+          </div>
+        ) : (
+          <div className="dh2-tom">
+            <span><b>{hien.length}</b> đơn{soChuaGiao ? ` · ${soChuaGiao} chưa giao` : ''} · cần thu <b>{dinhDangSo(tongCan)}đ</b> · đã trả {dinhDangSo(tongDaTra)}đ</span>
+            {tongSp.size > 0 && (
+              <button className="nut-chu dh2-hang-can" aria-expanded={moHang} onClick={() => setMoHang(!moHang)}>
+                Hàng cần cho đơn chưa giao {moHang ? '▴' : '▾'}
+              </button>
+            )}
+          </div>
+        )}
+        {moHang && !cheDoHuy && tongSp.size > 0 && <p className="ghi-chu dh2-hang-ds">{[...tongSp].map(([t, n]) => `${t}: ${n}`).join(' · ')}</p>}
+        {tin && <p className="tin-tot" role="status">{tin} <button className="nut-chu" onClick={() => setTin(null)} aria-label="Đóng">✕</button></p>}
         {(loi1 || loi2) && <p className="loi">{loi1 ?? loi2}</p>}
         {!daTai && !(loi1 || loi2) && <p>Đang tải…</p>}
         {daTai && hien.length === 0 && <p className="ghi-chu">Không có đơn nào khớp bộ lọc.</p>}
 
         {hien.length > 0 && (
-          <div className="bang-cuon chi-may-tinh">
-            <table className="bang-bc dh-tb">
-              <thead><tr><th className="c-chon"><input type="checkbox" className="dh-o-chon" checked={chonHet} disabled={!choChon.length}
-                aria-label="Chọn tất cả đơn huỷ được" title={choChon.length ? `Chọn tất cả ${choChon.length} đơn huỷ được đang hiện` : 'Không có đơn nào huỷ được'}
-                onChange={() => setChon(chonHet ? new Set() : new Set(choChon.map((d) => d.id)))} /></th>{cotHien.map((c) => <th key={c.ma} className={(c.so ? 'so ' : '') + 'c-' + c.ma}>{c.ten}</th>)}</tr></thead>
+          <div className="bang-cuon chi-may-tinh dh2-cuon">
+            <table className={'bang-bc dh-tb' + (cheDoHuy ? ' dang-huy' : '')}>
+              <thead><tr>
+                {cheDoHuy && <th className="c-chon"><input type="checkbox" className="dh-o-chon" checked={chonHet} disabled={!choChon.length} aria-label="Chọn tất cả đơn huỷ được"
+                  onChange={() => setChon(chonHet ? new Set() : new Set(choChon.map((d) => d.id)))} /></th>}
+                {cotHien.map((c) => <th key={c.ma} className={(c.so ? 'so ' : '') + 'c-' + c.ma}>{c.ten}</th>)}
+              </tr></thead>
               <tbody>
-                <tr className="hh-tong">
-                  <td />
-                  {cotHien.map((c) => (
-                    <td key={c.ma} className={c.so ? 'so' : ''}>
-                      {c.ma === 'canTra' ? dinhDangSo(tongCan) : c.ma === 'daTra' ? dinhDangSo(tongDaTra)
-                        : c.ma === 'tongHang' ? dinhDangSo(conHieuLuc.reduce((s2, d) => s2 + tongNiemYet(d, spMap), 0))
-                        : c.ma === 'giamGia' ? dinhDangSo(conHieuLuc.reduce((s2, d) => s2 + tongNiemYet(d, spMap) - tongTien(d.Dong), 0)) : ''}
-                    </td>
-                  ))}
-                </tr>
-                {hien.map((d) => [
-                  <tr key={d.id} className={'dh-dong' + (mo === d.id ? ' dang-mo' : '') + (d.TrangThai === 'Huy' ? ' hh-ngung' : '')} onClick={() => setMo(mo === d.id ? null : d.id)}
-                    tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setMo(mo === d.id ? null : d.id)} aria-expanded={mo === d.id}>
-                    <td className="c-chon">{oChon(d)}</td>
+                {hien.map((d) => (
+                  <tr key={d.id} className={'dh-dong' + (mo === d.id ? ' dang-mo' : '') + (d.TrangThai === 'Huy' ? ' hh-ngung' : '') + (cheDoHuy && !huyDuoc(d) ? ' khong-chon' : '') + (cheDoHuy && chon.has(d.id) && huyDuoc(d) ? ' da-chon' : '')}
+                    onClick={() => bamDong(d)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && bamDong(d)} title={cheDoHuy && !huyDuoc(d) ? lyDoKhongChon(d) : undefined}>
+                    {cheDoHuy && <td className="c-chon">{oChon(d)}</td>}
                     {cotHien.map((c) => <td key={c.ma} className={(c.so ? 'so ' : '') + 'c-' + c.ma}>{c.ma === 'trangThai' ? nhanTT(d) : c.gt(d, ngCanh)}</td>)}
-                  </tr>,
-                  mo === d.id && <tr key={d.id + '-ct'} className="dong-mo-rong"><td colSpan={cotHien.length + 1}>{chiTiet(d)}</td></tr>,
-                ])}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
 
-        {choChon.length > 1 && (
-          <div className="chi-dien-thoai">
-            <label className="hh-chon dh-chon-het">
-              <input type="checkbox" checked={chonHet} onChange={() => setChon(chonHet ? new Set() : new Set(choChon.map((d) => d.id)))} />
-              <span>Chọn tất cả {choChon.length} đơn huỷ được</span>
-            </label>
-          </div>
-        )}
-        <ul className="ds-nv chi-dien-thoai">
+        {/* Điện thoại: thẻ gọn 2 dòng. */}
+        <ul className="dh2-the chi-dien-thoai">
           {hien.map((d) => (
-            <li key={d.id} className={'dong-nv dh-the' + (d.TrangThai === 'Huy' ? ' da-ngung' : '') + (chon.has(d.id) && huyDuoc(d) ? ' dang-chon' : '')}>
-              {huyDuoc(d) && <label className="dh-chon-the">{oChon(d)}</label>}
-              <button className="dong-nv-dau" onClick={() => setMo(mo === d.id ? null : d.id)} aria-expanded={mo === d.id}>
-                <span>
-                  <strong>{d.TenKhach}</strong>
-                  <small className="dh-the-cot">
-                    {cotHien.filter((c) => c.ma !== 'khach' && c.ma !== 'trangThai').map((c) => {
-                      const v = c.xuat?.(d, ngCanh)
-                      return v === '' || v == null ? null : <span key={c.ma}>{c.ten}: <b>{typeof v === 'number' ? dinhDangSo(v) : c.ma === 'ngayGiao' ? hienNgay(String(v)) : v}</b></span>
-                    })}
-                  </small>
-                  {d.XeGan && <small>🚚 {d.XeGan}</small>}
-                  {!d.XeGan && d.XeDuKien && d.TrangThai === 'Moi' && <small>🚚 Dự kiến xe {d.XeDuKien.BienSo}</small>}
+            <li key={d.id} className={(d.TrangThai === 'Huy' ? 'da-ngung' : '') + (cheDoHuy && !huyDuoc(d) ? ' khong-chon' : '') + (cheDoHuy && chon.has(d.id) && huyDuoc(d) ? ' da-chon' : '')}>
+              <button onClick={() => bamDong(d)} aria-pressed={cheDoHuy ? chon.has(d.id) : undefined} disabled={cheDoHuy && !huyDuoc(d)}>
+                {cheDoHuy && <span className={'dh2-o' + (chon.has(d.id) && huyDuoc(d) ? ' co' : '')} aria-hidden="true">{chon.has(d.id) && huyDuoc(d) ? '✓' : ''}</span>}
+                <span className="dh2-giua">
+                  <span className="dh2-d1"><strong>{d.TenKhach}</strong><b>{dinhDangSo(tongTien(d.Dong))}</b></span>
+                  <span className="dh2-d2"><small>{phuThe(d) || hienNgay(d.NgayGiao)}{d.XeGan ? ` · 🚚 ${d.XeGan}` : ''}</small>{nhanTT(d)}</span>
                 </span>
-                {nhanTT(d)}
               </button>
-              {mo === d.id && chiTiet(d)}
             </li>
           ))}
         </ul>
       </section>
+
+      {/* Chi tiết đơn: ngăn bên phải (máy tính) / toàn màn (điện thoại) — không đẩy danh sách xuống. */}
+      {dangMo && !cheDoHuy && (
+        <div className="dh2-ngan-nen" onMouseDown={(e) => e.target === e.currentTarget && setMo(null)}>
+          <aside className="dh2-ngan" role="dialog" aria-modal="true" aria-label={`Đơn ${dangMo.MaDon ?? dangMo.TenKhach}`}>
+            <div className="dh2-ngan-dau">
+              <h2>{dangMo.MaDon ?? 'Đơn'} · {dangMo.TenKhach}</h2>
+              <button className="hop-dong" onClick={() => setMo(null)} aria-label="Đóng">✕</button>
+            </div>
+            {chiTiet(dangMo)}
+          </aside>
+        </div>
+      )}
       {huy && <HopHuy ds={huy} dong={() => setHuy(null)} xong={(l) => huyNhieu(huy, l)} />}
     </div>
   )

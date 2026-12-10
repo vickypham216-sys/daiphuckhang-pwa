@@ -903,3 +903,10 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Nay: chuyến TrangThai in (LapKeHoach, DaXuatKho, DangGiao, VeKho) của tôi luôn hiện (cũ nhất trước) + chuyến đã xong của ngày chọn. Đơn mỗi chuyến đọc theo `ChuyenId` (hàm chuyenCuaToi trong dieuPhoi.ts, test kiemTraDieuPhoi).
 - Cảnh báo chuyến ngày cũ chưa xong; ngày chuyến hiện đỏ.
 - App: tiêu đề mục menu chỉ hiện khi người dùng có quyền mục đó; đổi tài khoản → về màn mặc định (lỗi tài xế thấy tiêu đề "Danh sách nhân viên" của Admin).
+
+## Đặt hàng — bố cục gọn, nút Huỷ đơn bật chế độ chọn (10/12/2026)
+- Bỏ cột lọc bên trái. Thanh trên cùng: ô tìm, Ngày giao, "Bộ lọc (n)" (popover; trên điện thoại là bảng trượt từ dưới), Huỷ đơn, Xuất file, Cột, + Đặt hàng. Hàng chip trạng thái có số đếm + chip đỏ "⚠ Quá hạn N".
+- Ô tick chỉ hiện sau khi bấm "Huỷ đơn". Trong chế độ huỷ: bấm dòng = chọn/bỏ chọn, đơn không huỷ được bị mờ; thanh "Huỷ N đơn / Thoát". Huỷ xong tự thoát chế độ.
+- Bấm dòng (ngoài chế độ huỷ) mở chi tiết ở ngăn bên phải (toàn màn hình trên điện thoại) thay vì mở rộng ngay trong bảng.
+- Bảng cuộn trong khung, tiêu đề dính; dòng tổng chuyển thành dòng tóm tắt phía trên bảng. "Hàng cần cho đơn chưa giao" thu gọn mặc định.
+- Thẻ điện thoại còn 2 dòng: tên + tiền / mã·ngày·xe + trạng thái.
