@@ -213,10 +213,9 @@ service cloud.firestore {
     }
     match /DonHang/{id} {
       allow read: if laNhanVien();
-      // Đơn mới bắt buộc có kênh bán (10/12/2026). Đơn cũ sửa/huỷ không bắt buộc ở rules (app bắt khi sửa).
+      // Kênh bán KHÔNG còn bắt buộc (Vicky bỏ, 10/12/2026); đơn cũ có kênh vẫn hợp lệ (donHopLe).
       allow create: if nguoiNhanDon()
         && donHopLe(request.resource.data)
-        && kenhHopLe(request.resource.data)
         && request.resource.data.TrangThai == 'Moi'
         && request.resource.data.TaoBoi == request.auth.uid;
       allow update: if (nguoiNhanDon()

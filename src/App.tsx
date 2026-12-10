@@ -18,7 +18,7 @@ import BaoCao from './screens/BaoCao'
 import TongQuan from './screens/TongQuan'
 import HangHoa from './screens/HangHoa'
 import MenuNgang, { BangMenu, UU_TIEN_TAB, MOI_MUC, locMenu, type MucMenu } from './components/MenuNgang'
-import { KENH_BAN, KHACH_HANG, NHA_CUNG_CAP, SAN_PHAM, XE } from './screens/cauHinhDanhMuc'
+import { KHACH_HANG, NHA_CUNG_CAP, SAN_PHAM, XE } from './screens/cauHinhDanhMuc'
 import { TEN_VAI_TRO } from './types'
 
 function ManDangNhap() {
@@ -120,7 +120,7 @@ function ThongBao({ tieuDe, noiDung }: { tieuDe: string; noiDung: string }) {
   )
 }
 
-type Man = 'trangchu' | 'hanghoa' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kho' | 'dieuphoi' | 'donhang' | 'khach' | 'sanpham' | 'xe' | 'nhanvien' | 'nhatky' | 'phanquyen' | 'kenhban'
+type Man = 'trangchu' | 'hanghoa' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kho' | 'dieuphoi' | 'donhang' | 'khach' | 'sanpham' | 'xe' | 'nhanvien' | 'nhatky' | 'phanquyen'
 
 type MucQT = MucMenu
 
@@ -275,8 +275,6 @@ export default function App() {
           <HangHoa />
         ) : manHien === 'ncc' ? (
           <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={co('ncc')} />
-        ) : manHien === 'kenhban' ? (
-          <DanhMuc key="kenh" ch={KENH_BAN} uid={phien.uid} duocSua={laAdmin} />
         ) : manHien === 'khach' ? (
           <DanhMuc key="kh" ch={KHACH_HANG} uid={phien.uid} duocSua={co('khach')} chiTiet={(x, sua) => <ChiTietKhach key={x.id} kh={x} sua={sua} />} />
         ) : (
