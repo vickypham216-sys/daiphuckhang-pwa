@@ -496,6 +496,44 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, goiY,
   )
 }
 
+/** Huỷ một hoặc nhiều đơn: chung một lý do (chọn nhanh hoặc gõ). */
+const LY_DO_HUY = ['Khách huỷ', 'Lên trùng đơn', 'Lên nhầm', 'Hết hàng', 'Khách đổi ngày — lên đơn mới']
+function HopHuy({ ds, dong, xong }: { ds: CoId<Don>[]; dong: () => void; xong: (lyDo: string) => Promise<void> }) {
+  const [lyDo, setLyDo] = useState('')
+  const [ban, setBan] = useState(false)
+  const tong = ds.reduce((t, d) => t + tongTien(d.Dong), 0)
+  return (
+    <div className="hop-nen" role="dialog" aria-modal="true" aria-label="Huỷ đơn" onMouseDown={(e) => e.target === e.currentTarget && !ban && dong()}>
+      <div className="hop hop-nho">
+        <div className="hop-dau">
+          <h2>Huỷ {ds.length} đơn</h2>
+          <button className="hop-dong" onClick={dong} disabled={ban} aria-label="Đóng">✕</button>
+        </div>
+        <ul className="huy-ds">
+          {ds.slice(0, 8).map((d) => <li key={d.id}><b>{d.MaDon ?? '—'}</b> {d.TenKhach} · giao {hienNgay(d.NgayGiao)} · {dinhDangSo(tongTien(d.Dong))}đ</li>)}
+          {ds.length > 8 && <li>… và {ds.length - 8} đơn nữa</li>}
+        </ul>
+        <p className="ghi-chu">Tổng {dinhDangSo(tong)}đ. Đơn huỷ vẫn giữ trong danh sách (lọc "Đã huỷ") và ghi nhật ký.</p>
+        <div className="dai-chip">
+          {LY_DO_HUY.map((x) => (
+            <button key={x} type="button" className={lyDo === x ? 'chip dang-chon' : 'chip'} onClick={() => setLyDo(x)}>{x}</button>
+          ))}
+        </div>
+        <label>
+          Lý do huỷ *
+          <input value={lyDo} maxLength={200} onChange={(e) => setLyDo(e.target.value)} placeholder="Chọn ở trên hoặc gõ lý do" autoFocus />
+        </label>
+        <div className="hang-nut">
+          <button className="nut-nguy" disabled={ban || !lyDo.trim()} onClick={async () => { setBan(true); await xong(lyDo.trim()); setBan(false) }}>
+            {ban ? 'Đang huỷ…' : `Huỷ ${ds.length} đơn`}
+          </button>
+          <button className="nut-vien" onClick={dong} disabled={ban}>Không huỷ</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 type SPGia = { GiaBan?: number; MaHang?: string }
 const ngayGio = (t?: { toDate(): Date } | null) =>
   t ? t.toDate().toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
@@ -707,6 +745,8 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   }, [moCot])
   const [mo, setMo] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
+  const [chon, setChon] = useState<Set<string>>(new Set())
+  const [huy, setHuy] = useState<CoId<Don>[] | null>(null)
   const sanPham = useDanhSach('SanPham')
   const khach = useDanhSach('KhachHang')
   const xe = useDanhSach('Xe')
@@ -761,18 +801,26 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   for (const d of hien) if ((CHUA_GIAO as readonly string[]).includes(d.TrangThai)) for (const x of d.Dong) tongSp.set(x.Ten, (tongSp.get(x.Ten) ?? 0) + x.SoLuong)
   const doiTT = (t: string) => setTrangThai((c) => (c.includes(t) ? c.filter((x) => x !== t) : [...c, t]))
 
-  async function huyDon(d: CoId<Don>) {
-    const lyDo = prompt(`Huỷ đơn của ${d.TenKhach}? Nhập lý do:`)
-    if (lyDo === null) return
-    if (!lyDo.trim()) return setTin('Huỷ đơn cần có lý do.')
-    try {
-      await suaKemNhatKy('DonHang', d.id, 'update', { TrangThai: 'Huy', LyDoHuy: lyDo.trim(), SuaLuc: serverTimestamp(), SuaBoi: uid },
-        { hanhDong: 'huy', moTa: 'Huỷ đơn hàng', ten: `${d.TenKhach} · giao ${d.NgayGiao}`, truoc: d, lyDo: lyDo.trim() })
-      setTin(`Đã huỷ đơn của ${d.TenKhach}.`)
-      setMo(null)
-    } catch {
-      setTin('Không huỷ được: đơn đã được gán xe.')
+  const huyDon = (d: CoId<Don>) => setHuy([d])
+  // Huỷ từng đơn một (mỗi đơn một lần ghi kèm nhật ký) — đơn nào lỗi thì báo, đơn khác vẫn huỷ.
+  async function huyNhieu(ds: CoId<Don>[], lyDo: string) {
+    const loi: string[] = []
+    for (const d of ds) {
+      try {
+        await suaKemNhatKy('DonHang', d.id, 'update', { TrangThai: 'Huy', LyDoHuy: lyDo, SuaLuc: serverTimestamp(), SuaBoi: uid },
+          { hanhDong: 'huy', moTa: 'Huỷ đơn hàng', ten: `${d.MaDon ? d.MaDon + ' · ' : ''}${d.TenKhach} · giao ${d.NgayGiao}`, truoc: d, lyDo })
+      } catch {
+        loi.push(d.MaDon ?? d.TenKhach)
+      }
     }
+    const ok = ds.length - loi.length
+    setTin(
+      (ok ? `Đã huỷ ${ok} đơn.` : '') +
+      (loi.length ? ` Không huỷ được ${loi.length} đơn (${loi.slice(0, 5).join(', ')}${loi.length > 5 ? '…' : ''}) — có thể vừa được gán xe.` : ''),
+    )
+    setChon(new Set())
+    setHuy(null)
+    setMo(null)
   }
 
   if (form)
@@ -798,6 +846,17 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
       </div>
     )
 
+  const huyDuoc = (d: Don) => d.TrangThai === 'Moi'
+  const dangChon = hien.filter((d) => chon.has(d.id) && huyDuoc(d))
+  const choChon = hien.filter(huyDuoc)
+  const chonHet = choChon.length > 0 && choChon.every((d) => chon.has(d.id))
+  const doiChon = (id: string) => setChon((c) => { const m = new Set(c); if (m.has(id)) m.delete(id); else m.add(id); return m })
+  const lyDoKhongChon = (d: Don) => d.TrangThai === 'DaGan' ? 'Đơn đã gán xe — bỏ khỏi chuyến ở Điều phối rồi mới huỷ' : 'Đơn đã xong, không huỷ được'
+  const oChon = (d: CoId<Don>) => (
+    <input type="checkbox" className="dh-o-chon" checked={chon.has(d.id) && huyDuoc(d)} disabled={!huyDuoc(d)}
+      title={huyDuoc(d) ? 'Chọn đơn' : lyDoKhongChon(d)} aria-label={`Chọn đơn ${d.MaDon ?? d.TenKhach}`}
+      onClick={(e) => e.stopPropagation()} onChange={() => doiChon(d.id)} />
+  )
   const nhanTT = (d: CoId<Don>) => quaHan(d, homNay)
     ? <span className="nhan-tt tt-KhongGiao">Quá hạn · {TEN_TRANG_THAI_DON[d.TrangThai]}</span>
     : <span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span>
@@ -941,6 +1000,13 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
           </div>
         </div>
         {tin && <p className="tin-tot" role="status">{tin}</p>}
+        {dangChon.length > 0 && (
+          <div className="dh-thanh-chon" role="region" aria-label="Thao tác với đơn đã chọn">
+            <span>Đã chọn <b>{dangChon.length}</b> đơn · {dinhDangSo(dangChon.reduce((t, d) => t + tongTien(d.Dong), 0))}đ</span>
+            <button className="nut-nguy dh-nho" onClick={() => setHuy(dangChon)}>Huỷ {dangChon.length} đơn</button>
+            <button className="nut-vien dh-nho" onClick={() => setChon(new Set())}>Bỏ chọn</button>
+          </div>
+        )}
         {soQuaHan > 0 && <p className="loi">⚠ {soQuaHan} đơn đã qua ngày giao mà chưa giao — gán xe lại hoặc huỷ.</p>}
         {tongSp.size > 0 && <p className="ghi-chu">Hàng cần cho đơn chưa giao: {[...tongSp].map(([t, n]) => `${t}: ${n}`).join(' · ')}</p>}
         {(loi1 || loi2) && <p className="loi">{loi1 ?? loi2}</p>}
@@ -950,9 +1016,12 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
         {hien.length > 0 && (
           <div className="bang-cuon chi-may-tinh">
             <table className="bang-bc dh-tb">
-              <thead><tr>{cotHien.map((c) => <th key={c.ma} className={(c.so ? 'so ' : '') + 'c-' + c.ma}>{c.ten}</th>)}</tr></thead>
+              <thead><tr><th className="c-chon"><input type="checkbox" className="dh-o-chon" checked={chonHet} disabled={!choChon.length}
+                aria-label="Chọn tất cả đơn huỷ được" title={choChon.length ? `Chọn tất cả ${choChon.length} đơn chưa gán xe đang hiện` : 'Không có đơn nào huỷ được'}
+                onChange={() => setChon(chonHet ? new Set() : new Set(choChon.map((d) => d.id)))} /></th>{cotHien.map((c) => <th key={c.ma} className={(c.so ? 'so ' : '') + 'c-' + c.ma}>{c.ten}</th>)}</tr></thead>
               <tbody>
                 <tr className="hh-tong">
+                  <td />
                   {cotHien.map((c) => (
                     <td key={c.ma} className={c.so ? 'so' : ''}>
                       {c.ma === 'canTra' ? dinhDangSo(tongCan) : c.ma === 'daTra' ? dinhDangSo(tongDaTra)
@@ -964,18 +1033,28 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
                 {hien.map((d) => [
                   <tr key={d.id} className={'dh-dong' + (mo === d.id ? ' dang-mo' : '') + (d.TrangThai === 'Huy' ? ' hh-ngung' : '')} onClick={() => setMo(mo === d.id ? null : d.id)}
                     tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setMo(mo === d.id ? null : d.id)} aria-expanded={mo === d.id}>
+                    <td className="c-chon">{oChon(d)}</td>
                     {cotHien.map((c) => <td key={c.ma} className={(c.so ? 'so ' : '') + 'c-' + c.ma}>{c.ma === 'trangThai' ? nhanTT(d) : c.gt(d, ngCanh)}</td>)}
                   </tr>,
-                  mo === d.id && <tr key={d.id + '-ct'} className="dong-mo-rong"><td colSpan={cotHien.length}>{chiTiet(d)}</td></tr>,
+                  mo === d.id && <tr key={d.id + '-ct'} className="dong-mo-rong"><td colSpan={cotHien.length + 1}>{chiTiet(d)}</td></tr>,
                 ])}
               </tbody>
             </table>
           </div>
         )}
 
+        {choChon.length > 1 && (
+          <div className="chi-dien-thoai">
+            <label className="hh-chon dh-chon-het">
+              <input type="checkbox" checked={chonHet} onChange={() => setChon(chonHet ? new Set() : new Set(choChon.map((d) => d.id)))} />
+              <span>Chọn tất cả {choChon.length} đơn chưa gán xe</span>
+            </label>
+          </div>
+        )}
         <ul className="ds-nv chi-dien-thoai">
           {hien.map((d) => (
-            <li key={d.id} className={'dong-nv' + (d.TrangThai === 'Huy' ? ' da-ngung' : '')}>
+            <li key={d.id} className={'dong-nv dh-the' + (d.TrangThai === 'Huy' ? ' da-ngung' : '') + (chon.has(d.id) && huyDuoc(d) ? ' dang-chon' : '')}>
+              {huyDuoc(d) && <label className="dh-chon-the">{oChon(d)}</label>}
               <button className="dong-nv-dau" onClick={() => setMo(mo === d.id ? null : d.id)} aria-expanded={mo === d.id}>
                 <span>
                   <strong>{d.TenKhach}</strong>
@@ -995,6 +1074,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
           ))}
         </ul>
       </section>
+      {huy && <HopHuy ds={huy} dong={() => setHuy(null)} xong={(l) => huyNhieu(huy, l)} />}
     </div>
   )
 }

@@ -885,3 +885,8 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Đơn MỚI phải có KenhBanId hợp lệ (kênh có sẵn hoặc có trong KenhBan) + KenhBan (tên lúc lên đơn). Rules `kenhHopLe` ở create; đơn cũ huỷ / sửa không bị rules chặn, app bắt chọn kênh khi sửa.
 - Danh sách id có sẵn nằm ở 2 chỗ (src/lib/dsDon.ts KENH_MAC_DINH và firestore.rules) — kiemTraDsDon so khớp.
 - Lọc / cột theo id; tên hiện theo danh mục hiện tại (đổi tên thì đơn cũ đổi theo).
+
+## Đặt hàng: chọn nhiều + huỷ hàng loạt (10/12/2026)
+- Ô chọn đầu mỗi dòng (máy tính) / đầu thẻ (điện thoại), ô "chọn tất cả" chỉ chọn đơn huỷ được đang hiện. Thanh "Đã chọn N đơn · Huỷ N đơn · Bỏ chọn".
+- Chỉ đơn "Chờ gán xe" (Moi) huỷ được — đúng rules cũ, không nới. Đơn đã gán xe: ô chọn khoá, gợi ý bỏ khỏi chuyến ở Điều phối trước.
+- Hộp huỷ dùng chung cho 1 đơn và nhiều đơn: lý do bắt buộc, có lý do chọn nhanh. Mỗi đơn ghi riêng kèm nhật ký; đơn lỗi được báo, đơn khác vẫn huỷ.
