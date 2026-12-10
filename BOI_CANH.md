@@ -964,3 +964,8 @@ Yêu cầu (ảnh KiotViet "Nợ cần thu từ khách"): lịch sử khách tha
 - **Phiếu thu/chi**: một dòng mỗi phiếu (thu khi giao, thu nợ, chi hoàn cọc PC-…), tiền mặt / CK (trạng thái CK), trừ vào hoá đơn nào, người lập, nút **🖨 In** → phiếu thu/chi A5 (số tiền bằng chữ `so.soThanhChu`, chỗ ký người lập / người nộp / thủ quỹ).
 - Mã phiếu thu nợ vẫn là PT-+6 ký tự id (chưa có số tăng dần: tài xế lập phiếu khi mất sóng).
 - Thử emulator: khách k2 đầu kỳ 3.000.000, 3 hoá đơn, 2 phiếu thu → nợ sổ 290.000 + chờ chốt 200.000 = còn nợ theo hoá đơn 490.000 (khớp). 1440px và 390px.
+
+## Ẩn đơn đã huỷ trên app tài xế (10/12/2026)
+
+- ChuyenCuaToi: đơn `Huy` chưa có phiếu giao không còn hiện trong "Thứ tự giao"; tiêu đề ghi nhỏ "· N đơn đã huỷ, không giao" để tài xế biết vì sao số khách giảm. Chuyến hết đơn mà đang giao → "Chuyến không còn đơn nào cần giao. Bấm Xong giao, về kho" (vẫn phải về kho để kho chốt, vì hàng có thể đã lên xe).
+- Chuyến CHƯA bắt đầu (LapKeHoach/DaXuatKho) mà mọi đơn đã huỷ → ẩn hẳn, không đếm vào "chuyến chưa xong" / "chuyến ngày cũ" (truy vấn DonHang `ChuyenId in` ≤ 30 chuyến).

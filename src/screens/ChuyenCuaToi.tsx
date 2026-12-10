@@ -118,7 +118,11 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
     setMoGiao(gi)
   }
 
-  const dsDon = c.DonIds.map((id) => don.get(id)).filter((d): d is CoId<DonHang> => !!d)
+  // Đơn đã huỷ (chưa giao) không hiện cho tài xế (Vicky 10/12/2026) — chỉ đếm một dòng nhỏ.
+  const dsDon = c.DonIds.map((id) => don.get(id)).filter((d): d is CoId<DonHang> => !!d && (d.TrangThai !== 'Huy' || giaoTheoDon.has(d.id)))
+  const soHuy = c.DonIds.filter((id) => don.get(id)?.TrangThai === 'Huy' && !giaoTheoDon.has(id)).length
+  // Chuyến chưa bắt đầu mà mọi đơn đã huỷ: không còn gì để giao → ẩn hẳn.
+  if (chuaBatDau && donDs && dsDon.length === 0) return null
   return (
     <section className="the the-rong chuyen">
       <div className="chuyen-dau">
@@ -151,12 +155,13 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
         </p>
       )}
 
-      <h3>Thứ tự giao ({dsDon.length} khách)</h3>
+      <h3>Thứ tự giao ({dsDon.length} khách){soHuy > 0 && <small className="ghi-chu"> · {soHuy} đơn đã huỷ, không giao</small>}</h3>
+      {donDs && dsDon.length === 0 && <p className="ghi-chu">Chuyến không còn đơn nào cần giao.{dangGiao ? ' Bấm "Xong giao, về kho" để kho chốt chuyến.' : ''}</p>}
       <ol className="ds-don-chuyen">
         {dsDon.map((d) => {
           const pg = giaoTheoDon.get(d.id)
           return (
-            <li key={d.id} className={pg || d.TrangThai === 'Huy' ? 'da-giao' : ''}>
+            <li key={d.id} className={pg ? 'da-giao' : ''}>
               <span>
                 <strong>{d.TenKhach}</strong>
                 <small>📍 {d.DiaChi}</small>
@@ -164,7 +169,6 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
                 <small>{tomTatDong(d.Dong)}</small>
                 {d.ThanhToanDuKien && <small>💳 Khách hẹn trả: <b>{TEN_PTTT[d.ThanhToanDuKien]}</b></small>}
                 {(d.GhiChuKhach || d.GhiChu) && <small>📝 {[d.GhiChuKhach, d.GhiChu].filter(Boolean).join(' · ')}</small>}
-                {!pg && d.TrangThai === 'Huy' && <small className="chu-loi">✖ Đơn đã huỷ{d.LyDoHuy ? `: ${d.LyDoHuy}` : ''} — không giao</small>}
                 {pg && (
                   <small className={pg.KhongGiao ? 'chu-loi' : 'chu-tot'}>
                     {pg.KhongGiao ? '✖ Không giao được' : `✔ Đã giao · thu ${dinhDangSo(pg.PhaiThu)}đ`}{pg.chuaGui && ' · ⏳ chưa gửi'}
@@ -235,7 +239,13 @@ export default function ChuyenCuaToi({ uid, tenToi }: { uid: string; tenToi: str
   const [ngay, setNgay] = useState(homNay)
   const { ds: chuaXong, loi } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('TrangThai', 'in', CHUYEN_CHUA_XONG)), [])
   const { ds: chuyen, loi: loi2 } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('Ngay', '==', ngay)), [ngay])
-  const cuaToi = chuyenCuaToi(chuaXong ?? [], chuyen ?? [], uid)
+  const tatCa = chuyenCuaToi(chuaXong ?? [], chuyen ?? [], uid)
+  // Chuyến chưa bắt đầu mà mọi đơn đã huỷ: ẩn (không đếm vào "chưa xong").
+  const idChuaBD = tatCa.filter((c) => c.TrangThai === 'LapKeHoach' || c.TrangThai === 'DaXuatKho').map((c) => c.id).sort().slice(0, 30)
+  const { ds: donChuaBD } = useNghe<DonHang>(
+    () => query(collection(db, 'DonHang'), where('ChuyenId', 'in', idChuaBD.length ? idChuaBD : ['-'])), [idChuaBD.join(',')])
+  const conDon = new Set((donChuaBD ?? []).filter((d) => d.TrangThai !== 'Huy').map((d) => d.ChuyenId))
+  const cuaToi = tatCa.filter((c) => !idChuaBD.includes(c.id) || !donChuaBD || conDon.has(c.id))
   const conLai = cuaToi.filter((c) => (CHUYEN_CHUA_XONG as string[]).includes(c.TrangThai))
   const cu = conLai.filter((c) => c.Ngay < homNay)
   return (
