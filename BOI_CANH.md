@@ -860,3 +860,10 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - **Chi tiết đơn**: người nhận / ĐT / địa chỉ · mã đơn / mã KH / ngày giao / xe · người tạo / thời gian / sửa gần nhất / trạng thái; ghi chú giao; bảng Mã hàng, Tên, SL đặt/giao (đỏ khi giao thiếu), Đơn giá (giá bán niêm yết hiện tại), Giảm giá (= niêm yết − giá đơn), Giá bán, Thành tiền; tổng. Nút: Huỷ, **Sao chép** (đơn mới cùng khách + hàng, ngày mai), Xuất file, Sửa, **In** (cửa sổ phiếu đặt hàng riêng).
 - KHÔNG làm (mẫu có): Mã vận đơn, trọng lượng, kích thước, dịch vụ, phí ĐTGH, thu hộ (dành cho hãng vận chuyển — DPK giao bằng xe nhà); "Xử lý đơn hàng" / "Kết thúc" (DPK: đơn xong khi tài xế ghi phiếu giao; gán xe ở Điều phối / chọn xe trong form).
 - Lưu ý: "Đơn giá / Giảm giá" lấy giá niêm yết HIỆN TẠI của sản phẩm — đổi giá bán sau khi lên đơn thì cột giảm giá của đơn cũ đổi theo.
+
+## Hoá đơn kiểu KiotViet (10/12/2026)
+- Màn Hoá đơn: lọc bên trái (thời gian — mặc định Tháng này, trạng thái hoá đơn có đếm, thanh toán, xe, người giao, người lên đơn, khu vực), bảng có dòng tổng dưới tiêu đề, chọn cột, xuất Excel.
+- Mã hoá đơn = mã đơn đặt đổi DH→HD (HD000123). Đơn cũ không mã → HĐ-xxxxxx.
+- Cột "Còn cần thu" = khách cần trả − đã trả LÚC GIAO. Thu nợ về sau ghi theo khách, không trừ vào từng hoá đơn.
+- Đơn giao trễ (ngày hẹn ngoài kỳ) được đọc thêm theo id để có mã đơn, người lên đơn.
+- Hàm thuần: maHoaDon, trangThaiHD, khopThanhToan (src/lib/hoaDon.ts, test kiemTraHoaDon).
