@@ -21,7 +21,7 @@ import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap
 import { TEN_VO, VO, gopVo, tongVo, voMap } from "./vo";
 import { docYeuCau, tinhTatToan } from "./tatToanVoLogic";
 import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
-import { apChinhXuat, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham, type DongXuat } from "./xuatLogic";
+import { apChinhXuat, chuyenNenTuHuy, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
@@ -683,6 +683,41 @@ export const batDauGiao = onCall(async (req) => {
     tx.update(refC, { TrangThai: "DangGiao", ToXeUids: toXe, SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
     return { ok: true, canhBao };
   });
+});
+
+/**
+ * Gọi sau khi huỷ đơn: chuyến chưa bắt đầu mà MỌI đơn đã huỷ → chuyến "Huy".
+ * Điều kiện hoàn toàn theo dữ liệu nên nhân viên nào gọi cũng được.
+ */
+export const tuHuyChuyen = onCall(async (req) => {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Chưa đăng nhập.");
+  const ids = req.data?.ChuyenIds;
+  if (!Array.isArray(ids) || ids.length > 30 || ids.some((x) => typeof x !== "string" || !x)) throw new HttpsError("invalid-argument", "Danh sách chuyến không hợp lệ.");
+  const hs = (await db().collection("NguoiDung").doc(uid).get()).data();
+  if (!hs || hs.TrangThai === "Inactive") throw new HttpsError("permission-denied", "Tài khoản không hoạt động.");
+  const daHuy: string[] = [];
+  for (const id of new Set(ids as string[])) {
+    const huy = await db().runTransaction(async (tx) => {
+      const ref = db().collection("Chuyen").doc(id);
+      const c = await tx.get(ref);
+      if (!c.exists) return false;
+      const cd = c.data()!;
+      const donIds: string[] = cd.DonIds ?? [];
+      const [don, pg] = await Promise.all([
+        Promise.all(donIds.map((d) => tx.get(db().collection("DonHang").doc(d)))),
+        tx.get(db().collection("PhieuGiao").where("ChuyenId", "==", id).limit(1)),
+      ]);
+      if (!chuyenNenTuHuy(String(cd.TrangThai), don.map((d) => d.data()?.TrangThai), pg.size)) return false;
+      tx.update(ref, { TrangThai: "Huy", LyDoHuy: "Tự huỷ: mọi đơn của chuyến đã huỷ", SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
+      ghiNhatKy(tx, { NguoiSua: uid, HanhDong: "huy", BoSuuTap: "Chuyen", MaDoiTuong: id,
+        TenDoiTuong: `${String(cd.BienSo ?? "")} · chuyến ${String(cd.SoChuyen ?? "")} · ${String(cd.Ngay ?? "")}`,
+        MoTa: "Tự huỷ chuyến (mọi đơn đã huỷ)", ThayDoi: [{ Truong: "Trạng thái", Cu: "Lập kế hoạch", Moi: "Đã huỷ" }], LyDo: "Mọi đơn của chuyến đã huỷ" });
+      return true;
+    });
+    if (huy) daHuy.push(id);
+  }
+  return { daHuy };
 });
 
 // ── KẾT THÚC CHUYẾN ─────────────────────────────────────────────────────

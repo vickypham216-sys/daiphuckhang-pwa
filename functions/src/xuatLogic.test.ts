@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { apChinhXuat, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham } from "./xuatLogic"
+import { apChinhXuat, chuyenNenTuHuy, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham } from "./xuatLogic"
 
 assert.deepEqual(docDongXuat([{ SanPhamId: "b", SoLuong: 30 }, { SanPhamId: "t", SoLuong: 0 }]), [{ SanPhamId: "b", SoLuong: 30 }])
 assert.match(docDongXuat([{ SanPhamId: "b", SoLuong: 0 }]) as string, /chưa có hàng/)
@@ -38,3 +38,10 @@ console.log("xuatLogic: OK")
   assert.equal(apChinhXuat(dong, { b: -40 }, () => ({ Ten: "", DonVi: "", CoVo: false }))[0].SoLuong, 0)
   assert.equal(dong[0].SoLuong, 30) // không sửa mảng gốc
 }
+
+assert.equal(chuyenNenTuHuy("LapKeHoach", ["Huy", "Huy"], 0), true)
+assert.equal(chuyenNenTuHuy("LapKeHoach", ["Huy", "DaGan"], 0), false)
+assert.equal(chuyenNenTuHuy("LapKeHoach", [], 0), false) // chuyến rỗng: điều phối tự huỷ / gán lại
+assert.equal(chuyenNenTuHuy("DangGiao", ["Huy"], 0), false)
+assert.equal(chuyenNenTuHuy("LapKeHoach", ["Huy"], 1), false)
+assert.equal(chuyenNenTuHuy("LapKeHoach", [undefined], 0), false) // đơn mất → không đoán
