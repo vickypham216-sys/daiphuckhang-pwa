@@ -1110,3 +1110,35 @@ button.app-thuong-hieu:hover { filter: none; }
 .hh-bang .tq-dau { position: relative; flex-wrap: wrap; }
 .hh-bang .chon-cot-hop { left: auto; right: 0; width: min(640px, calc(100vw - 32px)); max-height: min(75vh, 640px); }
 @media (max-width: 699px) { .chon-cot-nhom .chon-cot-luoi .o-tick { min-height: 40px; } .hh-bang .chon-cot-hop { left: 0; right: 0; width: auto; } }
+/* Chi tiết khách (KiotViet, 10/12/2026) */
+.ctk { display: grid; gap: 12px; padding-top: 4px; min-width: 0; }
+.ctk-tab { margin-bottom: 0; }
+.ctk-dau { display: flex; gap: 14px; align-items: center; }
+.ctk-dau h3 { margin: 0; font-size: 1.15rem; }
+.ctk-dau h3 small { color: var(--chu-phu); font-weight: 500; font-size: 0.85rem; margin-left: 6px; }
+.ctk-dau p { margin: 2px 0 0; }
+.ctk-anh { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--nhat); color: var(--chinh); display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; }
+.ctk-tt { display: grid; gap: 14px; }
+.ctk-so { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.ctk-so > div { background: var(--nen); border: 1px solid var(--vien); border-radius: 10px; padding: 8px 12px; display: grid; gap: 2px; }
+.ctk-so small { color: var(--chu-phu); font-size: 0.8rem; }
+.ctk-so b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.ctk-luoi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; margin: 0; }
+.ctk-luoi > div { border-bottom: 1px solid var(--vien); padding: 8px 0; min-width: 0; }
+.ctk-luoi .ctk-rong { grid-column: 1 / -1; }
+.ctk-luoi dt { font-size: 0.8rem; color: var(--chu-phu); }
+.ctk-luoi dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.ctk-luoi dd i { color: var(--chu-phu); font-style: normal; opacity: .75; }
+.ctk-nut { justify-content: flex-end; }
+.ctk-nut button { width: auto; padding-left: 18px; padding-right: 18px; }
+.ctk-thoi { width: auto; margin-top: 8px; }
+.ctk-bang { max-height: 60vh; overflow: auto; }
+.ctk-bang th { position: sticky; top: 0; background: var(--nhat); z-index: 1; }
+.ctk-bang td small { color: var(--chu-phu); }
+.ctk-bang tfoot td { font-weight: 700; border-top: 2px solid var(--vien); }
+.ctk-dau-ky td { color: var(--chu-phu); font-style: italic; }
+@media (max-width: 699px) { .ctk-luoi { grid-template-columns: 1fr 1fr; } .ctk-dau { gap: 10px; } }
+.ctk-bang th:not(.so), .ctk-bang td:not(.so) { text-align: left; }
+.ctk-bang th.so, .ctk-bang td.so { text-align: right; }
+.ctk .ctk-nut { display: flex; }
+.ctk .ctk-nut > button { flex: none; width: auto; min-width: 160px; }

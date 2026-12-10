@@ -933,3 +933,9 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Nút "☷ Cột hiển thị (n)" đã có từ trước nhưng chỉ trên máy tính và là một lưới 32 ô. Nay: hiện cả trên điện thoại (chọn cột nào thì thẻ hiện thêm dòng đó), nằm góc phải tiêu đề bảng.
 - Hộp chọn chia nhóm: Hoá đơn / Khách hàng / Giao hàng / Đơn đặt / Tiền / Vỏ / Xuất hoá đơn, mỗi nhóm có "cả nhóm / bỏ nhóm" (`DinhNghiaCot.nhom`, `nhomCot()` trong lib/cotBang.ts — dùng chung cho Báo cáo kho).
 - Cột mới: Kênh bán, Người nhận đặt, Thanh toán dự kiến (từ đơn); Nhóm khách; Tên xuất HĐ, Mã số thuế, Địa chỉ xuất HĐ, Email nhận HĐ (từ khách). Xuất Excel theo đúng cột đang chọn.
+
+## Khách hàng — màn chi tiết khách kiểu KiotViet (10/12/2026)
+- Bấm khách trong Danh sách khách hàng → mở chi tiết (ai có quyền xem màn đều xem được; người có quyền Khách hàng thấy nút "✎ Chỉnh sửa" → form 2 tab + Ngưng dùng). `DanhMuc` có prop `chiTiet(x, sua)`; screens/ChiTietKhach.tsx.
+- Tab: Thông tin (5 ô số: nợ hiện tại, nợ vỏ, tổng bán, số lần giao, mua gần nhất + thông tin + xuất HĐ) / Lịch sử đặt hàng (DonHang theo KhachHangId) / Lịch sử bán hàng (PhieuGiao) / Thanh toán (trả khi giao + phiếu thu nợ) / Công nợ.
+- Công nợ: lib/soNoKhach.ts (+ test). Sổ đi từ nợ đầu kỳ (CongNoKhach.DauKy) + ghi nợ hoá đơn của chuyến ĐÃ CHỐT + CK "không thấy" − phiếu thu đã ghi sổ, dư nợ luỹ kế. Khoản của chuyến chưa chốt hiện riêng "chờ chốt". Dư cuối ≠ CongNoKhach.NoTien → cảnh báo chênh (tất toán vỏ, sửa đầu kỳ… app không đọc được ở màn này).
+- Truy vấn chỉ where KhachHangId == (không orderBy) → không cần index mới; sắp xếp trên máy.
