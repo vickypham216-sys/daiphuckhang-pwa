@@ -55,7 +55,7 @@ function ThemKhachNhanh({ tenDau, khach, uid, xong, dong }: { tenDau: string; kh
           <h2 id="tk-tieu-de">Thêm khách hàng</h2>
           <button type="button" className="hop-dong" aria-label="Đóng" onClick={dong}>✕</button>
         </div>
-        <FormBanGhi ch={KHACH_HANG} dau={{ Ten: tenDau }} tatCa={khach} nutLuu="Lưu và chọn khách" huy={dong}
+        <FormBanGhi ch={KHACH_HANG} dau={/^[\d\s.+-]{6,}$/.test(tenDau) ? { SoDienThoai: tenDau.replace(/[\s.-]/g, '') } : { Ten: tenDau }} tatCa={khach} nutLuu="Lưu và chọn khách" huy={dong}
           luu={async (du) => {
             const { id } = await taoKhach(du, khach, uid)
             xong({ ...(du as BanGhi), id })
@@ -77,9 +77,11 @@ function ChonKhach({ khach, chon, uid, duocThem }: { khach: CoId<BanGhi>[]; chon
       <div className="chon-khach-hang">
         <label>
           Khách hàng *
-          <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Gõ mã, tên, số điện thoại hoặc địa chỉ" autoFocus />
+          <span className="o-tim-them">
+            <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Gõ mã, tên, số điện thoại hoặc địa chỉ" autoFocus />
+            {duocThem && <button type="button" className="nut-them-khach" onClick={() => setMoThem(true)} aria-label="Thêm khách hàng mới" title="Thêm khách hàng mới (không cần vào mục Khách hàng)">+</button>}
+          </span>
         </label>
-        {duocThem && <button type="button" className="nut-vien nut-them-khach" onClick={() => setMoThem(true)} aria-label="Thêm khách hàng mới" title="Thêm khách hàng mới">+ Khách mới</button>}
       </div>
       {q && (
         <ul className="ds-goi-y">
@@ -91,7 +93,15 @@ function ChonKhach({ khach, chon, uid, duocThem }: { khach: CoId<BanGhi>[]; chon
               </button>
             </li>
           ))}
-          {kq.length === 0 && <li className="ghi-chu">Không thấy khách.{duocThem ? ' Bấm "+ Khách mới" để thêm.' : ' Nhờ người có quyền Khách hàng thêm.'}</li>}
+          {kq.length === 0 && !duocThem && <li className="ghi-chu">Không thấy khách. Nhờ người có quyền Khách hàng thêm.</li>}
+          {duocThem && (
+            <li className="goi-y-them">
+              <button type="button" onClick={() => setMoThem(true)}>
+                <strong>+ Thêm khách mới “{tim.trim()}”</strong>
+                <small>{kq.length === 0 ? 'Không thấy khách này — tạo mới và chọn luôn' : 'Không phải các khách trên? Tạo mới'}</small>
+              </button>
+            </li>
+          )}
         </ul>
       )}
       {moThem && <ThemKhachNhanh tenDau={tim.trim()} khach={khach} uid={uid} dong={() => setMoThem(false)} xong={(k) => { setMoThem(false); chon(k) }} />}

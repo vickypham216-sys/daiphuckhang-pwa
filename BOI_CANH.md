@@ -915,3 +915,9 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Theo yêu cầu: cột lọc trái giữ như KiotViet, chỉ tối ưu. Cột trái 232px, dính khi cuộn và tự cuộn riêng; 3 nhóm thu gọn được (Ngày giao / Trạng thái có số đếm + "Chỉ đơn quá hạn" / Lọc thêm); chữ nhỏ, dòng thấp.
 - Bên phải: một thanh (tìm, Huỷ đơn, Xuất file, Cột, + Đặt hàng) + bảng. Giữ: nút Huỷ đơn bật ô chọn, ngăn chi tiết bên phải, bảng cuộn trong khung.
 - Điện thoại: cột trái mở thành bảng trượt qua nút "Bộ lọc", nút cuối "Xem N đơn".
+
+## Form đơn — nút "+" thêm khách ngay trong ô tìm (10/12/2026)
+- Popup Thêm khách đã có từ 09/12 (nút "+ Khách mới" cạnh ô). Đổi theo mẫu KiotViet: nút "+" nằm trong ô tìm khách; danh sách gợi ý luôn có dòng cuối "+ Thêm khách mới “…”".
+- Điền sẵn: gõ số (≥6 ký tự số) → điền vào Số điện thoại; gõ chữ → điền vào Tên. Lưu xong tự chọn khách cho đơn.
+- Chỉ hiện với người có quyền Khách hàng (rules KhachHang: coQuyen('khach')) — không đổi quyền.
+- Hoá đơn không có màn tạo riêng (sinh từ đơn khi giao) nên chỉ cần sửa form đơn.
