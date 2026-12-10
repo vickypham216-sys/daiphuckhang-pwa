@@ -40,12 +40,15 @@ interface Props {
   khach: CoId<BanGhi>[]
   /** Hàng còn trên xe chưa giao, theo sản phẩm — chặn đơn tại chỗ vượt quá. */
   conTrenXe: Record<string, number>
+  /** Hàng lên xe tự tính theo đơn (không ai đếm lúc lên xe) → đơn tại chỗ chọn
+   *  được mọi sản phẩm, không chặn theo "còn trên xe" (kho đếm lại khi chốt). */
+  tuDo?: boolean
   tk: TaiKhoanNhan | null | undefined
   xong: (tin: string) => void
   huy: () => void
 }
 
-export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenXe, tk, xong, huy }: Props) {
+export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenXe, tuDo = false, tk, xong, huy }: Props) {
   const taiCho = !don
   const spTheoId = useMemo(() => new Map(sanPham.map((s) => [s.id, s])), [sanPham])
 
@@ -59,9 +62,10 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   // ── Dòng hàng ──────────────────────────────────────────────────────
   const dongGoc: DongGiao[] = don
     ? don.Dong.map((d) => ({ SanPhamId: d.SanPhamId, Ten: d.Ten, DonVi: d.DonVi, CoVo: d.CoVo, SoLuongDon: d.SoLuong, SoLuong: d.SoLuong, GiaDon: d.DonGia, DonGia: d.DonGia }))
-    : Object.entries(conTrenXe)
-        .filter(([, n]) => n > 0)
-        .map(([id]) => {
+    : (tuDo
+        ? [...new Set([...Object.keys(conTrenXe).filter((id) => conTrenXe[id] > 0), ...sanPham.filter((x) => x.TrangThai !== 'Inactive').map((x) => x.id)])]
+        : Object.keys(conTrenXe).filter((id) => conTrenXe[id] > 0))
+        .map((id) => {
           const s = spTheoId.get(id)
           const gia = Number(s?.GiaBan ?? 0)
           return { SanPhamId: id, Ten: String(s?.Ten ?? '?'), DonVi: String(s?.DonVi ?? ''), CoVo: s?.CoVo === true, SoLuongDon: 0, SoLuong: 0, GiaDon: gia, DonGia: gia }
@@ -106,7 +110,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   async function luu() {
     setLoi(null)
     if (taiCho && !kh) return setLoi('Chưa chọn khách (hoặc nhập tên khách lẻ).')
-    if (taiCho)
+    if (taiCho && !tuDo)
       for (const d of dong)
         if (d.SoLuong > (conTrenXe[d.SanPhamId] ?? 0)) return setLoi(`${d.Ten}: trên xe chỉ còn ${conTrenXe[d.SanPhamId] ?? 0}.`)
     const l = kiemTraPhieuGiao({
@@ -188,7 +192,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
               <div key={d.SanPhamId} className="bang-giao-dong">
                 <span>
                   {d.Ten}
-                  <small>{taiCho ? `trên xe còn ${conTrenXe[d.SanPhamId] ?? 0}` : `đơn ${d.SoLuongDon}`}{x < d.SoLuongDon && !taiCho ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : ''}</small>
+                  <small>{taiCho ? (tuDo && (conTrenXe[d.SanPhamId] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[d.SanPhamId] ?? 0}`) : `đơn ${d.SoLuongDon}`}{x < d.SoLuongDon && !taiCho ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : ''}</small>
                 </span>
                 <input inputMode="numeric" aria-label={`Giao ${d.Ten}`} placeholder="0" value={sl[d.SanPhamId] ?? ''}
                   onChange={(e) => setSl({ ...sl, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />

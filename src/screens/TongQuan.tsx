@@ -117,7 +117,6 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const donMai = (don ?? []).filter((d) => d.NgayGiao === mai && d.TrangThai !== 'Huy')
   const chuaGan = donHomNay.filter((d) => d.TrangThai === 'Moi')
   const dsChuyen = (chuyen ?? []).filter((c) => c.TrangThai !== 'Huy').sort((a, b) => a.BienSo.localeCompare(b.BienSo) || a.SoChuyen - b.SoChuyen)
-  const chuaXuat = dsChuyen.filter((c) => c.TrangThai === 'LapKeHoach' && c.DonIds.length > 0)
   const tienChoNop = (choNop ?? []).reduce((s, c) => s + (c.NopTien?.PhaiNop ?? 0), 0)
   const ckCho = (ckGiao ?? []).reduce((s, p) => s + p.TT.ChuyenKhoan, 0) + (ckThu ?? []).reduce((s, p) => s + p.ChuyenKhoan, 0)
   const soCk = (ckGiao ?? []).length + (ckThu ?? []).length
@@ -127,14 +126,14 @@ export default function TongQuan({ di }: { di: DiToi }) {
 
   const viec = [
     xemDieuPhoi && <Viec key="gan" so={chuaGan.length} nhan="đơn hôm nay chưa gán xe" di={() => di('dieuphoi')} gap />,
-    xemKho && <Viec key="xuat" so={chuaXuat.length} nhan="chuyến chưa xuất kho" phu={chuaXuat.map((c) => `${c.BienSo} C${c.SoChuyen}`).join(', ')} di={() => di('kho', 'xuat')} gap />,
+    // Bỏ việc "chuyến chưa xuất kho" (10/12/2026): tài xế bấm Giao là tự xuất theo đơn.
     xemKho && <Viec key="ve" so={(veKho ?? []).length} nhan="xe đã về, chờ đếm & chốt" phu={(veKho ?? []).map((c) => `${c.BienSo} C${c.SoChuyen}`).join(', ')} di={() => di('kho', 'xuat')} gap />,
     xemTien && <Viec key="nop" so={(choNop ?? []).length} nhan="chuyến chờ nộp tiền mặt" phu={`${dinhDangSo(tienChoNop)}đ`} di={() => di('ketoan', 'tien')} />,
     xemTien && <Viec key="ck" so={soCk} nhan="khoản chuyển khoản chờ xác nhận" phu={`${dinhDangSo(ckCho)}đ`} di={() => di('ketoan', 'ck')} />,
     xemTien && <Viec key="giam" so={giam.length} nhan="phiếu giảm giá hôm nay cần soát" di={() => di('ketoan', 'soat')} />,
     co('kho') && <Viec key="lech" so={lech.length} nhan="chuyến chốt bị lệch hàng/vỏ" di={() => di('baocao', 'kho')} />,
   ].filter(Boolean)
-  const coViec = [chuaGan.length && xemDieuPhoi, chuaXuat.length && xemKho, (veKho ?? []).length && xemKho, (choNop ?? []).length && xemTien, soCk && xemTien, giam.length && xemTien, lech.length && docDoiSoat].some(Boolean)
+  const coViec = [chuaGan.length && xemDieuPhoi, (veKho ?? []).length && xemKho, (choNop ?? []).length && xemTien, soCk && xemTien, giam.length && xemTien, lech.length && docDoiSoat].some(Boolean)
 
   return (
     <div className="man man-rong tq">

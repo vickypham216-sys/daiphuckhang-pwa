@@ -21,7 +21,7 @@ import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap
 import { TEN_VO, VO, gopVo, tongVo, voMap } from "./vo";
 import { docYeuCau, tinhTatToan } from "./tatToanVoLogic";
 import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
-import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham, type DongXuat } from "./xuatLogic";
+import { apChinhXuat, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
@@ -604,6 +604,87 @@ export const nhanHang = onCall(async (req) => {
   return { ok: true };
 });
 
+/**
+ * BỎ BƯỚC XUẤT KHO + NHẬN HÀNG (Vicky 10/12/2026). Tài xế bấm Giao / Đơn tại
+ * chỗ / Thu nợ lần đầu → máy chủ tự lập phiếu xuất = tổng theo đơn của chuyến,
+ * trừ tồn kho (cho âm, kèm cảnh báo), cộng hàng lên xe, chuyến sang DangGiao.
+ * Hàng thực lên xe được chỉnh lại theo số kho đếm lúc chốt chuyến (ketThucChuyen).
+ * Chuyến đã xuất kho tay (DaXuatKho, ChoNhan) → nhận luôn như nhanHang.
+ */
+export const batDauGiao = onCall(async (req) => {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Chưa đăng nhập.");
+  const chuyenId = req.data?.ChuyenId;
+  if (typeof chuyenId !== "string" || !chuyenId) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
+  const hs = (await db().collection("NguoiDung").doc(uid).get()).data();
+  if (!hs || hs.TrangThai === "Inactive") throw new HttpsError("permission-denied", "Tài khoản không hoạt động.");
+  const ten = String(hs.HoTen ?? "");
+
+  return db().runTransaction(async (tx) => {
+    const refC = db().collection("Chuyen").doc(chuyenId);
+    const refP = db().collection("PhieuXuat").doc(chuyenId);
+    const [c, p] = await Promise.all([tx.get(refC), tx.get(refP)]);
+    if (!c.exists) throw new HttpsError("not-found", "Không tìm thấy chuyến.");
+    const cd = c.data()!;
+    const toXe = [cd.TaiXe?.uid, ...((cd.PhuXe ?? []) as { uid: string }[]).map((x) => x.uid)].filter(Boolean) as string[];
+    if (!toXe.includes(uid) && !["Admin", "DieuPhoi"].includes(String(hs.VaiTro)))
+      throw new HttpsError("permission-denied", "Chỉ tổ xe của chuyến này mới bắt đầu giao được.");
+    if (cd.TrangThai === "DangGiao") return { ok: true, canhBao: [] as string[] };
+    if (cd.TrangThai === "DaXuatKho" && p.exists && p.data()!.TrangThai === "ChoNhan") {
+      tx.update(refP, { TrangThai: "DaNhan", NhanBoi: uid, TenNguoiNhan: ten, NhanLuc: FieldValue.serverTimestamp() });
+      tx.update(refC, { TrangThai: "DangGiao", SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
+      return { ok: true, canhBao: [] as string[] };
+    }
+    if (cd.TrangThai !== "LapKeHoach" || p.exists)
+      throw new HttpsError("failed-precondition", "Chuyến này đã kết thúc hoặc đã huỷ.");
+
+    const dangChay = await tx.get(db().collection("Chuyen").where("XeId", "==", cd.XeId).where("TrangThai", "in", ["DaXuatKho", "DangGiao", "VeKho"]));
+    const khac = dangChay.docs.find((x) => x.id !== chuyenId);
+    if (khac) {
+      const k = khac.data();
+      throw new HttpsError("failed-precondition", k.TrangThai === "VeKho"
+        ? `Xe ${cd.BienSo}: chuyến ${k.SoChuyen} chưa được kho chốt. Nhờ thủ kho chốt chuyến đó trước.`
+        : `Xe ${cd.BienSo} còn chuyến ${k.SoChuyen} đang giao. Bấm "Xong giao, về kho" ở chuyến đó trước.`);
+    }
+
+    const donIds: string[] = cd.DonIds ?? [];
+    const don = await Promise.all(donIds.map((id) => tx.get(db().collection("DonHang").doc(id))));
+    const theoDon = tongTheoSanPham(don.filter((d) => d.exists).map((d) => d.data() as { TrangThai: string; Dong: { SanPhamId: string; SoLuong: number }[] }));
+    const ids = Object.keys(theoDon).filter((k) => theoDon[k] > 0);
+    const refXe = db().collection("TrenXe").doc(String(cd.XeId));
+    const [sp, snapTon, xe] = await Promise.all([
+      Promise.all(ids.map((id) => tx.get(db().collection("SanPham").doc(id)))),
+      Promise.all(ids.map((id) => tx.get(db().collection("TonKho").doc(id)))),
+      tx.get(refXe),
+    ]);
+    const dong: DongXuat[] = ids.map((id, i) => {
+      const x = sp[i].data() ?? {};
+      return { SanPhamId: id, Ten: String(x.Ten ?? id), DonVi: String(x.DonVi ?? ""), CoVo: x.CoVo === true, SoLuong: theoDon[id], TheoDon: theoDon[id] };
+    });
+    const tonDay: Record<string, number> = {};
+    ids.forEach((id, i) => (tonDay[id] = snapTon[i].data()?.Day ?? 0));
+    const { ton, canhBao } = tinhXuatTuDong(dong, tonDay);
+
+    dong.forEach((d, i) => tx.set(snapTon[i].ref, { SanPhamId: d.SanPhamId, Ten: d.Ten, CoVo: d.CoVo, Day: ton[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() }, { merge: true }));
+    tx.set(refXe, {
+      XeId: cd.XeId, BienSo: cd.BienSo,
+      Hang: congLenXe(xe.data()?.Hang ?? {}, dong),
+      TenSanPham: { ...(xe.data()?.TenSanPham ?? {}), ...Object.fromEntries(dong.map((d) => [d.SanPhamId, d.Ten])) },
+      CapNhat: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    tx.set(refP, {
+      ChuyenId: chuyenId, Ngay: cd.Ngay, XeId: cd.XeId, BienSo: cd.BienSo, SoChuyen: cd.SoChuyen,
+      TaiXe: cd.TaiXe, PhuXe: cd.PhuXe ?? [], Dong: dong, GhiChu: null,
+      DauChuyen: { Hang: xe.data()?.Hang ?? {}, VoRong: xe.data()?.VoRong ?? {} },
+      TrangThai: "DaNhan", TuDong: true, CanhBaoTon: canhBao,
+      TaoBoi: uid, TenNguoiTao: `${ten} (tự động)`, TaoLuc: FieldValue.serverTimestamp(),
+      NhanBoi: uid, TenNguoiNhan: ten, NhanLuc: FieldValue.serverTimestamp(),
+    });
+    tx.update(refC, { TrangThai: "DangGiao", ToXeUids: toXe, SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
+    return { ok: true, canhBao };
+  });
+});
+
 // ── KẾT THÚC CHUYẾN ─────────────────────────────────────────────────────
 // Tài xế bấm "Xong giao, về kho" (ghi từ máy tài xế — Firestore gửi theo
 // đúng thứ tự, nên khi lệnh này tới máy chủ thì mọi phiếu giao ghi trước nó
@@ -669,6 +750,13 @@ export const ketThucChuyen = onCall(async (req) => {
       pc.VoRong = cong(pc.VoRong, td.VoRong);
     }
     const dDay = demDay ?? pc.Day, dVo = demVo ? gopVo(demVo) : pc.VoRong;
+    // Phiếu xuất TỰ ĐỘNG (không ai đếm lúc lên xe): phần đếm lệch là số lên xe
+    // thực khác số tự tính → chỉnh phiếu xuất + tồn kho, không tính hao hụt.
+    const refPx = db().collection("PhieuXuat").doc(chuyenId);
+    const px = await tx.get(refPx);
+    const tuDong = px.data()?.TuDong === true && !!demDay;
+    const chinh: TheoSp = tuDong ? Object.fromEntries(Object.entries(chenhLech(pc.Day, dDay)).filter(([, n]) => n)) : {};
+    for (const [k, n] of Object.entries(chinh)) pc.Day[k] = (pc.Day[k] ?? 0) + n;
     const clDay = chenhLech(pc.Day, dDay), clVo = chenhLech(pc.VoRong, dVo);
 
     const cn = congNoTuPhieu(phieu);
@@ -677,9 +765,15 @@ export const ketThucChuyen = onCall(async (req) => {
       cn[id] ??= { TenKhach: String(phieuThu[i].data().TenKhach ?? ""), NoTien: 0, NoVo: {}, CocVo: {}, TienCoc: 0 };
     const refCn = Object.keys(cn).map((id) => db().collection("CongNoKhach").doc(id));
     const snapCn = await Promise.all(refCn.map((r) => tx.get(r)));
-    const spIds = Object.keys(dDay).filter((k) => (dDay[k] ?? 0) > 0);
-    const refTon = deLai ? [] : spIds.map((id) => db().collection("TonKho").doc(id));
+    const spIds = [...new Set([...(deLai ? [] : Object.keys(dDay).filter((k) => (dDay[k] ?? 0) > 0)), ...Object.keys(chinh)])];
+    const refTon = spIds.map((id) => db().collection("TonKho").doc(id));
     const snapTon = await Promise.all(refTon.map((r) => tx.get(r)));
+    const tenSp: Record<string, { Ten: string; DonVi: string; CoVo: boolean }> = {};
+    if (tuDong) {
+      const can = Object.keys(chinh).filter((k) => !(px.data()!.Dong as DongXuat[]).some((d) => d.SanPhamId === k));
+      const snapSp = await Promise.all(can.map((id) => tx.get(db().collection("SanPham").doc(id))));
+      can.forEach((id, i) => (tenSp[id] = { Ten: String(snapSp[i].data()?.Ten ?? id), DonVi: String(snapSp[i].data()?.DonVi ?? ""), CoVo: snapSp[i].data()?.CoVo === true }));
+    }
     const voKho = deLai ? null : await docVoKho(tx);
 
     // ── ghi ──
@@ -687,14 +781,17 @@ export const ketThucChuyen = onCall(async (req) => {
       // mergeFields: THAY CẢ map (merge thường giữ lại khoá cũ không có trong số đếm).
       tx.set(refXe, { Hang: dDay, VoRong: dVo, CapNhat: FieldValue.serverTimestamp() }, { mergeFields: ["Hang", "VoRong", "CapNhat"] });
     } else {
-      spIds.forEach((id, i) => {
-        const t = snapTon[i].data() ?? {};
-        tx.set(refTon[i], { Day: (t.Day ?? 0) + (dDay[id] ?? 0), CapNhat: FieldValue.serverTimestamp() }, { merge: true });
-      });
       ghiVoKho(tx, voKho!, voKho!.tong + tongVo(dVo));
       // Ghi đè (không merge): map Hang/VoRong phải về rỗng, merge sẽ giữ khoá cũ.
       tx.set(refXe, { XeId: cd.XeId, BienSo: cd.BienSo, Hang: {}, VoRong: {}, CapNhat: FieldValue.serverTimestamp() });
     }
+    // Tồn kho: + hàng đếm trả về (khi không để lại trên xe), − phần lên xe thực nhiều hơn số tự tính.
+    spIds.forEach((id, i) => {
+      const t = snapTon[i].data() ?? {};
+      tx.set(refTon[i], { Day: (t.Day ?? 0) + (deLai ? 0 : Math.max(0, dDay[id] ?? 0)) - (chinh[id] ?? 0), CapNhat: FieldValue.serverTimestamp() }, { merge: true });
+    });
+    if (tuDong && Object.keys(chinh).length)
+      tx.update(refPx, { Dong: apChinhXuat(px.data()!.Dong as DongXuat[], chinh, (id) => tenSp[id]), ChinhKhiChot: chinh });
     Object.entries(cn).forEach(([id, them], i) => {
       const cu = snapCn[i].data() ?? {};
       let moi: CongNo = {
@@ -710,7 +807,7 @@ export const ketThucChuyen = onCall(async (req) => {
     const doiSoat = {
       ChuyenId: chuyenId, Ngay: cd.Ngay, BienSo: cd.BienSo, SoChuyen: cd.SoChuyen, TaiXe: cd.TaiXe, PhuXe: cd.PhuXe ?? [],
       PhaiCo: { Day: pc.Day, VoRong: pc.VoRong }, Dem: phaiDem || demDay ? { Day: dDay, VoRong: dVo } : null,
-      ChenhLech: { Day: clDay, VoRong: clVo }, DeLai: deLai, CoDem: !!demDay,
+      ChenhLech: { Day: clDay, VoRong: clVo }, DeLai: deLai, CoDem: !!demDay, ChinhXuatTuDong: tuDong ? chinh : null,
       TienMatPhaiNop: pc.TienMat, GhiChu: ghiChu || null,
       Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp(),
     };

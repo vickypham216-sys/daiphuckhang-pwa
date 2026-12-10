@@ -118,9 +118,10 @@ function TheChuyen({ c, don, sanPham, ton, baoTin, chuyenNgay }: {
               ))}
             </tbody>
           </table>
-          <p className="ghi-chu">Thủ kho: {phieu.TenNguoiTao}{phieu.GhiChu && ` · ${phieu.GhiChu}`}</p>
+          <p className="ghi-chu">{phieu.TuDong ? 'Tự tính theo đơn khi tài xế bắt đầu giao' : `Thủ kho: ${phieu.TenNguoiTao}`}{phieu.GhiChu && ` · ${phieu.GhiChu}`}</p>
+          {phieu.CanhBaoTon && phieu.CanhBaoTon.length > 0 && <p className="canh-bao">Sổ kho thiếu lúc xuất: {phieu.CanhBaoTon.join('; ')}</p>}
           {phieu.TrangThai === 'DaNhan' ? (
-            c.TrangThai === 'DangGiao' && <p className="tin-tot">✔ {phieu.TenNguoiNhan} đã nhận đủ hàng lúc {gioPhut(phieu.NhanLuc)}</p>
+            c.TrangThai === 'DangGiao' && !phieu.TuDong && <p className="tin-tot">✔ {phieu.TenNguoiNhan} đã nhận đủ hàng lúc {gioPhut(phieu.NhanLuc)}</p>
           ) : (
             <button className="nut-nguy" onClick={huyPhieu}>Huỷ phiếu xuất (đếm sai)</button>
           )}
@@ -158,6 +159,7 @@ export default function XuatKho({ sanPham, ton }: { sanPham: CoId<BanGhi>[]; ton
           <input type="date" value={ngay} onChange={(e) => e.target.value && setNgay(e.target.value)} aria-label="Chọn ngày" />
         </div>
         {loi && <p className="loi">{loi}</p>}
+        <p className="ghi-chu">Không cần xuất kho trước nữa: tài xế bấm <b>Giao</b> là máy chủ tự trừ kho theo đơn. Kho chỉ <b>đếm và chốt</b> khi xe về (số đếm sẽ chỉnh lại phiếu xuất). Xuất kho tay vẫn dùng được nếu muốn kiểm hàng lên xe.</p>
         {chuyen && ds.length === 0 && <p className="ghi-chu">Chưa có chuyến nào. Điều phối tạo chuyến trước.</p>}
       </section>
       {tin && <p className="tin-tot" role="status">{tin}</p>}
