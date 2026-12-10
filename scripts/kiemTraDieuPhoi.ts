@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { doiThuTu, luaChonXe, kiemTraToXe, nguoiBiTrung, soChuyenTiepTheo, tongTheoDonVi, toXeGanNhat, type Chuyen } from '../src/lib/dieuPhoi'
+import { chuyenCuaToi, doiThuTu, luaChonXe, kiemTraToXe, nguoiBiTrung, soChuyenTiepTheo, tongTheoDonVi, toXeGanNhat, type Chuyen } from '../src/lib/dieuPhoi'
 
 assert.equal(soChuyenTiepTheo([], 'x1'), 1)
 assert.equal(soChuyenTiepTheo([{ XeId: 'x1', SoChuyen: 1 }, { XeId: 'x2', SoChuyen: 3 }, { XeId: 'x1', SoChuyen: 2 }], 'x1'), 3)
@@ -43,4 +43,15 @@ assert.equal(toXeGanNhat([ch('2026-11-18', 1, 'a')], 'x2'), null)
   assert.equal(luaChonXe(xe, cs, false)[0].nhan, '51C-1 · Hino (chưa có chuyến)')
 }
 
+// Chuyến của tôi: chuyến cũ chưa xong vẫn hiện, trước chuyến đã xong; bỏ trùng, bỏ huỷ, bỏ chuyến người khác
+{
+  const c = (id: string, Ngay: string, TrangThai: string, tx = 'u1', so = 1) => ({ id, Ngay, SoChuyen: so, TrangThai, TaiXe: { uid: tx }, PhuXe: [] as { uid: string }[] })
+  const kq = chuyenCuaToi(
+    [c('a', '2026-12-02', 'LapKeHoach'), c('b', '2026-12-10', 'DangGiao'), c('x', '2026-12-01', 'DangGiao', 'u2')],
+    [c('b', '2026-12-10', 'DangGiao'), c('d', '2026-12-10', 'HoanThanh', 'u1', 0), c('h', '2026-12-10', 'Huy')],
+    'u1',
+  )
+  assert.deepEqual(kq.map((x) => x.id), ['a', 'b', 'd'])
+  assert.deepEqual(chuyenCuaToi([{ ...c('p', '2026-12-10', 'DangGiao', 'u9'), PhuXe: [{ uid: 'u1' }] }], [], 'u1').map((x) => x.id), ['p'])
+}
 console.log('kiemTraDieuPhoi: OK')

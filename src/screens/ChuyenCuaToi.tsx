@@ -1,4 +1,5 @@
-// Màn "Chuyến của tôi" — tài xế, phụ xe xem chuyến hôm nay của mình.
+// Màn "Chuyến của tôi" — tài xế, phụ xe xem MỌI chuyến chưa xong của mình (kể cả ngày cũ /
+// ngày mai) + chuyến đã xong của ngày đang chọn.
 // Tài xế bấm "Đã nhận đủ hàng" sau khi thủ kho xuất (bằng chứng nhận hàng).
 // Giao từng khách + đơn tại chỗ: GiaoHang.tsx (chạy được khi mất sóng).
 import { useEffect, useState } from 'react'
@@ -7,7 +8,7 @@ import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { hienNgay, ngayVN, tomTatDong, type DonHang } from '../lib/donHang'
-import { TEN_TRANG_THAI_CHUYEN, type Chuyen } from '../lib/dieuPhoi'
+import { CHUYEN_CHUA_XONG, TEN_TRANG_THAI_CHUYEN, chuyenCuaToi, type Chuyen } from '../lib/dieuPhoi'
 import { gioPhut, type PhieuXuat } from '../lib/xuatKho'
 import { TEN_PTTT } from '../lib/dsDon'
 import { dinhDangSo } from '../lib/so'
@@ -57,8 +58,11 @@ function usePhieuThu(chuyenId: string, bat: boolean) {
 
 interface ChungProps { uid: string; tenToi: string; sanPham: CoId<BanGhi>[]; khach: CoId<BanGhi>[]; tk: TaiKhoanNhan | null | undefined }
 
-function TheChuyen({ c, don, ...chung }: { c: CoId<Chuyen>; don: Map<string, CoId<DonHang>> } & ChungProps) {
+function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
   const { uid } = chung
+  // Đơn của chuyến theo ChuyenId (không theo ngày giao — đơn ngày cũ vẫn ra).
+  const { ds: donDs } = useNghe<DonHang>(() => query(collection(db, 'DonHang'), where('ChuyenId', '==', c.id)), [c.id])
+  const don = new Map((donDs ?? []).map((d) => [d.id, d]))
   const phieu = useNgheMot<PhieuXuat>(() => (c.TrangThai === 'LapKeHoach' ? null : doc(db, 'PhieuXuat', c.id)), [c.id, c.TrangThai])
   const dangGiao = c.TrangThai === 'DangGiao'
   const phieuGiao = usePhieuGiao(c.id, dangGiao || c.TrangThai === 'VeKho' || c.TrangThai === 'HoanThanh')
@@ -110,7 +114,7 @@ function TheChuyen({ c, don, ...chung }: { c: CoId<Chuyen>; don: Map<string, CoI
   return (
     <section className="the the-rong chuyen">
       <div className="chuyen-dau">
-        <h2>{c.BienSo} · Chuyến {c.SoChuyen}</h2>
+        <h2>{c.BienSo} · Chuyến {c.SoChuyen} <small className={c.Ngay < ngayVN() && (CHUYEN_CHUA_XONG as string[]).includes(c.TrangThai) ? 'chu-loi' : 'ghi-chu'}>{hienNgay(c.Ngay)}</small></h2>
         <span className="nhan-tt tt-DaGan">{c.TrangThai === 'DaXuatKho' ? 'Chờ nhận hàng' : TEN_TRANG_THAI_CHUYEN[c.TrangThai]}</span>
       </div>
       <p className="ghi-chu">Tài xế: {c.TaiXe.HoTen}{c.PhuXe.length > 0 && ` · Phụ xe: ${c.PhuXe.map((p) => p.HoTen).join(', ')}`}</p>
@@ -224,25 +228,31 @@ export default function ChuyenCuaToi({ uid, tenToi }: { uid: string; tenToi: str
   const { ds: sanPham } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
   const { ds: khach } = useNghe<BanGhi>(() => collection(db, 'KhachHang'), [])
   const tk = useNgheMot<TaiKhoanNhan>(() => doc(db, 'CaiDat', 'ThanhToan'), [])
-  const [ngay, setNgay] = useState(ngayVN())
-  const { ds: chuyen, loi } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('Ngay', '==', ngay)), [ngay])
-  const { ds: don } = useNghe<DonHang>(() => query(collection(db, 'DonHang'), where('NgayGiao', '==', ngay)), [ngay])
-  const cuaToi = (chuyen ?? [])
-    .filter((c) => c.TrangThai !== 'Huy' && (c.TaiXe.uid === uid || c.PhuXe.some((p) => p.uid === uid)))
-    .sort((a, b) => a.SoChuyen - b.SoChuyen)
-  const mapDon = new Map((don ?? []).map((d) => [d.id, d]))
+  const homNay = ngayVN()
+  const [ngay, setNgay] = useState(homNay)
+  const { ds: chuaXong, loi } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('TrangThai', 'in', CHUYEN_CHUA_XONG)), [])
+  const { ds: chuyen, loi: loi2 } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('Ngay', '==', ngay)), [ngay])
+  const cuaToi = chuyenCuaToi(chuaXong ?? [], chuyen ?? [], uid)
+  const conLai = cuaToi.filter((c) => (CHUYEN_CHUA_XONG as string[]).includes(c.TrangThai))
+  const cu = conLai.filter((c) => c.Ngay < homNay)
   return (
     <div className="man">
       <section className="the the-rong">
         <div className="hang-ngay">
-          <h2>Chuyến của tôi {hienNgay(ngay)}</h2>
-          <input type="date" value={ngay} onChange={(e) => e.target.value && setNgay(e.target.value)} aria-label="Chọn ngày" />
+          <h2>Chuyến của tôi</h2>
+          <label className="ghi-chu">Xem chuyến đã xong ngày
+            <input type="date" value={ngay} onChange={(e) => e.target.value && setNgay(e.target.value)} aria-label="Xem chuyến đã xong theo ngày" />
+          </label>
         </div>
-        {loi && <p className="loi">{loi}</p>}
-        {chuyen && cuaToi.length === 0 && <p className="ghi-chu">Không có chuyến nào trong ngày.</p>}
+        <p className="ghi-chu">Chuyến chưa xong luôn hiện ở đây, bất kể ngày. {conLai.length ? `Đang có ${conLai.length} chuyến chưa xong.` : ''}</p>
+        {cu.length > 0 && (
+          <p className="canh-bao">⚠ {cu.length} chuyến ngày cũ chưa xong ({cu.map((c) => `${hienNgay(c.Ngay)} · ${c.BienSo} C${c.SoChuyen}`).join(', ')}). Giao nốt hoặc báo điều phối / kho xử lý.</p>
+        )}
+        {(loi || loi2) && <p className="loi">{loi ?? loi2}</p>}
+        {chuaXong && chuyen && cuaToi.length === 0 && <p className="ghi-chu">Không có chuyến nào chưa xong, và không có chuyến nào ngày {hienNgay(ngay)}.</p>}
       </section>
       {cuaToi.map((c) => (
-        <TheChuyen key={c.id} c={c} don={mapDon} uid={uid} tenToi={tenToi} tk={tk}
+        <TheChuyen key={c.id} c={c} uid={uid} tenToi={tenToi} tk={tk}
           sanPham={(sanPham ?? []).filter((x) => x.TrangThai !== 'Inactive')}
           khach={(khach ?? []).filter((x) => x.TrangThai !== 'Inactive')} />
       ))}

@@ -142,6 +142,8 @@ export default function App() {
   }
   const moQT = (m: MucQT) => { setQt(m); setMan(m.man as Man); setMucDi(m.con); setLanDi((x) => x + 1); window.scrollTo(0, 0) }
   const chonTab = (m: Man) => { setQt(null); setMan(m); setMucDi(undefined); window.scrollTo(0, 0) }
+  // Đổi tài khoản (đăng xuất rồi đăng nhập người khác) → về màn mặc định, không giữ mục của người trước.
+  useEffect(() => { setQt(null); setMan(null); setMucDi(undefined) }, [phien.uid])
   const coMang = useCoMang()
   const [chuTo, setChuTo] = useState(docChuTo)
   useEffect(() => ghiChuTo(chuTo), [chuTo])
@@ -244,7 +246,7 @@ export default function App() {
         </nav>
       )}
       {moBang && <BangMenu nhom={nhom} dang={qt} mo={moQT} dong={() => setMoBang(false)} />}
-      {qt && <div className="thanh-tieu-de"><h1 className="man-con-tieu-de">{qt.ten}</h1></div>}
+      {qt && duocMuc(qt) && <div className="thanh-tieu-de"><h1 className="man-con-tieu-de">{qt.ten}</h1></div>}
       <main className={'noi-dung' + (coMenu ? ' co-tabbar' : '')} onClick={() => moTk && setMoTk(false)}>
         {manHien === 'baocao' ? (
           <BaoCao key={'bc' + lanDi} mucBanDau={mucDi} chiMuc={chiMuc} />
