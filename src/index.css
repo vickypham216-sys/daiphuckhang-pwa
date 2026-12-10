@@ -1094,3 +1094,8 @@ button.app-thuong-hieu:hover { filter: none; }
   .dh2-nut > * { flex: 0 1 auto; }
   .dh2-nut .dh-tao { flex: 1 0 auto; }
 }
+/* Form danh mục có tab (Khách hàng: Thông tin chung / Thông tin xuất hoá đơn — 10/12/2026) */
+.form-tab { grid-column: 1 / -1; display: flex; gap: 4px; border-bottom: 1px solid var(--vien); margin-bottom: 4px; overflow-x: auto; }
+.form-tab button { width: auto; min-height: 40px; padding: 8px 14px; background: none; color: var(--chu-phu); border: 0; border-bottom: 2px solid transparent;
+  border-radius: 0; font-weight: 600; white-space: nowrap; }
+.form-tab button.dang { color: var(--chinh); border-bottom-color: var(--chinh); }

@@ -921,3 +921,10 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Điền sẵn: gõ số (≥6 ký tự số) → điền vào Số điện thoại; gõ chữ → điền vào Tên. Lưu xong tự chọn khách cho đơn.
 - Chỉ hiện với người có quyền Khách hàng (rules KhachHang: coQuyen('khach')) — không đổi quyền.
 - Hoá đơn không có màn tạo riêng (sinh từ đơn khi giao) nên chỉ cần sửa form đơn.
+
+## Khách hàng — tab "Thông tin xuất hoá đơn" (10/12/2026)
+- Form khách (popup trong form đơn + màn Khách hàng) chia 2 tab: Thông tin chung / Thông tin xuất hoá đơn (FormBanGhi hỗ trợ `tabs` + `Truong.tab`; lỗi ở tab ẩn tự nhảy sang tab đó).
+- Trường mới trên KhachHang: LoaiNguoiMua (CaNhan/CongTy), TenXuatHD, MaSoThue, DiaChiXuatHD, EmailNhanHD, CCCD (chỉ cá nhân), NganHang, SoTaiKhoan. Không đổi rules (KhachHang không giới hạn khoá).
+- lib/xuatHD.ts (+ scripts/kiemTraXuatHD.ts): MST 10 số / 10-3 chi nhánh / 12 số CCCD, chuẩn hoá bỏ khoảng trắng-dấu chấm; CCCD 12 số; STK 6–20 số; Công ty bắt buộc tên + MST + địa chỉ.
+- Hiện: danh sách khách thêm "MST …"; chi tiết Hoá đơn thêm dòng "Xuất HĐ" (tên · MST · địa chỉ · email · CCCD) lấy từ khách hiện tại.
+- App chưa phát hành HĐĐT: thông tin này để kế toán lập hoá đơn bên phần mềm HĐĐT.

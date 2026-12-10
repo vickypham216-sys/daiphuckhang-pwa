@@ -12,6 +12,7 @@ import {
   TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, maHoaDon, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, trangThaiHD,
   type HoaDon as HD, type LocThanhToan, type TrangThaiHD,
 } from '../lib/hoaDon'
+import { tomTatXuatHD, type XuatHD } from '../lib/xuatHD'
 import { boDau } from './DanhMuc'
 import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
 import type { BanGhi } from './DanhMuc'
@@ -117,7 +118,8 @@ function DonDat({ id }: { id: string }) {
   )
 }
 
-function ChiTiet({ h }: { h: CoId<HD> }) {
+function ChiTiet({ h, kh }: { h: CoId<HD>; kh?: BanGhi }) {
+  const xuat = kh ? tomTatXuatHD(kh as XuatHD) : null
   const s = soSanh(h)
   const tt = thanhToanHD(h, s.tienHang)
   return (
@@ -127,6 +129,7 @@ function ChiTiet({ h }: { h: CoId<HD> }) {
         <dt>Người giao</dt><dd>{h.TenNguoiTao}</dd>
         <dt>Xe</dt><dd>{h.BienSo} · C{h.SoChuyen}</dd>
         <dt>Ngày giao</dt><dd>{hienNgay(h.Ngay)} {gio(h.GioMay)}</dd>
+        {xuat && <><dt>Xuất HĐ</dt><dd>{xuat}</dd></>}
       </dl>
 
       {h.KhachBaoSai && (
@@ -392,7 +395,7 @@ export default function HoaDon() {
           )}
           <div className="chi-may-tinh">
             <BangCot cot={cot} ds={hien} khoa={(x) => x.h.id} tong={tongCot} dongMo={mo}
-              chonDong={(x) => setMo(mo === x.h.id ? null : x.h.id)} moRong={(x) => <ChiTiet h={x.h} />} />
+              chonDong={(x) => setMo(mo === x.h.id ? null : x.h.id)} moRong={(x) => <ChiTiet h={x.h} kh={x.kh} />} />
             {hien.length > 0 && <p className="ghi-chu hh-chu-thich">“Còn cần thu” tính lúc giao. Tiền khách trả nợ về sau ghi vào công nợ khách, không trừ vào từng hoá đơn.</p>}
           </div>
           <ul className="ds-nv chi-dien-thoai">
@@ -415,7 +418,7 @@ export default function HoaDon() {
                     </span>
                     <span className="hd-nhan"><span className={'nhan-tt ' + NHAN_TT[x.trangThai]}>{TEN_TT_HD[x.trangThai]}</span></span>
                   </button>
-                  {mo === h.id && <ChiTiet h={h} />}
+                  {mo === h.id && <ChiTiet h={h} kh={h.KhachHangId ? khTheoId.get(h.KhachHangId) : undefined} />}
                 </li>
               )
             })}
