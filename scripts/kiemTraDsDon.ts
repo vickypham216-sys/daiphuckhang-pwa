@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { goiYKenh, ptttHienThi, ptttTheoDon, daTraTheoDon, giaoTheoDon, gopDon, khopTra, locDon, quaHan, soNgayCho } from '../src/lib/dsDon'
+import { readFileSync } from 'node:fs'
+import { KENH_MAC_DINH, dsKenhBan, ptttHienThi, ptttTheoDon, daTraTheoDon, giaoTheoDon, gopDon, khopTra, locDon, quaHan, soNgayCho } from '../src/lib/dsDon'
 
 const H = '2026-12-09'
 const d = (id: string, NgayGiao: string, TrangThai: string, TenKhach = id, TenNguoiTao = 'Lan') => ({ id, NgayGiao, TrangThai, TenKhach, TenNguoiTao, SoDienThoai: '0909' + id })
@@ -37,8 +38,10 @@ assert.equal(khopTra(100, 40, 'du'), false)
 assert.equal(khopTra(100, 100, 'du'), true)
 assert.equal(khopTra(100, 120, 'thieu'), false)
 assert.equal(khopTra(100, 40, ''), true)
-assert.deepEqual(goiYKenh(['zalo', 'Shopee', null, ' Shopee ']).slice(-1), ['Shopee'])
-assert.equal(goiYKenh([]).length, 5)
+assert.equal(dsKenhBan([]).length, 5)
+const kenh = dsKenhBan([{ id: 'zalo', Ten: 'Zalo OA' }, { id: 'facebook', Ten: 'Facebook', TrangThai: 'Inactive' }, { id: 'x1', Ten: 'Shopee' }])
+assert.deepEqual(kenh.map((k) => k.Ten), ['Điện thoại', 'Zalo OA', 'Khách đến cửa hàng', 'Tài xế nhận', 'Shopee'])
+assert.equal(dsKenhBan([{ id: 'facebook', Ten: 'Facebook', TrangThai: 'Inactive' }], false).length, 5)
 assert.deepEqual(ptttTheoDon([
   { DonId: 'a', TT: { TienMat: 0, ChuyenKhoan: 100, GhiNo: 50 } },
   { DonId: 'a', TT: { TienMat: 10, ChuyenKhoan: 0 } },
@@ -47,4 +50,11 @@ assert.deepEqual(ptttTheoDon([
 assert.deepEqual(ptttHienThi(['TienMat'], 'ChuyenKhoan'), { ds: ['TienMat'], duKien: false })
 assert.deepEqual(ptttHienThi(undefined, 'ChuyenKhoan'), { ds: ['ChuyenKhoan'], duKien: true })
 assert.deepEqual(ptttHienThi([], null), { ds: [], duKien: true })
+// Kênh có sẵn phải khớp danh sách trong firestore.rules (kenhHopLe)
+{
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8')
+  const m = /d\.KenhBanId in \[([^\]]+)\]/.exec(rules)
+  assert.ok(m, 'rules thiếu danh sách kênh có sẵn')
+  assert.deepEqual(m![1].split(',').map((x) => x.trim().replace(/'/g, '')), KENH_MAC_DINH.map((k) => k.id))
+}
 console.log('kiemTraDsDon: OK')

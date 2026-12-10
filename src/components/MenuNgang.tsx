@@ -34,6 +34,7 @@ export const NHOM_MENU: NhomMenu[] = [
     { ten: 'Đơn hàng', muc: [
       { ten: 'Đặt hàng', mo: 'Lên đơn, sửa, hủy đơn', man: 'donhang', q: ['donhang'] },
       { ten: 'Hóa đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', man: 'baocao', con: 'hd', q: ['baocao'] },
+      { ten: 'Kênh bán', mo: 'Danh sách kênh bắt buộc chọn khi lên đơn', man: 'kenhban', q: ['admin'] },
       { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu', man: 'ketoan', con: 'soat', q: ['ketoan'] },
     ] },
     { ten: 'Giao hàng', muc: [

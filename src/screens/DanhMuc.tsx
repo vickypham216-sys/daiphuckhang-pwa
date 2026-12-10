@@ -3,7 +3,7 @@
 // Mỗi danh mục chỉ khai báo các TRƯỜNG; thêm / sửa / ngưng / tìm kiếm dùng
 // chung một chỗ. KHÔNG có nút xoá: chứng từ cũ còn trỏ tới xe, sản phẩm,
 // khách — xoá đi là chứng từ cũ mồ côi. Thay bằng "Ngưng dùng".
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore'
 import { laLoiMatMang, taoCoMa } from '../lib/maSo'
 import { db } from '../lib/firebase'
@@ -36,6 +36,8 @@ export interface CauHinhDanhMuc {
   kiemTra?: (d: BanGhi, tatCa: BanGhi[]) => string | null
   coTimKiem?: boolean
   macDinh?: BanGhi
+  /** Bản ghi có sẵn (id cố định): người được sửa mở màn mà chưa có → tự tạo để sửa / ngưng được. */
+  coSan?: { id: string; du: BanGhi }[]
 }
 
 const rong = (v: unknown) => v == null || v === '' || (typeof v === 'number' && Number.isNaN(v))
@@ -211,6 +213,16 @@ export default function DanhMuc({ ch, uid, duocSua }: { ch: CauHinhDanhMuc; uid:
       ),
     [ch.boSuuTap],
   )
+
+  const daNap = useRef(false)
+  useEffect(() => {
+    if (!ds || !duocSua || !ch.coSan || daNap.current) return
+    daNap.current = true
+    const co = new Set(ds.map((x) => x.id))
+    for (const x of ch.coSan)
+      if (!co.has(x.id))
+        setDoc(doc(db, ch.boSuuTap, x.id), { ...x.du, TrangThai: 'Active', TaoLuc: serverTimestamp(), TaoBoi: uid }).catch(() => { /* lần sau thử lại */ })
+  }, [ds, duocSua, ch, uid])
 
   const tatCa = ds ?? []
   const soNgung = tatCa.filter((x) => x.TrangThai === 'Inactive').length

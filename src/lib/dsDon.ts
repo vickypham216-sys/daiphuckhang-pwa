@@ -74,20 +74,26 @@ export function khopTra(canTra: number, daTra: number | undefined, loc: LocTra):
 }
 
 // ── Kênh bán, người nhận đặt, phương thức thanh toán (10/12/2026, Vicky yêu cầu) ──
-export const KENH_MAC_DINH = ['Điện thoại', 'Zalo', 'Facebook', 'Khách đến cửa hàng', 'Tài xế nhận'] as const
+/** Kênh có sẵn — id cố định, rules chấp nhận cả khi Admin chưa mở danh mục Kênh bán.
+ * Admin đổi tên / ngưng được (bản ghi cùng id trong KenhBan ghi đè). GIỮ KHỚP firestore.rules. */
+export const KENH_MAC_DINH = [
+  { id: 'dienthoai', Ten: 'Điện thoại' },
+  { id: 'zalo', Ten: 'Zalo' },
+  { id: 'facebook', Ten: 'Facebook' },
+  { id: 'cuahang', Ten: 'Khách đến cửa hàng' },
+  { id: 'taixe', Ten: 'Tài xế nhận' },
+] as const
+export interface Kenh { id: string; Ten: string; TrangThai?: string }
+/** Danh sách kênh: mặc định + danh mục (cùng id thì danh mục thắng). `conDung` = bỏ kênh đã ngưng. */
+export function dsKenhBan(danhMuc: Kenh[], conDung = true): Kenh[] {
+  const m = new Map<string, Kenh>(KENH_MAC_DINH.map((k) => [k.id, { ...k }]))
+  for (const k of danhMuc) if (k.Ten) m.set(k.id, k)
+  return [...m.values()].filter((k) => !conDung || k.TrangThai !== 'Inactive')
+}
 export type PTTT = 'TienMat' | 'ChuyenKhoan' | 'GhiNo'
 export const TEN_PTTT: Record<PTTT, string> = { TienMat: 'Tiền mặt', ChuyenKhoan: 'Chuyển khoản', GhiNo: 'Ghi nợ' }
 export const DS_PTTT: PTTT[] = ['TienMat', 'ChuyenKhoan', 'GhiNo']
 
-/** Gợi ý kênh bán: mặc định + kênh đã dùng (gõ kênh mới = tạo mới). */
-export function goiYKenh(daDung: (string | null | undefined)[]): string[] {
-  const kq: string[] = [...KENH_MAC_DINH]
-  for (const k of daDung) {
-    const t = k?.trim()
-    if (t && !kq.some((x) => x.toLowerCase() === t.toLowerCase())) kq.push(t)
-  }
-  return kq
-}
 
 /** Cách khách THỰC trả theo đơn, đọc từ phiếu giao (khoản > 0). */
 export function ptttTheoDon(phieu: { DonId?: string | null; TT: { TienMat: number; ChuyenKhoan: number; GhiNo?: number } }[]): Record<string, PTTT[]> {

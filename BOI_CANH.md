@@ -879,3 +879,9 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Người nhận đặt: gõ tự do có gợi ý tên đã dùng (Sales không đọc được NguoiDung, không nới rules).
 - Lọc / cột "Thanh toán": đơn đã giao lấy THỰC TẾ từ phiếu giao; chưa giao lấy dự kiến (ghi "Dự kiến: …"). Tài xế thấy "💳 Khách hẹn trả".
 - Lọc cũ "Thanh toán" (đã trả đủ/thiếu) đổi tên thành "Tiền đã trả".
+
+## Kênh bán bắt buộc chọn từ danh sách (10/12/2026, Vicky chốt)
+- Danh mục `KenhBan` (Đơn hàng → Kênh bán, chỉ Admin sửa). 5 kênh có sẵn id cố định: dienthoai, zalo, facebook, cuahang, taixe — Admin mở màn lần đầu thì tự tạo bản ghi để đổi tên / ngưng được.
+- Đơn MỚI phải có KenhBanId hợp lệ (kênh có sẵn hoặc có trong KenhBan) + KenhBan (tên lúc lên đơn). Rules `kenhHopLe` ở create; đơn cũ huỷ / sửa không bị rules chặn, app bắt chọn kênh khi sửa.
+- Danh sách id có sẵn nằm ở 2 chỗ (src/lib/dsDon.ts KENH_MAC_DINH và firestore.rules) — kiemTraDsDon so khớp.
+- Lọc / cột theo id; tên hiện theo danh mục hiện tại (đổi tên thì đơn cũ đổi theo).
