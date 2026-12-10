@@ -80,7 +80,7 @@ function TheChuyen({ c, don, ...chung }: { c: CoId<Chuyen>; don: Map<string, CoI
   for (const t of phieuThu) { tong.tm += t.TienMat - t.TienHoanCoc; tong.ck += t.ChuyenKhoan }
   const soChuaGui = phieuGiao.filter((p) => p.chuaGui).length + phieuThu.filter((p) => p.chuaGui).length
   const xongGiao = (t: string) => { setTin(t); setMoGiao(null) }
-  const conDonChuaGiao = c.DonIds.filter((id) => !giaoTheoDon.has(id)).length
+  const conDonChuaGiao = c.DonIds.filter((id) => !giaoTheoDon.has(id) && don.get(id)?.TrangThai !== 'Huy').length
 
   function veKho() {
     if (!confirm(`Xong giao, về kho?\n\nTiền mặt phải nộp kế toán: ${dinhDangSo(tong.tm)}đ.\nSau khi bấm sẽ không ghi thêm phiếu giao cho chuyến này được.`)) return
@@ -149,7 +149,7 @@ function TheChuyen({ c, don, ...chung }: { c: CoId<Chuyen>; don: Map<string, CoI
         {dsDon.map((d) => {
           const pg = giaoTheoDon.get(d.id)
           return (
-            <li key={d.id} className={pg ? 'da-giao' : ''}>
+            <li key={d.id} className={pg || d.TrangThai === 'Huy' ? 'da-giao' : ''}>
               <span>
                 <strong>{d.TenKhach}</strong>
                 <small>📍 {d.DiaChi}</small>
@@ -157,13 +157,14 @@ function TheChuyen({ c, don, ...chung }: { c: CoId<Chuyen>; don: Map<string, CoI
                 <small>{tomTatDong(d.Dong)}</small>
                 {d.ThanhToanDuKien && <small>💳 Khách hẹn trả: <b>{TEN_PTTT[d.ThanhToanDuKien]}</b></small>}
                 {(d.GhiChuKhach || d.GhiChu) && <small>📝 {[d.GhiChuKhach, d.GhiChu].filter(Boolean).join(' · ')}</small>}
+                {!pg && d.TrangThai === 'Huy' && <small className="chu-loi">✖ Đơn đã huỷ{d.LyDoHuy ? `: ${d.LyDoHuy}` : ''} — không giao</small>}
                 {pg && (
                   <small className={pg.KhongGiao ? 'chu-loi' : 'chu-tot'}>
                     {pg.KhongGiao ? '✖ Không giao được' : `✔ Đã giao · thu ${dinhDangSo(pg.PhaiThu)}đ`}{pg.chuaGui && ' · ⏳ chưa gửi'}
                   </small>
                 )}
               </span>
-              {dangGiao && !pg && moGiao !== d.id && (
+              {dangGiao && !pg && d.TrangThai !== 'Huy' && moGiao !== d.id && (
                 <button className="nut-giao" onClick={() => { setMoGiao(d.id); setTin(null) }}>Giao</button>
               )}
               {moGiao === d.id && (

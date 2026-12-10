@@ -649,7 +649,10 @@ export const ketThucChuyen = onCall(async (req) => {
     const phieuSnap = await tx.get(db().collection("PhieuGiao").where("ChuyenId", "==", chuyenId));
     const phieu = phieuSnap.docs.map((x) => x.data() as PhieuTinh & { DonId: string | null });
     const coPhieu = new Set(phieu.map((p) => p.DonId).filter(Boolean));
-    const thieuPhieu = ((cd.DonIds ?? []) as string[]).filter((id) => !coPhieu.has(id));
+    // Đơn Admin đã huỷ (kẹt, chưa giao) không cần phiếu — hàng của nó còn trên xe, đếm về kho như hàng chưa giao.
+    const donChuyen = await Promise.all(((cd.DonIds ?? []) as string[]).map((id) => tx.get(db().collection("DonHang").doc(id))));
+    const daHuy = new Set(donChuyen.filter((d) => d.data()?.TrangThai === "Huy").map((d) => d.id));
+    const thieuPhieu = ((cd.DonIds ?? []) as string[]).filter((id) => !coPhieu.has(id) && !daHuy.has(id));
     if (thieuPhieu.length) throw new HttpsError("failed-precondition", `Còn ${thieuPhieu.length} đơn chưa có phiếu giao trên máy chủ (có thể máy tài xế chưa gửi). Nhờ tài xế mở app khi có mạng.`);
 
     // Phiếu thu nợ tài xế thu trên chuyến: tiền mặt (trừ hoàn cọc) vào số phải

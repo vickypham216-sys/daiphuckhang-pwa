@@ -499,6 +499,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, goiY,
 /** Huỷ một hoặc nhiều đơn: chung một lý do (chọn nhanh hoặc gõ). */
 const LY_DO_HUY = ['Khách huỷ', 'Lên trùng đơn', 'Lên nhầm', 'Hết hàng', 'Khách đổi ngày — lên đơn mới']
 function HopHuy({ ds, dong, xong }: { ds: CoId<Don>[]; dong: () => void; xong: (lyDo: string) => Promise<void> }) {
+  const daGan = ds.filter((d) => d.TrangThai === 'DaGan')
   const [lyDo, setLyDo] = useState('')
   const [ban, setBan] = useState(false)
   const tong = ds.reduce((t, d) => t + tongTien(d.Dong), 0)
@@ -514,6 +515,12 @@ function HopHuy({ ds, dong, xong }: { ds: CoId<Don>[]; dong: () => void; xong: (
           {ds.length > 8 && <li>… và {ds.length - 8} đơn nữa</li>}
         </ul>
         <p className="ghi-chu">Tổng {dinhDangSo(tong)}đ. Đơn huỷ vẫn giữ trong danh sách (lọc "Đã huỷ") và ghi nhật ký.</p>
+        {daGan.length > 0 && (
+          <p className="canh-bao">
+            ⚠ {daGan.length} đơn đã gán xe ({[...new Set(daGan.map((d) => d.XeGan ?? '?'))].join(', ')}) mà chưa có phiếu giao.
+            Hỏi tài xế trước: nếu hàng ĐÃ giao thì phải ghi phiếu giao (có tiền thu), KHÔNG huỷ — huỷ nhầm là mất doanh thu và công nợ khách.
+          </p>
+        )}
         <div className="dai-chip">
           {LY_DO_HUY.map((x) => (
             <button key={x} type="button" className={lyDo === x ? 'chip dang-chon' : 'chip'} onClick={() => setLyDo(x)}>{x}</button>
@@ -574,7 +581,7 @@ ${d.GhiChu ? `<p><b>Ghi chú:</b> ${thoat(d.GhiChu)}</p>` : ''}<p class="nho">Ng
 /** Chi tiết một đơn kiểu KiotViet (09/12/2026): thông tin giao · bảng hàng đặt/giao · tổng · nút. */
 function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep }: {
   d: CoId<Don>; daTra?: number; giao?: Record<string, number>; sp: Map<string, SPGia>; kh?: BanGhi
-  sua: () => void; huy: () => void; saoChep: () => void
+  sua: () => void; huy?: () => void; saoChep: () => void
 }) {
   const dong = dongChiTiet(d, sp, giao)
   const tongSL = dong.reduce((s, r) => s + r.x.SoLuong, 0)
@@ -644,7 +651,7 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep }: {
       </dl>
       <div className="ctd-nut">
         <div>
-          {d.TrangThai === 'Moi' && <button className="nut-vien nut-nguy-vien" onClick={huy}>Huỷ đơn</button>}
+          {huy && <button className="nut-vien nut-nguy-vien" onClick={huy}>Huỷ đơn</button>}
           <button className="nut-vien" onClick={saoChep}>Sao chép</button>
           <button className="nut-vien" onClick={xuat}>Xuất file</button>
         </div>
@@ -723,6 +730,7 @@ function docCot(): string[] {
 
 export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi: string; duocGan: boolean }) {
   const homNay = ngayVN()
+  const { laAdmin } = useQuyen()
   const [ky, setKy] = useState<KyDon>('gan')
   const [tuChon, setTuChon] = useState(homNay)
   const [denChon, setDenChon] = useState(ngayVN(1))
@@ -846,12 +854,17 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
       </div>
     )
 
-  const huyDuoc = (d: Don) => d.TrangThai === 'Moi'
+  // Đơn đã gán xe kẹt (ngày giao đã qua, chưa có phiếu giao): chỉ Admin huỷ được — rules kiểm lại chuyến.
+  const coPhieu = new Set((phieu ?? []).map((p) => p.DonId).filter(Boolean))
+  const ketXe = (d: CoId<Don>) => d.TrangThai === 'DaGan' && d.NgayGiao < homNay && !coPhieu.has(d.id)
+  const huyDuoc = (d: CoId<Don>) => d.TrangThai === 'Moi' || (laAdmin && ketXe(d))
   const dangChon = hien.filter((d) => chon.has(d.id) && huyDuoc(d))
   const choChon = hien.filter(huyDuoc)
   const chonHet = choChon.length > 0 && choChon.every((d) => chon.has(d.id))
   const doiChon = (id: string) => setChon((c) => { const m = new Set(c); if (m.has(id)) m.delete(id); else m.add(id); return m })
-  const lyDoKhongChon = (d: Don) => d.TrangThai === 'DaGan' ? 'Đơn đã gán xe — bỏ khỏi chuyến ở Điều phối rồi mới huỷ' : 'Đơn đã xong, không huỷ được'
+  const lyDoKhongChon = (d: CoId<Don>) => d.TrangThai !== 'DaGan' ? 'Đơn đã xong, không huỷ được'
+    : ketXe(d) ? 'Đơn gán xe đã quá ngày giao — chỉ Admin huỷ được'
+    : 'Đơn đã gán xe — bỏ khỏi chuyến ở Điều phối rồi mới huỷ'
   const oChon = (d: CoId<Don>) => (
     <input type="checkbox" className="dh-o-chon" checked={chon.has(d.id) && huyDuoc(d)} disabled={!huyDuoc(d)}
       title={huyDuoc(d) ? 'Chọn đơn' : lyDoKhongChon(d)} aria-label={`Chọn đơn ${d.MaDon ?? d.TenKhach}`}
@@ -861,7 +874,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     ? <span className="nhan-tt tt-KhongGiao">Quá hạn · {TEN_TRANG_THAI_DON[d.TrangThai]}</span>
     : <span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span>
   const chiTiet = (d: DongDS) => <ChiTietDon d={d} daTra={daTra[d.id]} giao={giao[d.id]} sp={spMap} kh={d.kh}
-    sua={() => { setChep(false); setForm(d); setTin(null) }} huy={() => huyDon(d)} saoChep={() => { setChep(true); setForm(d); setTin(null) }} />
+    sua={() => { setChep(false); setForm(d); setTin(null) }} huy={huyDuoc(d) ? () => huyDon(d) : undefined} saoChep={() => { setChep(true); setForm(d); setTin(null) }} />
   const cotHien = COT_DON.filter((c) => cot.includes(c.ma))
   const ngCanh: NgCanh = { daTra, homNay, sp: spMap, pttt: ptttDon, kenh: kenhTen }
   const doiCot = (m: string) => {
@@ -1017,7 +1030,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
           <div className="bang-cuon chi-may-tinh">
             <table className="bang-bc dh-tb">
               <thead><tr><th className="c-chon"><input type="checkbox" className="dh-o-chon" checked={chonHet} disabled={!choChon.length}
-                aria-label="Chọn tất cả đơn huỷ được" title={choChon.length ? `Chọn tất cả ${choChon.length} đơn chưa gán xe đang hiện` : 'Không có đơn nào huỷ được'}
+                aria-label="Chọn tất cả đơn huỷ được" title={choChon.length ? `Chọn tất cả ${choChon.length} đơn huỷ được đang hiện` : 'Không có đơn nào huỷ được'}
                 onChange={() => setChon(chonHet ? new Set() : new Set(choChon.map((d) => d.id)))} /></th>{cotHien.map((c) => <th key={c.ma} className={(c.so ? 'so ' : '') + 'c-' + c.ma}>{c.ten}</th>)}</tr></thead>
               <tbody>
                 <tr className="hh-tong">
@@ -1047,7 +1060,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
           <div className="chi-dien-thoai">
             <label className="hh-chon dh-chon-het">
               <input type="checkbox" checked={chonHet} onChange={() => setChon(chonHet ? new Set() : new Set(choChon.map((d) => d.id)))} />
-              <span>Chọn tất cả {choChon.length} đơn chưa gán xe</span>
+              <span>Chọn tất cả {choChon.length} đơn huỷ được</span>
             </label>
           </div>
         )}
