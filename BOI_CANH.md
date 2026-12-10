@@ -999,3 +999,8 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - `datTonVe0` thêm tuỳ chọn `NoVoNCC: true` (ô tick trong hộp "Đưa toàn bộ tồn về 0", mặc định bật): gộp mọi tài liệu `NoVoNCC` theo NCC, ghi `{ncc}__VO.SoVo = 0`, xoá tài liệu cũ, ghi nhật ký `NoVoNCC` "Đưa nợ vỏ NCC về 0" kèm lý do. Nợ tiền NCC không đổi.
 - Callable mới `datNoVoNCC {NCCId, SoVo (nguyên, âm = NCC nợ mình), LyDo}` — chỉ Admin (quyền `trancc` + vai trò Admin). Ghi đè số nợ vỏ của 1 NCC + nhật ký. UI: Công nợ NCC → bấm NCC → nút "Nợ vỏ: …".
 - Dùng: bắt đầu dùng thật → đưa về 0 → nhập số vỏ thật theo biên bản đối chiếu với NCC.
+
+## 11/12/2026 — Đưa tồn về 0: đóng luôn chuyến thử còn treo
+- Vicky bấm "Đưa về 0" bị chặn vì còn chuyến 60K-726.61 (25/11, dữ liệu thử) đang chạy.
+- `datTonVe0` thêm `DongChuyen: true`: các chuyến DaXuatKho/DangGiao/VeKho → `HoanThanh`, đánh dấu `DongKhiVe0: true`, `DongLyDo`; KHÔNG đối soát (không DoiSoatChuyen, không tiền phải nộp); đơn trên chuyến giữ nguyên; nhật ký "Đóng chuyến khi đưa tồn về 0".
+- UI: ô tick "Đóng luôn các chuyến đang chạy" chỉ hiện sau khi máy chủ báo còn chuyến chạy.
