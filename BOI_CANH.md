@@ -985,3 +985,12 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - Callable `tuHuyChuyen({ChuyenIds})`: chuyến `LapKeHoach`, có đơn, MỌI đơn `Huy`, chưa có phiếu giao (`chuyenNenTuHuy`, xuatLogic, có test) → `TrangThai: 'Huy'`, `LyDoHuy: 'Tự huỷ: mọi đơn của chuyến đã huỷ'`, ghi nhật ký. Điều kiện thuần dữ liệu nên nhân viên nào gọi cũng được (tài khoản phải đang hoạt động).
 - Đặt hàng: `huyNhieu` gọi sau khi huỷ xong; lỗi thì bỏ qua (không chặn huỷ đơn). Tin báo "Đã tự huỷ N chuyến không còn đơn nào."
 - KHÔNG tự huỷ: chuyến đã xuất kho / đang giao / về kho (hàng đã rời kho → tài xế "Xong giao, về kho", kho chốt); chuyến rỗng do điều phối bỏ đơn (điều phối có thể gán đơn khác). Chuyến cũ đã kẹt từ trước không tự đổi — chỉ áp dụng từ lần huỷ đơn kế tiếp.
+
+## 10/12/2026 — Bỏ kênh bán, bỏ "người nhận đặt", làm lại form tạo đơn
+- **Bỏ Kênh bán**: không còn ở form, danh sách đơn (cột + bộ lọc), cột Hoá đơn, menu "Kênh bán" và route `kenhban`. Rules `DonHang` create bỏ `kenhHopLe` (chỉ bỏ trường bắt buộc, không nới quyền). Dữ liệu kênh của đơn cũ vẫn giữ trong DB (`donHopLe` vẫn chấp nhận) nhưng không hiển thị nữa.
+- **Bỏ "Người nhận đặt"**: người tạo lấy từ tài khoản đăng nhập (`TenNguoiTao`), hiện trong khung tổng.
+- **Form tạo đơn mới (2 cột ≥960px, 1 cột trên điện thoại)**:
+  - Trái: khách + dòng "Đang nợ Xđ · N vỏ"; "Đơn gần nhất … [↻ Lặp lại đơn này]" (chép hàng + đơn giá đơn không huỷ gần nhất); ô tìm sản phẩm ở đầu khối hàng, mỗi dòng hiện thành tiền.
+  - Phải (dính khi cuộn): chip ngày giao Hôm nay/Ngày mai/Ngày kia + ô ngày; xe giao; chip thanh toán dự kiến; ghi chú; tổng (số mặt hàng, tổng SL, khách cần trả, người tạo); nút Tạo đơn / "Tạo & lên đơn khác" / Huỷ.
+  - Điện thoại: thanh tổng + nút Tạo đơn dính đáy màn hình.
+  - Ctrl/⌘+Enter để lưu. "Tạo & lên đơn khác" mở form trống mới kèm thông báo đơn vừa tạo.

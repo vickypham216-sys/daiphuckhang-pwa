@@ -1196,3 +1196,44 @@ button.app-thuong-hieu:hover { filter: none; }
   .tn-hd-dong > span:nth-child(3) { grid-area: o; }
   .tn-hd-tieu { grid-template-areas: "ten ten" "con o"; }
 }
+
+/* ── Form tạo đơn 2 cột (10/12/2026): trái khách + hàng, phải ngày/xe/thanh toán + tổng ── */
+.fd { display: grid; gap: 12px; }
+.fd-dau { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.fd-dau h2 { margin: 0; }
+.fd-dong { width: auto; min-height: 36px; padding: 4px 10px; font-size: 1.1rem; color: var(--chu-phu); }
+.fd-luoi { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.fd-chinh, .fd-ben { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.fd-khoi { display: grid; gap: 8px; border: 1px solid var(--vien-nhat); border-radius: var(--bo-o); padding: 12px; background: var(--the); }
+.fd-tieu { margin: 0; font-size: 1rem; }
+.fd-nhan { font-size: 0.9rem; font-weight: 600; color: var(--chu); }
+.fd .dai-chip { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd .dai-chip .chip { width: auto; min-height: 36px; }
+.fd-no { color: var(--loi) !important; font-weight: 600; }
+.fd-lap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: var(--nhat, var(--vien-nhat)); border-radius: var(--bo-o); font-size: 0.88rem; }
+.fd-lap span { min-width: 0; flex: 1 1 220px; }
+.fd-lap .nut-vien { width: auto; min-height: 36px; }
+.fd .bang-sp { margin: 0; }
+.fd-tong > div { display: flex; justify-content: space-between; gap: 8px; }
+.fd-tong-tien { border-top: 1px solid var(--vien-nhat); padding-top: 8px; font-size: 1.05rem; }
+.fd-tong-tien b { font-size: 1.35rem; color: var(--chinh); }
+.fd-nut { display: grid; gap: 8px; }
+@media (min-width: 960px) {
+  .fd-luoi { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+  .fd-ben { position: sticky; top: 12px; }
+}
+@media (max-width: 959px) {
+  /* Điện thoại / máy nhỏ: thanh tổng + nút Tạo đơn dính đáy màn hình. */
+  .fd-nut { position: sticky; bottom: calc(var(--cao-tabbar, 64px) + 8px); z-index: 5; background: var(--the); padding: 8px; border: 1px solid var(--vien); border-radius: var(--bo-o); box-shadow: 0 -4px 14px rgba(15, 29, 69, 0.08); grid-template-columns: 1fr 1fr; }
+  .fd-nut > button:first-child { grid-column: 1 / -1; }
+}
+.fd-nut-tong { display: none; }
+@media (max-width: 959px) {
+  .fd-nut { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .fd-nut-tong { display: block; grid-column: 1 / -1; text-align: center; font-size: 0.9rem; }
+  .fd-nut-tong b { color: var(--chinh); font-size: 1.05rem; }
+  .fd-nut > button:nth-child(2) { grid-column: 1 / -1; }
+  .fd-nut > button:first-child { grid-column: auto; }
+}
+@media (min-width: 900px) and (max-width: 959px) { .fd-nut { bottom: 8px; } }
+.man-fd { max-width: 1240px; }
