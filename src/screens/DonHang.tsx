@@ -922,49 +922,73 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
 
   return (
     <div className="man man-rong dh2">
-      {/* Thanh công cụ: tìm + ngày giao + bộ lọc + thao tác — một hàng (máy tính), hai hàng (điện thoại). */}
+      {/* Cột lọc trái kiểu KiotViet — gọn: chữ nhỏ, nhóm thu gọn được, dính & tự cuộn riêng (máy tính).
+          Điện thoại: cùng nội dung, mở thành bảng trượt từ dưới qua nút "Bộ lọc". */}
+      {moLoc && <div className="dh2-loc-nen chi-dien-thoai" onClick={() => setMoLoc(false)} />}
+      <aside className={'dh2-trai' + (moLoc ? ' mo' : '')} aria-label="Bộ lọc đơn hàng">
+        <div className="dh2-trai-dau chi-dien-thoai">
+          <b>Bộ lọc</b>
+          <button className="hop-dong" onClick={() => setMoLoc(false)} aria-label="Đóng">✕</button>
+        </div>
+        <details className="dh2-nhom" open>
+          <summary>Ngày giao</summary>
+          <select value={ky} onChange={(e) => setKy(e.target.value as KyDon)} aria-label="Ngày giao">
+            {KY_DON.map(([m, ten]) => <option key={m} value={m}>{ten}</option>)}
+          </select>
+          {ky === 'tuychon' && (
+            <div className="dh2-ngay">
+              <input type="date" value={tuChon} onChange={(e) => e.target.value && setTuChon(e.target.value)} aria-label="Từ ngày" />
+              <input type="date" value={denChon} onChange={(e) => e.target.value && setDenChon(e.target.value)} aria-label="Đến ngày" />
+            </div>
+          )}
+        </details>
+        <details className="dh2-nhom" open>
+          <summary>Trạng thái</summary>
+          {TT_DON.map((t) => (
+            <label key={t} className="dh2-o-tt">
+              <input type="checkbox" checked={trangThai.includes(t)} onChange={() => doiTT(t)} />
+              <span>{TEN_TRANG_THAI_DON[t]}</span><em>{demTT(t)}</em>
+            </label>
+          ))}
+          {(soQuaHan > 0 || chiQuaHan) && (
+            <label className="dh2-o-tt dh2-o-do">
+              <input type="checkbox" checked={chiQuaHan} onChange={() => setChiQuaHan(!chiQuaHan)} />
+              <span>⚠ Chỉ đơn quá hạn</span><em>{tatCa.filter((d) => quaHan(d, homNay)).length}</em>
+            </label>
+          )}
+        </details>
+        <details className="dh2-nhom" open>
+          <summary>Lọc thêm{soLocPhu ? ` (${soLocPhu})` : ''}</summary>
+          {dsNguoiTao.length > 1 && chon1('Người tạo', nguoiTao, setNguoiTao, dsNguoiTao.map((n) => [n, n]))}
+          {dsNguoiNhan.length > 1 && chon1('Người nhận đặt', nguoiNhanLoc, setNguoiNhanLoc, dsNguoiNhan.map((n) => [n, n]))}
+          {chon1('Kênh bán', kenhLoc, setKenhLoc, [['-', 'Chưa ghi kênh (đơn cũ)'], ...kenhTatCa.map((k): [string, string] => [k.id, k.Ten + (k.TrangThai === 'Inactive' ? ' (đã ngưng)' : '')])])}
+          {chon1('Thanh toán', ptttLoc, (v) => setPtttLoc(v as PTTT | ''), DS_PTTT.map((k): [string, string] => [k, TEN_PTTT[k]]))}
+          {chon1('Tiền đã trả', locTra, (v) => setLocTra(v as LocTra), (Object.keys(TEN_LOC_TRA) as LocTra[]).filter(Boolean).map((k): [string, string] => [k, TEN_LOC_TRA[k]]))}
+          {chon1('Xe giao', xeLoc, setXeLoc, [['-', 'Chưa gán xe'], ...dsXe.map((n): [string, string] => [n, n])])}
+          {dsKhuVuc.length > 0 && chon1('Khu vực', khuVuc, setKhuVuc, dsKhuVuc.map((n) => [n, n]))}
+          {soLocPhu > 0 && <button className="nut-chu dh2-bo-loc" onClick={boLocPhu}>Bỏ lọc thêm</button>}
+        </details>
+        <div className="dh2-trai-cuoi chi-dien-thoai">
+          <button className="dh-nho" onClick={() => setMoLoc(false)}>Xem {hien.length} đơn</button>
+        </div>
+      </aside>
+
+      <div className="dh2-phai">
+      {/* Thanh thao tác: tìm + Huỷ đơn + Xuất + Cột + Đặt hàng — một hàng. */}
       <section className="the the-rong dh2-dau">
         <div className="dh2-hang">
           <label className="dh2-tim">
             <span className="an-chu">Tìm đơn</span>
             <input type="search" placeholder="Tìm mã đơn, mã KH, tên khách, SĐT" value={tim} onChange={(e) => setTim(e.target.value)} />
           </label>
-          <label className="dh2-ky">
-            <span className="an-chu">Ngày giao</span>
-            <select value={ky} onChange={(e) => setKy(e.target.value as KyDon)} title="Ngày giao">
-              {KY_DON.map(([m, ten]) => <option key={m} value={m}>Giao: {ten}</option>)}
-            </select>
-          </label>
-          <div className="dh2-loc">
-            <button className={'nut-vien dh-nho' + (soLocPhu ? ' dang-loc' : '')} aria-expanded={moLoc} onClick={() => setMoLoc(!moLoc)}>
-              Bộ lọc{soLocPhu ? ` (${soLocPhu})` : ''} ▾
-            </button>
-            {moLoc && (
-              <>
-                <div className="dh2-loc-nen" onClick={() => setMoLoc(false)} />
-                <div className="dh2-loc-tha" role="dialog" aria-label="Bộ lọc">
-                  <div className="dh2-loc-luoi">
-                    {dsNguoiTao.length > 1 && chon1('Người tạo', nguoiTao, setNguoiTao, dsNguoiTao.map((n) => [n, n]))}
-                    {dsNguoiNhan.length > 1 && chon1('Người nhận đặt', nguoiNhanLoc, setNguoiNhanLoc, dsNguoiNhan.map((n) => [n, n]))}
-                    {chon1('Kênh bán', kenhLoc, setKenhLoc, [['-', 'Chưa ghi kênh (đơn cũ)'], ...kenhTatCa.map((k): [string, string] => [k.id, k.Ten + (k.TrangThai === 'Inactive' ? ' (đã ngưng)' : '')])])}
-                    {chon1('Phương thức thanh toán', ptttLoc, (v) => setPtttLoc(v as PTTT | ''), DS_PTTT.map((k): [string, string] => [k, TEN_PTTT[k]]))}
-                    {chon1('Tiền đã trả', locTra, (v) => setLocTra(v as LocTra), (Object.keys(TEN_LOC_TRA) as LocTra[]).filter(Boolean).map((k): [string, string] => [k, TEN_LOC_TRA[k]]))}
-                    {chon1('Xe giao', xeLoc, setXeLoc, [['-', 'Chưa gán xe'], ...dsXe.map((n): [string, string] => [n, n])])}
-                    {dsKhuVuc.length > 0 && chon1('Khu vực', khuVuc, setKhuVuc, dsKhuVuc.map((n) => [n, n]))}
-                  </div>
-                  <div className="dh-cot-nut">
-                    <button className="nut-vien dh-nho" onClick={boLocPhu} disabled={!soLocPhu}>Bỏ lọc</button>
-                    <button className="dh-nho" onClick={() => setMoLoc(false)}>Xong</button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
           <div className="dh2-nut">
-            {!cheDoHuy && <button className="nut-vien dh-nho nut-nguy-vien" onClick={batHuy} title="Chọn nhiều đơn để huỷ">Huỷ đơn</button>}
+            <button className={'nut-vien dh-nho chi-dien-thoai' + (soLocPhu || chiQuaHan ? ' dang-loc' : '')} onClick={() => setMoLoc(true)}>
+              Bộ lọc{soLocPhu + (chiQuaHan ? 1 : 0) ? ` (${soLocPhu + (chiQuaHan ? 1 : 0)})` : ''}
+            </button>
+            {!cheDoHuy && <button className="nut-vien dh-nho nut-nguy-vien" onClick={batHuy} title="Chọn nhiều đơn để huỷ">Huỷ<span className="an-dt"> đơn</span></button>}
             <button className="nut-vien dh-nho chi-may-tinh-flex" onClick={xuatDs} disabled={!hien.length}>Xuất file</button>
             <div className="dh-cot">
-              <button className="nut-vien dh-nho" aria-expanded={moCot} aria-haspopup="true" onClick={() => setMoCot(!moCot)} title="Chọn dữ liệu hiển thị">☷ Cột ({cot.length})</button>
+              <button className="nut-vien dh-nho" aria-expanded={moCot} aria-haspopup="true" onClick={() => setMoCot(!moCot)} title="Chọn dữ liệu hiển thị">☷<span className="an-dt"> Cột</span> ({cot.length})</button>
               {moCot && (
                 <div className="dh-cot-tha" role="group" aria-label="Chọn cột hiển thị">
                   <p className="dh-cot-goi-y">Chọn dữ liệu muốn xem. Máy này sẽ nhớ lựa chọn.</p>
@@ -984,24 +1008,6 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
             </div>
             <button className="dh-tao" onClick={() => { setChep(false); setForm('moi'); setTin(null) }}>+ Đặt hàng</button>
           </div>
-        </div>
-        {ky === 'tuychon' && (
-          <div className="dh2-ngay">
-            <input type="date" value={tuChon} onChange={(e) => e.target.value && setTuChon(e.target.value)} aria-label="Từ ngày" />
-            <span>→</span>
-            <input type="date" value={denChon} onChange={(e) => e.target.value && setDenChon(e.target.value)} aria-label="Đến ngày" />
-          </div>
-        )}
-        {/* Trạng thái: chip bật / tắt có đếm. Quá hạn: chip đỏ lọc nhanh. */}
-        <div className="dh2-chip">
-          {soQuaHan > 0 || chiQuaHan ? (
-            <button className={'chip chip-do' + (chiQuaHan ? ' dang-chon' : '')} aria-pressed={chiQuaHan} onClick={() => setChiQuaHan(!chiQuaHan)}>⚠ Quá hạn {tatCa.filter((d) => quaHan(d, homNay)).length}</button>
-          ) : null}
-          {TT_DON.map((t) => (
-            <button key={t} className={'chip' + (trangThai.includes(t) ? ' dang-chon' : '')} aria-pressed={trangThai.includes(t)} onClick={() => doiTT(t)}>
-              {TEN_TRANG_THAI_DON[t]} <b>{demTT(t)}</b>
-            </button>
-          ))}
         </div>
       </section>
 
@@ -1072,6 +1078,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
         </ul>
       </section>
 
+      </div>
       {/* Chi tiết đơn: ngăn bên phải (máy tính) / toàn màn (điện thoại) — không đẩy danh sách xuống. */}
       {dangMo && !cheDoHuy && (
         <div className="dh2-ngan-nen" onMouseDown={(e) => e.target === e.currentTarget && setMo(null)}>
