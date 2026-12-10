@@ -25,7 +25,7 @@ import { Icon } from '../components/BieuTuong'
 import { useNghe } from '../lib/nghe'
 import { taiXlsx } from '../lib/xuatExcel'
 import { laLoiMatMang, taoCoMa } from '../lib/maSo'
-import { CHUA_GIAO, daTraTheoDon, giaoTheoDon, gopDon, locDon, quaHan, soNgayCho, type KyDon } from '../lib/dsDon'
+import { CHUA_GIAO, TEN_LOC_TRA, khopTra, type LocTra, daTraTheoDon, giaoTheoDon, gopDon, locDon, quaHan, soNgayCho, type KyDon } from '../lib/dsDon'
 
 type CoId<T> = T & { id: string }
 
@@ -619,6 +619,8 @@ const COT_DON: CotDon[] = [
   { ma: 'phuongXa', ten: 'Phường/Xã', gt: (d) => String(d.kh?.PhuongXa ?? ''), xuat: (d) => String(d.kh?.PhuongXa ?? '') },
   { ma: 'xe', ten: 'Xe', gt: (d) => d.XeGan ?? (d.XeDuKien && d.TrangThai === 'Moi' ? <small>dự kiến {d.XeDuKien.BienSo}</small> : ''), xuat: (d) => d.XeGan ?? '' },
   { ma: 'nguoiTao', ten: 'Người tạo', gt: (d) => d.TenNguoiTao, xuat: (d) => d.TenNguoiTao },
+  { ma: 'hang', ten: 'Hàng đặt', gt: (d) => tomTatDong(d.Dong), xuat: (d) => tomTatDong(d.Dong) },
+  { ma: 'soLuong', ten: 'Tổng số lượng', so: true, gt: (d) => dinhDangSo(d.Dong.reduce((t, x) => t + x.SoLuong, 0)), xuat: (d) => d.Dong.reduce((t, x) => t + x.SoLuong, 0) },
   { ma: 'ghiChu', ten: 'Ghi chú', gt: (d) => d.GhiChu ?? '', xuat: (d) => d.GhiChu ?? '' },
   { ma: 'tongHang', ten: 'Tổng tiền hàng', so: true, gt: (d, x) => dinhDangSo(tongNiemYet(d, x.sp)), xuat: (d, x) => tongNiemYet(d, x.sp) },
   { ma: 'giamGia', ten: 'Giảm giá', so: true, gt: (d, x) => dinhDangSo(tongNiemYet(d, x.sp) - tongTien(d.Dong)), xuat: (d, x) => tongNiemYet(d, x.sp) - tongTien(d.Dong) },
@@ -645,6 +647,9 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const [trangThai, setTrangThai] = useState<string[]>(['Moi', 'DaGan', 'DaGiao', 'KhongGiao'])
   const [tim, setTim] = useState('')
   const [nguoiTao, setNguoiTao] = useState('')
+  const [khuVuc, setKhuVuc] = useState('')
+  const [xeLoc, setXeLoc] = useState('')
+  const [locTra, setLocTra] = useState<LocTra>('')
   const [moLoc, setMoLoc] = useState(false)
   const [form, setForm] = useState<'moi' | CoId<Don> | null>(null)
   const [chep, setChep] = useState(false)
@@ -679,7 +684,15 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     return { ...d, kh, MaKH: kh?.MaKH ? String(kh.MaKH) : null }
   }), [choGiao, trongKy, khMap])
   const dsNguoiTao = [...new Set(tatCa.map((d) => d.TenNguoiTao))].sort((a, b) => a.localeCompare(b, 'vi'))
-  const hien = locDon(tatCa, { tu, den, giuChuaGiao: ky === 'gan', trangThai, tim, nguoiTao }, homNay)
+  const dsKhuVuc = [...new Set(tatCa.map((d) => String(d.kh?.KhuVuc ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
+  const dsXe = [...new Set(tatCa.map((d) => d.XeGan ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
+  const hien = locDon(tatCa, { tu, den, giuChuaGiao: ky === 'gan', trangThai, tim, nguoiTao }, homNay).filter(
+    (d) =>
+      (!khuVuc || String(d.kh?.KhuVuc ?? '') === khuVuc) &&
+      (!xeLoc || (xeLoc === '-' ? !d.XeGan : d.XeGan === xeLoc)) &&
+      khopTra(tongTien(d.Dong), daTra[d.id], locTra),
+  )
+  const coLocPhu = nguoiTao || khuVuc || xeLoc || locTra
   const daTai = choGiao != null && trongKy != null
   const conHieuLuc = hien.filter((d) => d.TrangThai !== 'Huy')
   const tongCan = conHieuLuc.reduce((s, d) => s + tongTien(d.Dong), 0)
@@ -740,6 +753,10 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     setCot(moi)
     try { localStorage.setItem(KHOA_COT, JSON.stringify(moi)) } catch { /* không lưu được thì thôi */ }
   }
+  const datCot = (moi: string[]) => {
+    setCot(moi)
+    try { localStorage.setItem(KHOA_COT, JSON.stringify(moi)) } catch { /* không lưu được thì thôi */ }
+  }
   const xuatDs = () => taiXlsx(`dat-hang-${homNay}.xlsx`, 'Đặt hàng', cotHien.map((c) => c.ten), hien.map((d) => cotHien.map((c) => c.xuat?.(d, ngCanh) ?? '')))
 
   return (
@@ -787,6 +804,30 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
             </select>
           </section>
         )}
+        <section className="the the-rong">
+          <h3>Thanh toán</h3>
+          <select value={locTra} onChange={(e) => setLocTra(e.target.value as LocTra)} aria-label="Thanh toán">
+            {(Object.keys(TEN_LOC_TRA) as LocTra[]).map((k) => <option key={k} value={k}>{TEN_LOC_TRA[k]}</option>)}
+          </select>
+        </section>
+        {dsKhuVuc.length > 0 && (
+          <section className="the the-rong">
+            <h3>Khu vực</h3>
+            <select value={khuVuc} onChange={(e) => setKhuVuc(e.target.value)} aria-label="Khu vực">
+              <option value="">Tất cả</option>
+              {dsKhuVuc.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </section>
+        )}
+        <section className="the the-rong">
+          <h3>Xe giao</h3>
+          <select value={xeLoc} onChange={(e) => setXeLoc(e.target.value)} aria-label="Xe giao">
+            <option value="">Tất cả</option>
+            <option value="-">Chưa gán xe</option>
+            {dsXe.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </section>
+        {coLocPhu && <button className="nut-vien" onClick={() => { setNguoiTao(''); setKhuVuc(''); setXeLoc(''); setLocTra('') }}>Bỏ lọc</button>}
       </aside>
 
       <section className="the the-rong hh-bang">
@@ -795,16 +836,22 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
           <div className="dh-nut-dau">
             <button className="dh-tao" onClick={() => { setChep(false); setForm('moi'); setTin(null) }}>+ Đặt hàng</button>
             <button className="nut-vien dh-nho chi-may-tinh-flex" onClick={xuatDs} disabled={!hien.length}>Xuất file</button>
-            <div className="dh-cot chi-may-tinh-flex">
-              <button className="nut-vien dh-nho" aria-expanded={moCot} aria-haspopup="true" onClick={() => setMoCot(!moCot)} title="Chọn cột hiển thị">☰ Cột</button>
+            <div className="dh-cot">
+              <button className="nut-vien dh-nho" aria-expanded={moCot} aria-haspopup="true" onClick={() => setMoCot(!moCot)} title="Chọn dữ liệu hiển thị">☷ Cột hiển thị ({cot.length})</button>
               {moCot && (
                 <div className="dh-cot-tha" role="group" aria-label="Chọn cột hiển thị">
+                  <p className="dh-cot-goi-y">Chọn dữ liệu muốn xem. Máy này sẽ nhớ lựa chọn.</p>
                   {COT_DON.map((c) => (
                     <label key={c.ma} className="hh-chon">
                       <input type="checkbox" checked={cot.includes(c.ma)} onChange={() => doiCot(c.ma)} />
                       <span>{c.ten}</span>
                     </label>
                   ))}
+                  <div className="dh-cot-nut">
+                    <button type="button" className="nut-vien dh-nho" onClick={() => datCot(COT_DON.map((c) => c.ma))}>Chọn tất cả</button>
+                    <button type="button" className="nut-vien dh-nho" onClick={() => datCot(COT_DON.filter((c) => c.macDinh).map((c) => c.ma))}>Về mặc định</button>
+                    <button type="button" className="dh-nho" onClick={() => setMoCot(false)}>Xong</button>
+                  </div>
                 </div>
               )}
             </div>
@@ -849,8 +896,12 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
               <button className="dong-nv-dau" onClick={() => setMo(mo === d.id ? null : d.id)} aria-expanded={mo === d.id}>
                 <span>
                   <strong>{d.TenKhach}</strong>
-                  {d.MaDon && <small>{d.MaDon}{d.MaKH ? ` · ${d.MaKH}` : ''}</small>}
-                  <small>Giao {hienNgay(d.NgayGiao)} · {tomTatDong(d.Dong)} · {dinhDangSo(tongTien(d.Dong))}đ</small>
+                  <small className="dh-the-cot">
+                    {cotHien.filter((c) => c.ma !== 'khach' && c.ma !== 'trangThai').map((c) => {
+                      const v = c.xuat?.(d, ngCanh)
+                      return v === '' || v == null ? null : <span key={c.ma}>{c.ten}: <b>{typeof v === 'number' ? dinhDangSo(v) : c.ma === 'ngayGiao' ? hienNgay(String(v)) : v}</b></span>
+                    })}
+                  </small>
                   {d.XeGan && <small>🚚 {d.XeGan}</small>}
                   {!d.XeGan && d.XeDuKien && d.TrangThai === 'Moi' && <small>🚚 Dự kiến xe {d.XeDuKien.BienSo}</small>}
                 </span>

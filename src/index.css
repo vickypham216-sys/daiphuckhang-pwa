@@ -953,3 +953,14 @@ button.app-thuong-hieu:hover { filter: none; }
 @media (max-width: 899px) { .hd-ds .hh-loc .the:nth-child(n+4) { display: block; } }
 .hd-ds .dong-nv-dau .the-cot { display: grid !important; gap: 1px; }
 .hd-ds .dong-nv-dau .the-cot > span { display: block; }
+
+/* Đặt hàng: chọn dữ liệu hiển thị — cả điện thoại (10/12/2026). */
+.dh-cot-goi-y { grid-column: 1 / -1; margin: 0 0 6px; font-size: 0.8rem; color: var(--chu-phu); }
+.dh-cot-nut { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--vien); padding-top: 10px; margin-top: 6px; }
+.dh .hh-loc select { width: 100%; }
+.dh-the-cot { display: grid !important; gap: 1px; }
+.dh-the-cot > span { display: block; }
+@media (max-width: 699px) {
+  .dh-cot-tha { position: fixed; left: 12px; right: 12px; top: 80px; max-height: calc(100dvh - 160px); overflow-y: auto; grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 899px) { .dh .hh-loc .the:nth-child(n+4) { display: block; } }

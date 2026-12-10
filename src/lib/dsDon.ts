@@ -59,3 +59,16 @@ export function soNgayCho(taoNgay: string | null, trangThai: string, homNay: str
   if (!taoNgay || !chuaGiao(trangThai)) return null
   return Math.max(0, Math.round((Date.parse(homNay + 'T00:00:00Z') - Date.parse(taoNgay + 'T00:00:00Z')) / 86_400_000))
 }
+
+export type LocTra = '' | 'chua' | 'thieu' | 'du'
+export const TEN_LOC_TRA: Record<LocTra, string> = { '': 'Tất cả', chua: 'Chưa trả đồng nào', thieu: 'Trả thiếu', du: 'Đã trả đủ' }
+/** Lọc theo tiền khách đã trả (từ phiếu giao). Đơn chưa giao có daTra = undefined → "chưa trả". */
+export function khopTra(canTra: number, daTra: number | undefined, loc: LocTra): boolean {
+  const t = daTra ?? 0
+  switch (loc) {
+    case '': return true
+    case 'chua': return t <= 0
+    case 'thieu': return t > 0 && t < canTra
+    case 'du': return t >= canTra && t > 0
+  }
+}
