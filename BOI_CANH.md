@@ -897,3 +897,9 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Chốt chuyến (functions) bỏ qua đơn đã huỷ khi kiểm "thiếu phiếu" → chuyến kẹt chốt được; hàng của đơn huỷ còn trên xe, đếm về kho.
 - Màn tài xế: đơn huỷ hiện "✖ Đơn đã huỷ — không giao", không có nút Giao, không tính vào số đơn chưa giao.
 - Đã thử rules: Admin huỷ đơn chuyến hôm qua chưa phiếu → được; có phiếu / chuyến hôm nay / Sales → bị chặn.
+
+## Chuyến của tôi: hiện mọi chuyến chưa xong (10/12/2026)
+- Trước: chỉ đọc chuyến `Ngay == ngày chọn` và đơn `NgayGiao == ngày chọn` → chuyến/đơn ngày cũ hoặc ngày mai không thấy nếu không chọn đúng ngày.
+- Nay: chuyến TrangThai in (LapKeHoach, DaXuatKho, DangGiao, VeKho) của tôi luôn hiện (cũ nhất trước) + chuyến đã xong của ngày chọn. Đơn mỗi chuyến đọc theo `ChuyenId` (hàm chuyenCuaToi trong dieuPhoi.ts, test kiemTraDieuPhoi).
+- Cảnh báo chuyến ngày cũ chưa xong; ngày chuyến hiện đỏ.
+- App: tiêu đề mục menu chỉ hiện khi người dùng có quyền mục đó; đổi tài khoản → về màn mặc định (lỗi tài xế thấy tiêu đề "Danh sách nhân viên" của Admin).

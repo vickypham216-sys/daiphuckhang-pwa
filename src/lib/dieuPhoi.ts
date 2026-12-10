@@ -125,3 +125,20 @@ export function luaChonXe(
   }
   return kq
 }
+
+export const CHUYEN_CHUA_XONG: TrangThaiChuyen[] = ['LapKeHoach', 'DaXuatKho', 'DangGiao', 'VeKho']
+/**
+ * Màn "Chuyến của tôi" (10/12/2026): mọi chuyến CHƯA XONG của tôi (bất kể ngày —
+ * chuyến cũ bị kẹt vẫn hiện) + chuyến của ngày đang xem. Bỏ trùng, bỏ chuyến huỷ.
+ * Thứ tự: chưa xong trước (ngày cũ nhất trước), rồi theo ngày, số chuyến.
+ */
+export function chuyenCuaToi<C extends { id: string; Ngay: string; SoChuyen: number; TrangThai: string; TaiXe: { uid: string }; PhuXe: { uid: string }[] }>(
+  chuaXong: C[], theoNgay: C[], uid: string,
+): C[] {
+  const m = new Map<string, C>()
+  for (const c of [...chuaXong, ...theoNgay]) m.set(c.id, c)
+  const xong = (c: C) => !(CHUYEN_CHUA_XONG as string[]).includes(c.TrangThai)
+  return [...m.values()]
+    .filter((c) => c.TrangThai !== 'Huy' && (c.TaiXe?.uid === uid || (c.PhuXe ?? []).some((p) => p.uid === uid)))
+    .sort((a, b) => Number(xong(a)) - Number(xong(b)) || a.Ngay.localeCompare(b.Ngay) || a.SoChuyen - b.SoChuyen)
+}
