@@ -968,3 +968,19 @@ button.app-thuong-hieu:hover { filter: none; }
 /* Form đơn: kênh bán, người nhận đặt, thanh toán dự kiến (10/12/2026). */
 .dh-them-tt { display: grid; gap: 10px; }
 @media (min-width: 700px) { .dh-them-tt { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Đặt hàng: chọn nhiều đơn + huỷ hàng loạt (10/12/2026). */
+.dh-o-chon { width: 18px; height: 18px; min-height: 0; margin: 0; cursor: pointer; }
+.dh-o-chon:disabled { cursor: not-allowed; opacity: .35; }
+.dh-tb th.c-chon, .dh-tb td.c-chon { width: 34px; padding-right: 0; }
+.dh-thanh-chon { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: var(--nhat); border: 1px solid var(--chinh); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.dh-thanh-chon span { flex: 1; min-width: 160px; }
+.nut-nguy { background: var(--loi) !important; border-color: var(--loi) !important; color: #fff !important; }
+.dh-the { position: relative; }
+.dh-the .dh-chon-the { position: absolute; left: 0; top: 0; bottom: 0; width: 40px; display: grid; place-items: center; z-index: 1; cursor: pointer; }
+.dh-the:has(.dh-chon-the) > .dong-nv-dau { padding-left: 42px; }
+.dh-the.dang-chon { outline: 2px solid var(--chinh); outline-offset: -2px; }
+.dh-chon-het { margin: 4px 0; }
+.hop-nho { width: min(520px, 100%); display: grid; gap: 10px; }
+.huy-ds { margin: 0; padding-left: 18px; font-size: 0.9rem; display: grid; gap: 2px; }
