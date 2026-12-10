@@ -32,6 +32,9 @@ export const ICON: Record<string, ReactNode> = {
   noncc: (<><path d="M3 21V9l6 3V9l6 3V5h6v16H3Z" /><path d="M8 17h3M13 17h3" /></>),
   nhatky: (<><path d="M12 8v4l3 2" /><path d="M3.05 11a9 9 0 1 1 .5 4" /><path d="M3 4v5h5" /></>),
   khoa: (<><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /><path d="M12 14v3" /></>),
+  soat: (<><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5.5 5.5M8 10.5h5" /></>),
+  banhlai: (<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.2" /><path d="M3.6 10.5h6.3M14.1 10.5h6.3M12 14.2v6.3" /></>),
+  khachbc: (<><circle cx="8" cy="7.5" r="3" /><path d="M2.5 19c0-3 2.5-5.5 5.5-5.5 1.4 0 2.6.5 3.6 1.3" /><path d="M15 20v-3M18 20v-6M21 20v-9" /></>),
   hopvo: (<><path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></>),
 }
 

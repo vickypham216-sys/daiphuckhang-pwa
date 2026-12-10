@@ -876,10 +876,27 @@ button.app-thuong-hieu:hover { filter: none; }
   .app-header.co-menu { padding-bottom: 10px; }
 }
 @media (min-width: 900px) { .tabbar, .bm-nen { display: none !important; } }
-.bm-nen { position: fixed; inset: 0; z-index: 19; background: rgba(15, 23, 42, .45); }
-.bm { position: absolute; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 140px); overflow-y: auto;
-  background: var(--the); color: var(--chu); border-radius: 16px 16px 0 0; padding: 8px 10px 12px; box-shadow: 0 -10px 30px rgba(0,0,0,.2); }
-.bm-nhom h2 { margin: 12px 10px 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--chu-phu); }
+.bm-nen { position: fixed; left: 0; right: 0; top: 0; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 21; background: rgba(15, 23, 42, .45); }
+/* Bảng menu điện thoại kiểu KiotViet (11/12/2026): thẻ theo nhóm, lưới 2 cột, icon màu. */
+.bm { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--nen); color: var(--chu); padding: 0 12px 16px; }
+.bm-tim { position: sticky; top: 0; z-index: 1; background: var(--nen); padding: max(12px, env(safe-area-inset-top)) 0 4px; display: flex; gap: 8px; align-items: center; }
+.bm-tim input { flex: 1; }
+.bm-dong { flex: none; width: 44px; min-height: 44px; padding: 0; border-radius: 12px; background: var(--the); color: var(--chu); border: 1px solid var(--vien-nhat); font-size: 18px; }
+.bm-tim input { width: 100%; min-height: 44px; border-radius: 12px; }
+.bm-nhom { background: var(--the); border-radius: 16px; padding: 14px 10px 8px; margin-top: 12px; box-shadow: 0 1px 2px rgba(15, 29, 69, .06); }
+.bm-nhom h2 { margin: 0 6px 6px; font-size: 17px; font-weight: 700; color: var(--chu); text-transform: none; letter-spacing: 0; }
+.bm-luoi { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; }
+.bm-ds { display: grid; gap: 2px; }
+.bm-muc { display: flex; flex-direction: row; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px; background: transparent; border: 0; border-radius: 12px;
+  color: var(--chu); text-align: left; font-size: 15px; font-weight: 600; line-height: 1.25; filter: none; }
+.bm-muc:active, .bm-muc:hover { background: var(--nhat); filter: none; }
+.bm-muc.sang { background: var(--nhat); color: var(--chinh); }
+.bm-chu { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bm-chu small { font-size: 12px; font-weight: 400; color: var(--chu-phu); }
+.bm-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: #fff; }
+.bm-m0 { background: #2563eb; } .bm-m1 { background: #0d9488; } .bm-m2 { background: #4f46e5; } .bm-m3 { background: #16a34a; }
+.bm-m4 { background: #7c3aed; } .bm-m5 { background: #c2410c; } .bm-m6 { background: #db2777; }
 
 /* Đặt hàng (09/12/2026): dùng khung lọc trái của Hàng hóa (.hh). */
 .dh-tao { width: auto; min-height: 40px; padding: 6px 16px; }
