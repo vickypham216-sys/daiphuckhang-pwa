@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { congLenXe, docDongXuat, tinhXuat, tongTheoSanPham } from "./xuatLogic"
+import { apChinhXuat, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham } from "./xuatLogic"
 
 assert.deepEqual(docDongXuat([{ SanPhamId: "b", SoLuong: 30 }, { SanPhamId: "t", SoLuong: 0 }]), [{ SanPhamId: "b", SoLuong: 30 }])
 assert.match(docDongXuat([{ SanPhamId: "b", SoLuong: 0 }]) as string, /chưa có hàng/)
@@ -24,3 +24,17 @@ assert.match(tinhXuat([{ SanPhamId: "x", Ten: "Mới", SoLuong: 1 }], {}) as str
 assert.deepEqual(congLenXe({ b: 3 }, [{ SanPhamId: "b", SoLuong: 20 }, { SanPhamId: "t", SoLuong: 2 }]), { b: 23, t: 2 })
 assert.deepEqual(congLenXe({ b: 23, t: 2 }, [{ SanPhamId: "b", SoLuong: 20 }], -1), { b: 3, t: 2 })
 console.log("xuatLogic: OK")
+
+// ── Xuất tự động (10/12/2026) ──
+{
+  const a = tinhXuatTuDong([{ SanPhamId: "b", Ten: "Bình", SoLuong: 30 }, { SanPhamId: "t", Ten: "Thùng", SoLuong: 5 }], { b: 100, t: 2 })
+  assert.deepEqual(a.ton, { b: 70, t: -3 })
+  assert.equal(a.canhBao.length, 1)
+  assert.match(a.canhBao[0], /Thùng: sổ kho còn 2, chuyến lấy 5/)
+  const dong = [{ SanPhamId: "b", Ten: "Bình", DonVi: "Bình", CoVo: true, SoLuong: 30, TheoDon: 30 }]
+  // Thực lên xe nhiều hơn 5 bình, thêm 2 thùng; một sản phẩm âm không làm số âm.
+  const moi = apChinhXuat(dong, { b: 5, t: 2, x: -1 }, (id) => ({ Ten: id, DonVi: "", CoVo: false }))
+  assert.deepEqual(moi.map((d) => [d.SanPhamId, d.SoLuong, d.TheoDon]), [["b", 35, 30], ["t", 2, 0]])
+  assert.equal(apChinhXuat(dong, { b: -40 }, () => ({ Ten: "", DonVi: "", CoVo: false }))[0].SoLuong, 0)
+  assert.equal(dong[0].SoLuong, 30) // không sửa mảng gốc
+}

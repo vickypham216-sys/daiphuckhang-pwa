@@ -22,6 +22,9 @@ export interface PhieuXuat {
   DauChuyen?: { Hang: Record<string, number>; VoRong: Record<string, number> }
   GhiChu: string | null
   TrangThai: 'ChoNhan' | 'DaNhan'
+  /** Lập tự động khi tài xế bấm Giao lần đầu (không qua kho) — batDauGiao. */
+  TuDong?: boolean
+  CanhBaoTon?: string[]
   TenNguoiTao: string
   TenNguoiNhan?: string
   NhanLuc?: { toDate(): Date }

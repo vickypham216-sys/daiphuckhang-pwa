@@ -945,3 +945,12 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Thanh trên: tìm + Xuất Excel + Chi tiết hàng + Cột hiển thị. Dòng tóm tắt (số HĐ, kỳ, tiền hàng, đã trả, còn cần thu) trên bảng; bảng cuộn trong khung, tiêu đề + dòng tổng dính.
 - Bấm hoá đơn → chi tiết ở ngăn phải (Esc / bấm nền để đóng) thay vì mở rộng trong bảng. Thẻ điện thoại 2 dòng.
 - Bảng "Khách báo đơn ghi sai" thu gọn mặc định (hiện số lần báo sai).
+
+## Bỏ bước "kho xuất kho" + "tài xế nhận hàng" (10/12/2026)
+
+Vấn đề: tài xế không thấy nút Giao vì chuyến phải qua hai bước LapKeHoach → (kho xuất) DaXuatKho → (tài xế nhận) DangGiao. Vicky quyết định bỏ cả hai bước.
+
+- **`batDauGiao` (functions)**: tài xế/phụ xe của chuyến (hoặc Admin/DieuPhoi) bấm Giao / Đơn tại chỗ / Thu nợ lần đầu → máy chủ tự lập `PhieuXuat` = tổng theo đơn (`TuDong: true`, `TrangThai: 'DaNhan'`), trừ TonKho (**cho âm**, ghi `CanhBaoTon`), cộng TrenXe, chuyến → DangGiao. Chuyến đã xuất tay (ChoNhan) → nhận luôn. Vẫn giữ luật một xe một chuyến mở. Lần bấm đầu **cần mạng**.
+- **`ketThucChuyen`**: phiếu `TuDong` + có số đếm → `chinh = đếm − phải có` coi là phần lên xe thực khác số tự tính: cộng vào dòng phiếu xuất (`apChinhXuat`, lưu `ChinhKhiChot`), trừ TonKho, chênh lệch hao hụt = 0 (`DoiSoatChuyen.ChinhXuatTuDong`). Hệ quả: chuyến tự động **không còn đo hao hụt theo tài xế**.
+- App: ChuyenCuaToi hiện Giao/Đơn tại chỗ/Thu nợ ngay cả khi "Chưa bắt đầu"; bỏ nút "Đã nhận đủ hàng". FormGiao `tuDo`: đơn tại chỗ chọn mọi sản phẩm, không chặn theo "còn trên xe". Tổng quan bỏ việc "chuyến chưa xuất kho". Màn Xuất kho ghi chú là không bắt buộc; xuất tay vẫn dùng được.
+- Thử emulator: chuyến LapKeHoach → Giao → bán tại chỗ 2 thùng ngoài đơn → về kho → kho đếm thêm 2 bình: tồn 110/28, phiếu 12 bình + 2 thùng, chênh lệch 0. tx2 gọi chuyến của tx1 → bị chặn.

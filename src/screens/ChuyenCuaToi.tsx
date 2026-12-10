@@ -1,6 +1,7 @@
 // Màn "Chuyến của tôi" — tài xế, phụ xe xem MỌI chuyến chưa xong của mình (kể cả ngày cũ /
 // ngày mai) + chuyến đã xong của ngày đang chọn.
-// Tài xế bấm "Đã nhận đủ hàng" sau khi thủ kho xuất (bằng chứng nhận hàng).
+// Không còn bước kho xuất / tài xế nhận (10/12/2026): bấm Giao lần đầu → máy chủ
+// tự lập phiếu xuất theo đơn (batDauGiao). Kho đếm lại lúc chốt chuyến.
 // Giao từng khách + đơn tại chỗ: GiaoHang.tsx (chạy được khi mất sóng).
 import { useEffect, useState } from 'react'
 import { collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
@@ -65,13 +66,15 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
   const don = new Map((donDs ?? []).map((d) => [d.id, d]))
   const phieu = useNgheMot<PhieuXuat>(() => (c.TrangThai === 'LapKeHoach' ? null : doc(db, 'PhieuXuat', c.id)), [c.id, c.TrangThai])
   const dangGiao = c.TrangThai === 'DangGiao'
+  // Chưa bắt đầu: bấm Giao / Đơn tại chỗ / Thu nợ lần đầu sẽ gọi batDauGiao.
+  const chuaBatDau = c.TrangThai === 'LapKeHoach' || c.TrangThai === 'DaXuatKho'
+  const moDuoc = dangGiao || chuaBatDau
   const phieuGiao = usePhieuGiao(c.id, dangGiao || c.TrangThai === 'VeKho' || c.TrangThai === 'HoanThanh')
   const [ban, setBan] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
   const [moGiao, setMoGiao] = useState<string | 'taicho' | 'thuno' | null>(null)
   const phieuThu = usePhieuThu(c.id, dangGiao || c.TrangThai === 'VeKho' || c.TrangThai === 'HoanThanh')
-  const laTaiXe = c.TaiXe.uid === uid
 
   // Hàng còn trên xe chưa giao = xuất − đã giao (theo phiếu của chuyến này).
   const conTrenXe: Record<string, number> = { ...(phieu?.DauChuyen?.Hang ?? {}) }
@@ -96,18 +99,23 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
     setTin('Đã báo về kho. Thủ kho sẽ đếm hàng và vỏ; nộp tiền mặt cho kế toán.')
   }
 
-  async function nhan() {
-    if (!phieu) return
-    if (!confirm(`Xác nhận đã nhận ĐỦ:\n${phieu.Dong.map((d) => `• ${d.Ten}: ${d.SoLuong}`).join('\n')}\n\nĐếm lại trước khi bấm. Sau khi xác nhận, thiếu hàng sẽ tính cho chuyến này.`)) return
+  /** Mở form; chuyến chưa bắt đầu thì báo máy chủ bắt đầu giao trước (cần mạng lần đầu). */
+  async function mo(gi: string) {
+    setTin(null)
     setLoi(null)
-    setBan(true)
-    try {
-      await goi('nhanHang', { ChuyenId: c.id })
-    } catch (e) {
-      setLoi(loiMayChu(e))
-    } finally {
-      setBan(false)
+    if (!dangGiao) {
+      setBan(true)
+      try {
+        const kq = await goi<{ canhBao?: string[] }>('batDauGiao', { ChuyenId: c.id })
+        if (kq?.canhBao?.length) setTin(`Đã bắt đầu giao. Lưu ý sổ kho: ${kq.canhBao.join('; ')}`)
+      } catch (e) {
+        setLoi(loiMayChu(e))
+        return
+      } finally {
+        setBan(false)
+      }
     }
+    setMoGiao(gi)
   }
 
   const dsDon = c.DonIds.map((id) => don.get(id)).filter((d): d is CoId<DonHang> => !!d)
@@ -115,15 +123,15 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
     <section className="the the-rong chuyen">
       <div className="chuyen-dau">
         <h2>{c.BienSo} · Chuyến {c.SoChuyen} <small className={c.Ngay < ngayVN() && (CHUYEN_CHUA_XONG as string[]).includes(c.TrangThai) ? 'chu-loi' : 'ghi-chu'}>{hienNgay(c.Ngay)}</small></h2>
-        <span className="nhan-tt tt-DaGan">{c.TrangThai === 'DaXuatKho' ? 'Chờ nhận hàng' : TEN_TRANG_THAI_CHUYEN[c.TrangThai]}</span>
+        <span className="nhan-tt tt-DaGan">{chuaBatDau ? 'Chưa bắt đầu' : TEN_TRANG_THAI_CHUYEN[c.TrangThai]}</span>
       </div>
       <p className="ghi-chu">Tài xế: {c.TaiXe.HoTen}{c.PhuXe.length > 0 && ` · Phụ xe: ${c.PhuXe.map((p) => p.HoTen).join(', ')}`}</p>
       {c.GhiChu && <p className="ghi-chu">📝 {c.GhiChu}</p>}
 
-      {c.TrangThai === 'LapKeHoach' && <p className="ghi-chu">Kho chưa xuất hàng cho chuyến này.</p>}
-      {phieu && (
-        <>
-          <h3>Hàng xuất kho</h3>
+      {chuaBatDau && <p className="ghi-chu">Bấm <b>Giao</b> ở khách đầu tiên để bắt đầu chuyến (cần có mạng lúc bấm). Hàng lên xe tự tính theo đơn; kho đếm lại khi chốt chuyến.</p>}
+      {phieu && phieu.TrangThai === 'DaNhan' && (
+        <details className="ghi-chu">
+          <summary>Hàng lên xe{phieu.TuDong ? ' (tự tính theo đơn)' : ` · ${phieu.TenNguoiNhan} nhận lúc ${gioPhut(phieu.NhanLuc)}`}</summary>
           <table className="bang-chi-tiet bang-to">
             <tbody>
               {phieu.Dong.map((d) => (
@@ -131,12 +139,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
               ))}
             </tbody>
           </table>
-          {phieu.TrangThai === 'ChoNhan' && laTaiXe && (
-            <button className="nut-to" onClick={nhan} disabled={ban}>{ban ? 'Đang gửi…' : '✔ Đã nhận đủ hàng'}</button>
-          )}
-          {phieu.TrangThai === 'ChoNhan' && !laTaiXe && <p className="ghi-chu">Chờ tài xế {c.TaiXe.HoTen} xác nhận nhận hàng.</p>}
-          {phieu.TrangThai === 'DaNhan' && <p className="tin-tot">✔ {phieu.TenNguoiNhan} đã nhận đủ hàng lúc {gioPhut(phieu.NhanLuc)}</p>}
-        </>
+        </details>
       )}
       {loi && <p className="loi" role="alert">{loi}</p>}
 
@@ -168,18 +171,18 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
                   </small>
                 )}
               </span>
-              {dangGiao && !pg && d.TrangThai !== 'Huy' && moGiao !== d.id && (
-                <button className="nut-giao" onClick={() => { setMoGiao(d.id); setTin(null) }}>Giao</button>
+              {moDuoc && !pg && d.TrangThai !== 'Huy' && moGiao !== d.id && (
+                <button className="nut-giao" disabled={ban} onClick={() => mo(d.id)}>{ban ? '…' : 'Giao'}</button>
               )}
               {moGiao === d.id && (
-                <FormGiao c={c} don={d} conTrenXe={conTrenXe} xong={xongGiao} huy={() => setMoGiao(null)} {...chung} />
+                <FormGiao c={c} don={d} conTrenXe={conTrenXe} tuDo={!phieu || !!phieu.TuDong} xong={xongGiao} huy={() => setMoGiao(null)} {...chung} />
               )}
             </li>
           )
         })}
       </ol>
 
-      {(taiCho.length > 0 || dangGiao) && <h3>Đơn tại chỗ ({taiCho.length})</h3>}
+      {(taiCho.length > 0 || moDuoc) && <h3>Đơn tại chỗ ({taiCho.length})</h3>}
       {taiCho.map((p) => (
         <p key={p.id} className="ghi-chu">
           ✔ {p.TenKhach}: {p.Dong.map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ')} · {dinhDangSo(p.PhaiThu)}đ{p.chuaGui && ' · ⏳ chưa gửi'}
@@ -191,7 +194,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
             .map(([id, n]) => `${String(chung.sanPham.find((x) => x.id === id)?.Ten ?? phieu.Dong.find((d) => d.SanPhamId === id)?.Ten ?? id)}: ${n}`).join(' · ') || 'hết'}
         </p>
       )}
-      {(phieuThu.length > 0 || dangGiao) && <h3>Thu nợ ({phieuThu.length})</h3>}
+      {(phieuThu.length > 0 || moDuoc) && <h3>Thu nợ ({phieuThu.length})</h3>}
       {phieuThu.map((t) => (
         <p key={t.id} className="ghi-chu">
           ✔ {t.TenKhach}: {[t.TienMat + t.ChuyenKhoan > 0 && `${dinhDangSo(t.TienMat + t.ChuyenKhoan)}đ`,
@@ -199,14 +202,14 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
             t.TienHoanCoc > 0 && `hoàn cọc ${dinhDangSo(t.TienHoanCoc)}đ`].filter(Boolean).join(', ')}{t.chuaGui && ' · ⏳ chưa gửi'}
         </p>
       ))}
-      {dangGiao && !moGiao && (
+      {moDuoc && !moGiao && (
         <div className="hang-nut">
-          <button className="nut-vien" onClick={() => { setMoGiao('taicho'); setTin(null) }}>+ Đơn tại chỗ</button>
-          <button className="nut-vien" onClick={() => { setMoGiao('thuno'); setTin(null) }}>+ Thu nợ</button>
+          <button className="nut-vien" disabled={ban} onClick={() => mo('taicho')}>+ Đơn tại chỗ</button>
+          <button className="nut-vien" disabled={ban} onClick={() => mo('thuno')}>+ Thu nợ</button>
         </div>
       )}
       {moGiao === 'thuno' && <FormThuNo c={c} xong={xongGiao} huy={() => setMoGiao(null)} {...chung} />}
-      {moGiao === 'taicho' && <FormGiao c={c} conTrenXe={conTrenXe} xong={xongGiao} huy={() => setMoGiao(null)} {...chung} />}
+      {moGiao === 'taicho' && <FormGiao c={c} conTrenXe={conTrenXe} tuDo={!phieu || !!phieu.TuDong} xong={xongGiao} huy={() => setMoGiao(null)} {...chung} />}
 
       {dangGiao && !moGiao && (
         conDonChuaGiao > 0

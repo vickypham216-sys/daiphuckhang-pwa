@@ -62,3 +62,35 @@ export function congLenXe(hang: Record<string, number>, dong: { SanPhamId: strin
   for (const d of dong) kq[d.SanPhamId] = (kq[d.SanPhamId] ?? 0) + dau * d.SoLuong
   return kq
 }
+
+// ── BỎ BƯỚC XUẤT KHO / NHẬN HÀNG (Vicky 10/12/2026) ─────────────────────
+// Tài xế bấm Giao lần đầu → máy chủ tự lập phiếu xuất = tổng theo đơn của chuyến
+// (TuDong). Hàng thực lên xe không ai ghi, nên khi chốt chuyến (kho đếm hàng về)
+// sửa lại phiếu xuất theo số đếm: số thực lên xe = số tự tính + (đếm − phải có).
+
+/** Tồn kho sau khi xuất TỰ ĐỘNG: không chặn khi kho thiếu (cho âm), trả kèm cảnh báo. */
+export function tinhXuatTuDong(dong: { SanPhamId: string; Ten: string; SoLuong: number }[], tonDay: Record<string, number>) {
+  const ton: Record<string, number> = {}
+  const canhBao: string[] = []
+  for (const d of dong) {
+    const co = tonDay[d.SanPhamId] ?? 0
+    ton[d.SanPhamId] = co - d.SoLuong
+    if (d.SoLuong > co) canhBao.push(`${d.Ten}: sổ kho còn ${co}, chuyến lấy ${d.SoLuong}`)
+  }
+  return { ton, canhBao }
+}
+
+/**
+ * Chốt chuyến xuất tự động: chỉnh dòng phiếu xuất theo phần đếm lệch (`chinh` = đếm − phải có).
+ * Sản phẩm mới (có trên xe mà phiếu không có) thêm dòng TheoDon 0. Không để số âm.
+ */
+export function apChinhXuat(dong: DongXuat[], chinh: Record<string, number>, tenSp: (id: string) => { Ten: string; DonVi: string; CoVo: boolean }): DongXuat[] {
+  const kq = dong.map((d) => ({ ...d }))
+  for (const [id, n] of Object.entries(chinh)) {
+    if (!n) continue
+    const d = kq.find((x) => x.SanPhamId === id)
+    if (d) d.SoLuong = Math.max(0, d.SoLuong + n)
+    else if (n > 0) kq.push({ SanPhamId: id, ...tenSp(id), SoLuong: n, TheoDon: 0 })
+  }
+  return kq
+}
