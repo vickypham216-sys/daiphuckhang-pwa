@@ -969,3 +969,13 @@ Yêu cầu (ảnh KiotViet "Nợ cần thu từ khách"): lịch sử khách tha
 
 - ChuyenCuaToi: đơn `Huy` chưa có phiếu giao không còn hiện trong "Thứ tự giao"; tiêu đề ghi nhỏ "· N đơn đã huỷ, không giao" để tài xế biết vì sao số khách giảm. Chuyến hết đơn mà đang giao → "Chuyến không còn đơn nào cần giao. Bấm Xong giao, về kho" (vẫn phải về kho để kho chốt, vì hàng có thể đã lên xe).
 - Chuyến CHƯA bắt đầu (LapKeHoach/DaXuatKho) mà mọi đơn đã huỷ → ẩn hẳn, không đếm vào "chuyến chưa xong" / "chuyến ngày cũ" (truy vấn DonHang `ChuyenId in` ≤ 30 chuyến).
+
+## Thu nợ: chọn hoá đơn để thu (10/12/2026)
+
+Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải thấy rõ hoá đơn nào chưa trả và chọn thu theo từng đơn.
+
+- **Form thu nợ** (`ThuNo.tsx`, dùng cho văn phòng + tài xế): khung "Phân bổ vào hoá đơn" liệt kê hoá đơn còn nợ (gồm nợ đầu kỳ), cũ trước: mã, ngày, giá trị, đã thu, còn cần thu, ô **Tiền thu** + nút **Đủ**. Gõ tổng tiền → tự điền cũ trước (`tuPhanBo`); sửa dòng → giữ theo tay ("Tự điền (cũ trước)" để quay lại). Chưa gõ tổng mà chọn dòng → tiền mặt tự = tổng các dòng. "Tiền chưa phân bổ" > 0 được phép (trừ cũ nhất khi xem), < 0 chặn. Nút **Lưu & In** in phiếu thu ngay.
+- **Dữ liệu**: `PhieuThu.PhanBo = [{HoaDonId ('' = nợ đầu kỳ), Ma, SoTien}]`. Văn phòng: `thuNoVanPhong` kiểm bằng `docPhanBo` (thuNoLogic, có test: tổng ≤ tiền thu, không trùng hoá đơn). Tài xế: rules chỉ cho PhanBo là list ≤ 100 (siết thêm, không nới). **Chỉ để xem** — NoTien máy chủ vẫn là tổng.
+- `phanBoNo`: áp phần người thu chọn trước (không vượt còn nợ), phần còn lại cũ trước; đánh dấu `tu` → màn chi tiết khách ghi "(tự trừ)".
+- `lib/noKhach.ts`: tách `useNoKhach` + `inPhieu` khỏi ChiTietKhach để form thu nợ dùng chung.
+- Thử emulator: thu 600.000, chọn HD000777 đủ 500.000 → PhanBo lưu đúng, nợ 3.450.000 → 2.850.000, chi tiết khách HD000777 "Đã trả đủ", 100.000 tự trừ nợ đầu kỳ. In phiếu đúng. 1280px + 390px.

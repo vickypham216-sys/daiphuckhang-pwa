@@ -65,3 +65,28 @@ export function apPhieuThu(no: Partial<CongNo> | undefined, p: PhieuThuSo): Cong
 export function tacDongChuyen(p: PhieuThuSo): { TienMat: number; VoRong: TheoSp } {
   return { TienMat: p.TienMat - p.TienHoanCoc, VoRong: voMap(tong(p.TraVo) + tong(p.HoanCocVo)) }
 }
+
+/** Một dòng "phân bổ vào hoá đơn" của phiếu thu (HoaDonId '' = nợ đầu kỳ). */
+export interface DongPhanBo { HoaDonId: string; Ma: string; SoTien: number }
+
+/**
+ * Đọc PhanBo gửi lên (người thu chọn hoá đơn, 10/12/2026). Chỉ để xem — không đổi
+ * NoTien. Tổng không vượt tiền thu; mỗi hoá đơn một dòng. Sai → chuỗi lỗi.
+ */
+export function docPhanBo(v: unknown, tongThu: number): DongPhanBo[] | string {
+  if (v == null) return []
+  if (!Array.isArray(v) || v.length > 100) return 'Phân bổ hoá đơn không hợp lệ.'
+  const kq: DongPhanBo[] = []
+  const da = new Set<string>()
+  for (const x of v as Record<string, unknown>[]) {
+    if (!x || typeof x.HoaDonId !== 'string' || x.HoaDonId.length > 64 || typeof x.SoTien !== 'number' || !nguyen(x.SoTien))
+      return 'Phân bổ hoá đơn không hợp lệ.'
+    if (x.SoTien === 0) continue
+    if (da.has(x.HoaDonId)) return 'Một hoá đơn bị phân bổ hai lần.'
+    da.add(x.HoaDonId)
+    kq.push({ HoaDonId: x.HoaDonId, Ma: typeof x.Ma === 'string' ? x.Ma.slice(0, 30) : '', SoTien: x.SoTien })
+  }
+  const tong = kq.reduce((t, x) => t + x.SoTien, 0)
+  if (tong > tongThu) return `Tiền phân bổ vào hoá đơn (${tong.toLocaleString('vi-VN')}đ) nhiều hơn tiền thu (${tongThu.toLocaleString('vi-VN')}đ).`
+  return kq
+}

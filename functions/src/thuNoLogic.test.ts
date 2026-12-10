@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { apPhieuThu, kiemTraPhieuThu, tacDongChuyen, tienHoanCoc, type CongNo, type PhieuThuSo } from "./thuNoLogic"
+import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, tienHoanCoc, type CongNo, type PhieuThuSo } from "./thuNoLogic"
 
 const no: CongNo = { NoTien: 500000, NoVo: { b: 4 }, CocVo: { b: 2 }, TienCoc: 100000 }
 const gia = { b: 50000 }
@@ -26,4 +26,12 @@ const no2: CongNo = { NoTien: 0, NoVo: { a: 3, b: 4 }, CocVo: {}, TienCoc: 0 }
 assert.equal(kiemTraPhieuThu(p({ TraVo: { VO: 6 } }), no2, {}), null)
 assert.match(kiemTraPhieuThu(p({ TraVo: { VO: 8 } }), no2, {})!, /chỉ đang nợ 7 vỏ/)
 assert.deepEqual(apPhieuThu(no2, p({ TraVo: { VO: 6 } })).NoVo, { VO: 1 })
+// Phân bổ vào hoá đơn (người thu chọn).
+assert.deepEqual(docPhanBo(null, 100), [])
+assert.deepEqual(docPhanBo([{ HoaDonId: "h1", Ma: "HD1", SoTien: 60 }, { HoaDonId: "", Ma: "Nợ đầu kỳ", SoTien: 40 }, { HoaDonId: "h3", SoTien: 0 }], 100),
+  [{ HoaDonId: "h1", Ma: "HD1", SoTien: 60 }, { HoaDonId: "", Ma: "Nợ đầu kỳ", SoTien: 40 }])
+assert.match(docPhanBo([{ HoaDonId: "h1", SoTien: 101 }], 100) as string, /nhiều hơn tiền thu/)
+assert.match(docPhanBo([{ HoaDonId: "h1", SoTien: 10 }, { HoaDonId: "h1", SoTien: 10 }], 100) as string, /hai lần/)
+assert.match(docPhanBo([{ HoaDonId: "h1", SoTien: -5 }], 100) as string, /không hợp lệ/)
+assert.match(docPhanBo("x", 100) as string, /không hợp lệ/)
 console.log("thuNoLogic: OK")

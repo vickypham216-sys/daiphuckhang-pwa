@@ -580,6 +580,9 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/KhachHang/$(request.resource.data.KhachHangId))
         && soTien(request.resource.data.TienMat) && soTien(request.resource.data.ChuyenKhoan) && soTien(request.resource.data.TienHoanCoc)
         && soVo(request.resource.data.TraVo) && soVo(request.resource.data.HoanCocVo)
+        // Phân bổ vào hoá đơn (chỉ để xem): danh sách ngắn hoặc không có.
+        && (!('PhanBo' in request.resource.data) || request.resource.data.PhanBo == null
+            || (request.resource.data.PhanBo is list && request.resource.data.PhanBo.size() <= 100))
         && ((request.resource.data.ChuyenKhoan == 0 && request.resource.data.CK == null)
             || (request.resource.data.ChuyenKhoan > 0 && request.resource.data.CK.TrangThai == 'ChoXacNhan'));
       allow update, delete: if false;

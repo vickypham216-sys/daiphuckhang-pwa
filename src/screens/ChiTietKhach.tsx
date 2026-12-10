@@ -1,124 +1,33 @@
 // Chi tiết một khách (mẫu KiotViet, 10/12/2026): bấm khách trong danh sách →
 // tab Thông tin / Lịch sử đặt hàng / Lịch sử bán hàng / Nợ cần thu / Thanh toán theo hoá đơn /
 // Phiếu thu-chi (in được).
-// Chỉ ĐỌC; sửa thông tin vẫn qua FormBanGhi (truyền vào qua `sua`).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { collection, doc, documentId, getDocs, query, where, type Timestamp } from 'firebase/firestore'
-import { db } from '../lib/firebase'
-import { useNghe, useNgheMot } from '../lib/nghe'
-import { dinhDangSo, soThanhChu } from '../lib/so'
-import { hienNgay, ngayVN, tongTien, TEN_TRANG_THAI_DON, type DonHang } from '../lib/donHang'
-import { maHoaDon, soSanh, thanhToanHD, trangThaiHD, TEN_TT_HD, type HoaDon as HD } from '../lib/hoaDon'
-import { maPhieuThu, maTTHD, soCaiNo, suKienTuHoaDon, suKienTuPhieuThu, TEN_LOAI_NO } from '../lib/soNoKhach'
-import { MA_DAU_KY, phanBoNo, TEN_TINH_TRANG } from '../lib/phanBoNo'
+// Chỉ ĐỌC; sửa thông tin vẫn qua FormBanGhi (truyền vào qua `sua`). Dữ liệu nợ: lib/noKhach.
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Timestamp } from 'firebase/firestore'
+import { dinhDangSo } from '../lib/so'
+import { hienNgay, tongTien, TEN_TRANG_THAI_DON } from '../lib/donHang'
+import { TEN_TT_HD } from '../lib/hoaDon'
+import { maPhieuThu, maTTHD, TEN_LOAI_NO } from '../lib/soNoKhach'
+import { MA_DAU_KY, TEN_TINH_TRANG } from '../lib/phanBoNo'
+import { inPhieu, ngayCuaPT, useNoKhach, type Phieu } from '../lib/noKhach'
 import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from '../lib/xuatHD'
 import type { BanGhi } from './DanhMuc'
 
-interface PhieuThu {
-  KhachHangId: string; Ngay?: string | null; GioMay?: number; TienMat: number; ChuyenKhoan: number
-  TraVo?: Record<string, number>; TienHoanCoc?: number; DaGhiSo?: boolean; Nguon?: 'TaiXe' | 'VanPhong'
-  CK?: { TrangThai: string } | null; GhiChu?: string | null; TenNguoiTao?: string; TaoLuc?: Timestamp | null
-}
-interface CongNo { NoTien?: number; NoVo?: Record<string, number>; DauKy?: { NoTien?: number } | null }
 
 const TABS = ['Thông tin', 'Lịch sử đặt hàng', 'Lịch sử bán hàng', 'Nợ cần thu', 'Thanh toán theo hoá đơn', 'Phiếu thu/chi'] as const
 type Tab = (typeof TABS)[number]
 const TEN_CK: Record<string, string> = { ChoXacNhan: 'chờ xác nhận', DaXacNhan: 'đã xác nhận', KhongThay: 'không thấy tiền' }
 const tongVo = (m?: Record<string, number>) => Object.values(m ?? {}).reduce((t, n) => t + n, 0)
 const ngayTao = (t: unknown) => (t && typeof (t as Timestamp).toDate === 'function' ? (t as Timestamp).toDate().toLocaleDateString('vi-VN') : null)
-const ngayCuaPT = (p: PhieuThu) => p.Ngay ?? (p.TaoLuc ? ngayVN(0, p.TaoLuc.toDate()) : ngayVN())
-const ckThat = (ck: number, t?: { TrangThai: string } | null) => (t?.TrangThai === 'KhongThay' ? 0 : ck)
 type LocSo = 'tat' | 'ban' | 'tt'
 
-/** Một phiếu thu / chi để hiện và in. */
-interface Phieu {
-  key: string; ma: string; loai: 'thu' | 'chi'; nguon: 'giao' | 'thuno'; ngay: string; thuTu: number
-  tm: number; ck: number; ckTT?: string; lyDo: string; vao: { ma: string; soTien: number }[]
-  nguoi: string; ghiChu: string; choChot: boolean
-}
-
-const thoat = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
-
-/** In phiếu thu / phiếu chi (khổ A5) — cửa sổ riêng. */
-function inPhieu(p: Phieu, kh: BanGhi) {
-  const w = window.open('', '_blank', 'width=760,height=900')
-  if (!w) return alert('Trình duyệt chặn cửa sổ in. Cho phép cửa sổ bật lên rồi thử lại.')
-  const tong = p.tm + p.ck
-  const ten = p.loai === 'thu' ? 'PHIẾU THU' : 'PHIẾU CHI'
-  const [y, m, d] = p.ngay.split('-')
-  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${ten} ${thoat(p.ma)}</title>
-<style>@page{size:A5 landscape;margin:12mm}body{font:14px/1.6 system-ui,sans-serif;margin:24px;color:#111}.dau{display:flex;justify-content:space-between}
-h1{text-align:center;font-size:22px;margin:14px 0 0}.ngay{text-align:center;margin:0 0 14px;color:#333}p{margin:3px 0}.nho{color:#555;font-size:12px}
-table{border-collapse:collapse;margin:6px 0 4px}td{padding:2px 14px 2px 0}td.s{text-align:right}.ky{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:26px}.ky small{display:block;color:#555}</style></head><body>
-<div class="dau"><div><b>ĐẠI PHÚC KHANG</b></div><div>Số: <b>${thoat(p.ma)}</b></div></div>
-<h1>${ten}</h1><p class="ngay">Ngày ${d} tháng ${m} năm ${y}</p>
-<p>${p.loai === 'thu' ? 'Họ tên người nộp tiền' : 'Họ tên người nhận tiền'}: <b>${thoat(kh.Ten)}</b>${kh.MaKH ? ' (' + thoat(kh.MaKH) + ')' : ''}</p>
-<p>Địa chỉ: ${thoat(kh.DiaChi)}${kh.SoDienThoai ? ' · ĐT: ' + thoat(kh.SoDienThoai) : ''}</p>
-<p>Lý do ${p.loai === 'thu' ? 'nộp' : 'chi'}: ${thoat(p.lyDo)}</p>
-${p.vao.length ? `<table>${p.vao.map((v) => `<tr><td>• ${thoat(v.ma)}</td><td class="s">${dinhDangSo(v.soTien)}đ</td></tr>`).join('')}</table>` : ''}
-<p>Số tiền: <b>${dinhDangSo(tong)}đ</b>${p.tm && p.ck ? ` (tiền mặt ${dinhDangSo(p.tm)}đ · chuyển khoản ${dinhDangSo(p.ck)}đ)` : p.ck ? ' (chuyển khoản)' : ' (tiền mặt)'}</p>
-<p>Viết bằng chữ: <i>${thoat(soThanhChu(tong))}</i></p>
-${p.ghiChu ? `<p class="nho">Ghi chú: ${thoat(p.ghiChu)}</p>` : ''}
-<div class="ky"><div><b>Người lập phiếu</b><small>(ký, ghi rõ họ tên)</small><br><br><br>${thoat(p.nguoi)}</div><div><b>${p.loai === 'thu' ? 'Người nộp tiền' : 'Người nhận tiền'}</b><small>(ký, ghi rõ họ tên)</small></div><div><b>Thủ quỹ</b><small>(ký, ghi rõ họ tên)</small></div></div>
-<script>window.onload=()=>{window.print()}</script></body></html>`)
-  w.document.close()
-}
 
 export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string }; sua?: ReactNode }) {
   const [tab, setTab] = useState<Tab>('Thông tin')
   const [dangSua, setDangSua] = useState(false)
   const id = kh.id
-  const { ds: don, loi: loiDon } = useNghe<DonHang>(() => query(collection(db, 'DonHang'), where('KhachHangId', '==', id)), [id])
-  const { ds: hd, loi: loiHd } = useNghe<HD>(() => query(collection(db, 'PhieuGiao'), where('KhachHangId', '==', id)), [id])
-  const { ds: pt, loi: loiPt } = useNghe<PhieuThu>(() => query(collection(db, 'PhieuThu'), where('KhachHangId', '==', id)), [id])
-  const cn = useNgheMot<CongNo>(() => doc(db, 'CongNoKhach', id), [id])
-
-  // Chuyến của các hoá đơn ghi nợ: đã chốt (HoanThanh) thì ghi nợ mới vào sổ.
-  const [daChot, setDaChot] = useState<Set<string> | null>(null)
-  const canChuyen = useMemo(() => [...new Set((hd ?? []).filter((h) => h.TT.GhiNo > 0).map((h) => h.ChuyenId))].sort().join(','), [hd])
-  useEffect(() => {
-    if (!hd) return
-    const ids = canChuyen ? canChuyen.split(',') : []
-    let huy = false
-    ;(async () => {
-      const kq = new Set<string>()
-      for (let i = 0; i < ids.length; i += 30) {
-        const s = await getDocs(query(collection(db, 'Chuyen'), where(documentId(), 'in', ids.slice(i, i + 30))))
-        s.docs.forEach((d) => d.data().TrangThai === 'HoanThanh' && kq.add(d.id))
-      }
-      if (!huy) setDaChot(kq)
-    })().catch(() => !huy && setDaChot(new Set()))
-    return () => { huy = true }
-  }, [canChuyen, hd])
-
-  const donTheoId = useMemo(() => new Map((don ?? []).map((d) => [d.id, d])), [don])
+  const { don, hd, pt, cn, daChot, dsHd, dsPt, pb, so, loi } = useNoKhach(id)
   const dsDon = useMemo(() => [...(don ?? [])].sort((a, b) => b.NgayGiao.localeCompare(a.NgayGiao) || (b.MaDon ?? '').localeCompare(a.MaDon ?? '')), [don])
-  const dsHd = useMemo(
-    () => (hd ?? [])
-      .map((h) => {
-        const s = soSanh(h)
-        return { h, s, tt: thanhToanHD(h, s.tienHang), ma: maHoaDon(h.id, h.DonId ? donTheoId.get(h.DonId)?.MaDon : undefined), trangThai: trangThaiHD(h, s.lech) }
-      })
-      .sort((a, b) => b.h.Ngay.localeCompare(a.h.Ngay) || (b.h.GioMay ?? 0) - (a.h.GioMay ?? 0)),
-    [hd, donTheoId],
-  )
-  const dsPt = useMemo(() => [...(pt ?? [])].sort((a, b) => ngayCuaPT(b).localeCompare(ngayCuaPT(a)) || (b.GioMay ?? 0) - (a.GioMay ?? 0)), [pt])
-
-  // Thanh toán theo hoá đơn: phiếu thu nợ trừ vào khoản cũ nhất trước (phanBoNo).
-  const pb = useMemo(() => {
-    if (!hd || !pt || cn === undefined) return null
-    return phanBoNo(
-      cn?.DauKy?.NoTien ?? 0,
-      dsHd.filter(({ h }) => !h.KhongGiao).map(({ h, ma }) => ({
-        id: h.id, ma, ngay: h.Ngay, thuTu: h.GioMay,
-        tong: h.TT.TienMat + h.TT.ChuyenKhoan + h.TT.GhiNo,
-        traNgay: h.TT.TienMat + ckThat(h.TT.ChuyenKhoan, h.CK),
-        choChot: daChot ? !daChot.has(h.ChuyenId) : false,
-      })).filter((x) => x.tong > 0),
-      dsPt.map((p) => ({ id: p.id, ma: maPhieuThu(p.id), ngay: ngayCuaPT(p), thuTu: p.GioMay, soTien: p.TienMat + ckThat(p.ChuyenKhoan, p.CK) })).filter((x) => x.soTien > 0),
-    )
-  }, [hd, pt, cn, dsHd, dsPt, daChot])
-
   // Phiếu thu / chi: thu khi giao (TTHD…), thu nợ (PT-…), chi hoàn cọc (PC-…).
   const dsPhieu = useMemo(() => {
     const r: Phieu[] = []
@@ -137,8 +46,8 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
       const chu = [p.Nguon === 'TaiXe' ? 'tài xế thu' : 'văn phòng thu', p.GhiChu ?? ''].filter(Boolean).join(' · ')
       const x = vaoPT.get(p.id)
       if (p.TienMat + p.ChuyenKhoan > 0) {
-        const vao = (x?.vao ?? []).map((v) => ({ ma: v.ma, soTien: v.soTien }))
-        if (x && x.du > 0) vao.push({ ma: 'Trả trước (chưa có hoá đơn)', soTien: x.du })
+        const vao = (x?.vao ?? []).map((v) => ({ ma: v.ma, soTien: v.soTien, tu: v.tu }))
+        if (x && x.du > 0) vao.push({ ma: 'Trả trước (chưa có hoá đơn)', soTien: x.du, tu: true })
         r.push({
           key: 'p' + p.id, ma: maPhieuThu(p.id), loai: 'thu', nguon: 'thuno', ngay, thuTu: p.GioMay ?? 0,
           tm: p.TienMat, ck: p.ChuyenKhoan, ckTT: p.CK?.TrangThai, lyDo: 'Thu nợ', vao, nguoi: p.TenNguoiTao ?? '', ghiChu: chu, choChot: p.DaGhiSo !== true,
@@ -165,21 +74,12 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
     setTimeout(() => goc.current?.querySelector(`[data-k="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50)
   }
 
-  const so = useMemo(() => {
-    if (!hd || !pt || !daChot || cn === undefined) return null
-    const sk = [
-      ...dsHd.flatMap(({ h, ma }) => suKienTuHoaDon({ ...h, ma }, daChot.has(h.ChuyenId))),
-      ...dsPt.flatMap((p) => suKienTuPhieuThu(p, ngayCuaPT(p))),
-    ]
-    return soCaiNo(cn?.DauKy?.NoTien ?? 0, sk, cn ? cn.NoTien ?? 0 : null)
-  }, [hd, pt, daChot, cn, dsHd, dsPt])
 
   const daGiao = dsHd.filter((x) => !x.h.KhongGiao)
   const tongBan = daGiao.reduce((t, x) => t + x.s.tienHang, 0)
   const noTien = cn?.NoTien ?? 0
   const noVo = tongVo(cn?.NoVo)
   const xuat = tomTatXuatHD(kh as XuatHD)
-  const loi = loiDon ?? loiHd ?? loiPt
   const dem: Partial<Record<Tab, number | undefined>> = { 'Lịch sử đặt hàng': don?.length, 'Lịch sử bán hàng': hd?.length, 'Phiếu thu/chi': dsPhieu.length }
   const soHienDong = (so?.dong ?? []).filter((d) => locSo === 'tat' || (locSo === 'ban' ? d.loai === 'ban' || d.loai === 'ckhong' : d.loai === 'tthd' || d.loai === 'thu')).reverse()
 
@@ -341,7 +241,7 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
             <div className="ctk-loc">
               <label className="o-chon"><input type="checkbox" checked={chiConNo} onChange={(e) => setChiConNo(e.target.checked)} /> Chỉ hoá đơn còn nợ</label>
             </div>
-            <p className="ghi-chu">Tiền thu nợ được trừ vào hoá đơn <b>cũ nhất</b> trước (nợ đầu kỳ, rồi theo ngày) — như KiotViet.</p>
+            <p className="ghi-chu">Phiếu thu trừ vào hoá đơn người thu đã chọn. Phiếu cũ / phần chưa chọn (<i>tự trừ</i>) trừ vào hoá đơn <b>cũ nhất</b> trước.</p>
             {pb.hoaDon.length === 0 ? <p className="ghi-chu">Chưa có hoá đơn nào.</p> : (
               <div className="bang-cuon ctk-bang">
                 <table className="bang-bc">
@@ -353,8 +253,8 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
                         <td>{h.ngay ? hienNgay(h.ngay) : '—'}</td>
                         <td className="so">{dinhDangSo(h.tong)}</td>
                         <td className="so">{h.traNgay ? dinhDangSo(h.traNgay) : ''}</td>
-                        <td>{h.traSau.length === 0 ? '' : h.traSau.map((t) => (
-                          <button key={t.id} type="button" className="nut-chu ctk-ma ctk-chip" onClick={() => moi('Phiếu thu/chi', 'p' + t.id)}>{t.ma} · {hienNgay(t.ngay)} · {dinhDangSo(t.soTien)}</button>
+                        <td>{h.traSau.length === 0 ? '' : h.traSau.map((t, i) => (
+                          <button key={i} type="button" className="nut-chu ctk-ma ctk-chip" onClick={() => moi('Phiếu thu/chi', 'p' + t.id)}>{t.ma} · {hienNgay(t.ngay)} · {dinhDangSo(t.soTien)}{t.tu && <i> (tự trừ)</i>}</button>
                         ))}</td>
                         <td className={'so' + (h.conNo > 0 ? ' so-am' : '')}>{dinhDangSo(h.conNo)}</td>
                         <td><span className={'ctk-tt-hd tt-' + h.tinhTrang}>{TEN_TINH_TRANG[h.tinhTrang]}</span></td>
@@ -392,7 +292,7 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
                     <td className="so">{p.tm ? dinhDangSo(p.tm) : ''}</td>
                     <td className="so">{p.ck ? dinhDangSo(p.ck) : ''}{p.ck && p.ckTT ? <small className={p.ckTT === 'KhongThay' ? ' chu-loi' : ''}> ({TEN_CK[p.ckTT]})</small> : null}</td>
                     <td className={'so' + (p.loai === 'chi' ? ' so-am' : '')}><b>{p.loai === 'chi' ? '-' : ''}{dinhDangSo(p.tm + p.ck)}</b></td>
-                    <td>{p.vao.map((v) => `${v.ma}: ${dinhDangSo(v.soTien)}`).join(' · ')}</td>
+                    <td>{p.vao.map((v) => `${v.ma}: ${dinhDangSo(v.soTien)}${v.tu ? ' (tự trừ)' : ''}`).join(' · ')}</td>
                     <td>{p.nguoi}</td>
                     <td>{[p.choChot ? '⏳ chờ chốt chuyến' : '', p.ghiChu].filter(Boolean).join(' · ')}</td>
                     <td><button type="button" className="nut-chu" onClick={() => inPhieu(p, kh)} title="In phiếu">🖨 In</button></td>
