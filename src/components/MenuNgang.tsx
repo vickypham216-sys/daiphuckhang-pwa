@@ -5,77 +5,78 @@
 // q: quyền cần (một trong các mã; 'admin' = chỉ Admin). Nhóm không còn mục nào
 // thì ẩn. Tài xế / phụ xe: không có menu — chỉ "Chuyến của tôi".
 import { useEffect, useState } from 'react'
+import { Icon } from './BieuTuong'
 
-export type MucMenu = { ten: string; mo: string; man: string; con?: string; q: string[] }
+export type MucMenu = { ten: string; mo: string; man: string; con?: string; q: string[]; icon?: string }
 export type NhomMenu = { ten: string; cot: { ten: string; muc: MucMenu[] }[] }
 
 export const NHOM_MENU: NhomMenu[] = [
   { ten: 'Hàng hóa', cot: [
     { ten: 'Hàng hóa', muc: [
-      { ten: 'Danh sách hàng hóa', mo: 'Giá bán, giá vốn, tồn, khách đặt, dự kiến hết', man: 'hanghoa', q: ['kho', 'sanpham', 'baocao'] },
-      { ten: 'Thiết lập giá & sản phẩm', mo: 'Thêm sản phẩm, sửa giá bán, ngưng bán', man: 'sanpham', q: ['sanpham'] },
+      { ten: 'Danh sách hàng hóa', mo: 'Giá bán, giá vốn, tồn, khách đặt, dự kiến hết', man: 'hanghoa', icon: 'sanpham', q: ['kho', 'sanpham', 'baocao'] },
+      { ten: 'Thiết lập giá & sản phẩm', mo: 'Thêm sản phẩm, sửa giá bán, ngưng bán', man: 'sanpham', icon: 'giamgia', q: ['sanpham'] },
     ] },
     { ten: 'Kho hàng', muc: [
-      { ten: 'Tồn kho & kiểm kho', mo: 'Trong kho, trên xe; đặt tồn sau kiểm kho', man: 'kho', con: 'ton', q: ['kho'] },
-      { ten: 'Xuất hủy', mo: 'Hàng vỡ, hỏng, hết hạn; vỏ hỏng', man: 'kho', con: 'huy', q: ['kho'] },
-      { ten: 'Nhập – xuất – tồn & vỏ', mo: 'Theo kỳ, cân vỏ, hao hụt chuyến', man: 'baocao', con: 'kho', q: ['baocao'] },
+      { ten: 'Tồn kho & kiểm kho', mo: 'Trong kho, trên xe; đặt tồn sau kiểm kho', man: 'kho', con: 'ton', icon: 'kho', q: ['kho'] },
+      { ten: 'Xuất hủy', mo: 'Hàng vỡ, hỏng, hết hạn; vỏ hỏng', man: 'kho', con: 'huy', icon: 'thungrac', q: ['kho'] },
+      { ten: 'Nhập – xuất – tồn & vỏ', mo: 'Theo kỳ, cân vỏ, hao hụt chuyến', man: 'baocao', con: 'kho', icon: 'baocao', q: ['baocao'] },
     ] },
   ] },
   { ten: 'Mua hàng', cot: [
     { ten: 'Mua hàng', muc: [
-      { ten: 'Nhập hàng', mo: 'Phiếu nhập NCC, trả vỏ, sửa / hủy phiếu', man: 'kho', con: 'nhap', q: ['kho'] },
-      { ten: 'Nhà cung cấp', mo: 'Nơi nhập hàng, đổi vỏ', man: 'ncc', q: ['ncc'] },
+      { ten: 'Nhập hàng', mo: 'Phiếu nhập NCC, trả vỏ, sửa / hủy phiếu', man: 'kho', con: 'nhap', icon: 'nhaphang', q: ['kho'] },
+      { ten: 'Nhà cung cấp', mo: 'Nơi nhập hàng, đổi vỏ', man: 'ncc', icon: 'ncc', q: ['ncc'] },
     ] },
     { ten: 'Công nợ', muc: [
-      { ten: 'Công nợ NCC', mo: 'Nợ tiền, nợ vỏ; trả NCC, quy vỏ ra tiền', man: 'ketoan', con: 'noncc', q: ['ketoan', 'trancc'] },
+      { ten: 'Công nợ NCC', mo: 'Nợ tiền, nợ vỏ; trả NCC, quy vỏ ra tiền', man: 'ketoan', con: 'noncc', icon: 'congno', q: ['ketoan', 'trancc'] },
     ] },
   ] },
   { ten: 'Đơn hàng', cot: [
     { ten: 'Đơn hàng', muc: [
-      { ten: 'Đặt hàng', mo: 'Lên đơn, sửa, hủy đơn', man: 'donhang', q: ['donhang'] },
-      { ten: 'Hóa đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', man: 'baocao', con: 'hd', q: ['baocao'] },
-      { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu', man: 'ketoan', con: 'soat', q: ['ketoan'] },
+      { ten: 'Đặt hàng', mo: 'Lên đơn, sửa, hủy đơn', man: 'donhang', icon: 'donhang', q: ['donhang'] },
+      { ten: 'Hóa đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', man: 'baocao', con: 'hd', icon: 'hoadon', q: ['baocao'] },
+      { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu', man: 'ketoan', con: 'soat', icon: 'soat', q: ['ketoan'] },
     ] },
     { ten: 'Giao hàng', muc: [
-      { ten: 'Điều phối', mo: 'Lập chuyến, gán đơn vào xe', man: 'dieuphoi', q: ['dieuphoi'] },
-      { ten: 'Xuất kho & chốt chuyến', mo: 'Xuất lên xe, đếm hàng về', man: 'kho', con: 'xuat', q: ['xuatkho'] },
-      { ten: 'Xe', mo: 'Biển số, sức chở', man: 'xe', q: ['xe'] },
+      { ten: 'Điều phối', mo: 'Lập chuyến, gán đơn vào xe', man: 'dieuphoi', icon: 'dieuphoi', q: ['dieuphoi'] },
+      { ten: 'Xuất kho & chốt chuyến', mo: 'Xuất lên xe, đếm hàng về', man: 'kho', con: 'xuat', icon: 'xuatkho', q: ['xuatkho'] },
+      { ten: 'Xe', mo: 'Biển số, sức chở', man: 'xe', icon: 'banhlai', q: ['xe'] },
     ] },
   ] },
   { ten: 'Khách hàng', cot: [
     { ten: 'Khách hàng', muc: [
-      { ten: 'Danh sách khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', man: 'khach', q: ['khach'] },
-      { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', man: 'baocao', con: 'khach', q: ['baocao'] },
+      { ten: 'Danh sách khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', man: 'khach', icon: 'khach', q: ['khach'] },
+      { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', man: 'baocao', con: 'khach', icon: 'khachbc', q: ['baocao'] },
     ] },
     { ten: 'Công nợ', muc: [
-      { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', man: 'ketoan', con: 'no', q: ['ketoan', 'thuno', 'dauky'] },
-      { ten: 'Tất toán vỏ', mo: 'Khách nghỉ: thu vỏ, đền hoặc xoá nợ vỏ', man: 'ketoan', con: 'ttvo', q: ['tattoanvo'] },
+      { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', man: 'ketoan', con: 'no', icon: 'congno', q: ['ketoan', 'thuno', 'dauky'] },
+      { ten: 'Tất toán vỏ', mo: 'Khách nghỉ: thu vỏ, đền hoặc xoá nợ vỏ', man: 'ketoan', con: 'ttvo', icon: 'hopvo', q: ['tattoanvo'] },
     ] },
   ] },
   { ten: 'Nhân viên', cot: [
     { ten: 'Nhân viên', muc: [
-      { ten: 'Danh sách nhân viên', mo: 'Tài khoản, vai trò, mật khẩu', man: 'nhanvien', q: ['admin'] },
-      { ten: 'Phân quyền', mo: 'Mỗi vai trò, mỗi người được làm gì', man: 'phanquyen', q: ['admin'] },
-      { ten: 'Nhật ký thay đổi', mo: 'Ai sửa, hủy, xoá gì — lúc nào', man: 'nhatky', q: ['admin'] },
+      { ten: 'Danh sách nhân viên', mo: 'Tài khoản, vai trò, mật khẩu', man: 'nhanvien', icon: 'nhanvien', q: ['admin'] },
+      { ten: 'Phân quyền', mo: 'Mỗi vai trò, mỗi người được làm gì', man: 'phanquyen', icon: 'khoa', q: ['admin'] },
+      { ten: 'Nhật ký thay đổi', mo: 'Ai sửa, hủy, xoá gì — lúc nào', man: 'nhatky', icon: 'nhatky', q: ['admin'] },
     ] },
   ] },
   { ten: 'Sổ quỹ', cot: [
     { ten: 'Sổ quỹ', muc: [
-      { ten: 'Sổ quỹ', mo: 'Thu chi tiền mặt, chuyển khoản; kiểm quỹ', man: 'ketoan', con: 'soquy', q: ['ketoan', 'kiemquy'] },
-      { ten: 'Chi phí', mo: 'Xăng, sửa xe, lương, khác', man: 'ketoan', con: 'cp', q: ['ketoan', 'chiphi'] },
-      { ten: 'Danh mục chi phí', mo: 'Thêm, đổi tên, ngưng nhóm chi phí', man: 'ketoan', con: 'dmcp', q: ['ketoan', 'dmcp'] },
+      { ten: 'Sổ quỹ', mo: 'Thu chi tiền mặt, chuyển khoản; kiểm quỹ', man: 'ketoan', con: 'soquy', icon: 'soquy', q: ['ketoan', 'kiemquy'] },
+      { ten: 'Chi phí', mo: 'Xăng, sửa xe, lương, khác', man: 'ketoan', con: 'cp', icon: 'chiphi', q: ['ketoan', 'chiphi'] },
+      { ten: 'Danh mục chi phí', mo: 'Thêm, đổi tên, ngưng nhóm chi phí', man: 'ketoan', con: 'dmcp', icon: 'danhmuc', q: ['ketoan', 'dmcp'] },
     ] },
     { ten: 'Thu tiền', muc: [
-      { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', man: 'ketoan', con: 'tien', q: ['nhantien'] },
-      { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', man: 'ketoan', con: 'ck', q: ['thuno'] },
-      { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', man: 'ketoan', con: 'tk', q: ['admin'] },
+      { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', man: 'ketoan', con: 'tien', icon: 'tienmat', q: ['nhantien'] },
+      { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', man: 'ketoan', con: 'ck', icon: 'chuyenkhoan', q: ['thuno'] },
+      { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', man: 'ketoan', con: 'tk', icon: 'nganhang', q: ['admin'] },
     ] },
   ] },
   { ten: 'Báo cáo', cot: [
     { ten: 'Báo cáo', muc: [
-      { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', man: 'baocao', con: 'dt', q: ['baocao'] },
-      { ten: 'Khách hàng', mo: 'Khách lâu không mua, khách đang nợ', man: 'baocao', con: 'khach', q: ['baocao'] },
-      { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn, cân vỏ, hao hụt', man: 'baocao', con: 'kho', q: ['baocao'] },
+      { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', man: 'baocao', con: 'dt', icon: 'doanhthu', q: ['baocao'] },
+      { ten: 'Khách hàng', mo: 'Khách lâu không mua, khách đang nợ', man: 'baocao', con: 'khach', icon: 'khachbc', q: ['baocao'] },
+      { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn, cân vỏ, hao hụt', man: 'baocao', con: 'kho', icon: 'baocao', q: ['baocao'] },
     ] },
   ] },
 ]
@@ -142,24 +143,48 @@ export const UU_TIEN_TAB: { ten: string; nhan: string; icon: string }[] = [
   { ten: 'Danh sách khách hàng', nhan: 'Khách hàng', icon: 'khach' },
 ]
 
-/** Bảng menu toàn bộ (điện thoại) — trượt lên từ đáy, trên thanh tab. */
+/**
+ * Bảng menu toàn bộ (điện thoại) — kiểu KiotViet (Vicky 11/12/2026): mỗi nhóm
+ * một thẻ, mục xếp lưới 2 cột có biểu tượng màu theo nhóm; ô tìm chức năng.
+ * Mục trùng màn (cùng man + con, vd. "Báo cáo khách") chỉ hiện một lần.
+ */
 export function BangMenu({ nhom, dang, mo, dong }: { nhom: NhomMenu[]; dang: MucMenu | null; mo: (m: MucMenu) => void; dong: () => void }) {
+  const [tim, setTim] = useState('')
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && dong()
     document.addEventListener('keydown', k)
     return () => document.removeEventListener('keydown', k)
   }, [dong])
+  const daCo = new Set<string>()
+  const nhomGon = nhom.map((n, i) => ({ ten: n.ten, mau: i % 7, muc: n.cot.flatMap((c) => c.muc).filter((m) => {
+    const k = m.man + '/' + (m.con ?? '')
+    if (daCo.has(k)) return false
+    daCo.add(k); return true
+  }) })).filter((n) => n.muc.length)
+  const bo = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase()
+  const q = bo(tim.trim())
+  const ketQua = q ? nhomGon.flatMap((n) => n.muc.filter((m) => bo(m.ten + ' ' + m.mo + ' ' + n.ten).includes(q)).map((m) => ({ m, mau: n.mau }))) : []
+  const o = (m: MucMenu, mau: number, moTa = false) => (
+    <button key={m.ten} className={'bm-muc' + (dang?.ten === m.ten ? ' sang' : '')} onClick={() => { dong(); mo(m) }} aria-current={dang?.ten === m.ten ? 'page' : undefined}>
+      <span className={'bm-icon bm-m' + mau}><Icon ten={m.icon ?? 'danhmuc'} co={20} /></span>
+      <span className="bm-chu"><span>{m.ten}</span>{moTa && <small>{m.mo}</small>}</span>
+    </button>
+  )
   return (
     <div className="bm-nen" onClick={dong}>
       <div className="bm" role="dialog" aria-label="Menu chức năng" onClick={(e) => e.stopPropagation()}>
-        {nhom.map((n) => (
+        <div className="bm-tim">
+          <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm chức năng…" aria-label="Tìm chức năng" />
+          <button className="bm-dong" onClick={dong} aria-label="Đóng menu">✕</button>
+        </div>
+        {q ? (
+          <section className="bm-nhom">
+            {ketQua.length ? <div className="bm-ds">{ketQua.map((k) => o(k.m, k.mau, true))}</div> : <p className="ghi-chu">Không có chức năng nào khớp "{tim}".</p>}
+          </section>
+        ) : nhomGon.map((n) => (
           <section key={n.ten} className="bm-nhom">
             <h2>{n.ten}</h2>
-            {n.cot.flatMap((c) => c.muc).map((m) => (
-              <button key={m.ten} className={'mn-muc' + (dang?.ten === m.ten ? ' sang' : '')} onClick={() => { dong(); mo(m) }}>
-                <span>{m.ten}</span><small>{m.mo}</small>
-              </button>
-            ))}
+            <div className="bm-luoi">{n.muc.map((m) => o(m, n.mau))}</div>
           </section>
         ))}
       </div>

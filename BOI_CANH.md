@@ -1004,3 +1004,9 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - Vicky bấm "Đưa về 0" bị chặn vì còn chuyến 60K-726.61 (25/11, dữ liệu thử) đang chạy.
 - `datTonVe0` thêm `DongChuyen: true`: các chuyến DaXuatKho/DangGiao/VeKho → `HoanThanh`, đánh dấu `DongKhiVe0: true`, `DongLyDo`; KHÔNG đối soát (không DoiSoatChuyen, không tiền phải nộp); đơn trên chuyến giữ nguyên; nhật ký "Đóng chuyến khi đưa tồn về 0".
 - UI: ô tick "Đóng luôn các chuyến đang chạy" chỉ hiện sau khi máy chủ báo còn chuyến chạy.
+
+## 11/12/2026 — Menu điện thoại kiểu KiotViet
+- `BangMenu` (tab "Menu" trên điện thoại) làm lại: phủ toàn màn (trên thanh tiêu đề, chừa thanh tab đáy), nền xám, mỗi nhóm một thẻ trắng, mục xếp lưới 2 cột với ô biểu tượng màu theo nhóm (7 màu), bỏ dòng mô tả.
+- Ô "Tìm chức năng…" (không dấu cũng tìm được) + nút ✕; kết quả hiện kèm mô tả.
+- `MucMenu.icon` cho từng mục; icon mới `soat`, `banhlai`, `khachbc`. Mục trùng màn (cùng man + con) chỉ hiện một lần trên điện thoại.
+- Menu ngang máy tính không đổi.
