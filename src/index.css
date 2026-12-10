@@ -1142,3 +1142,19 @@ button.app-thuong-hieu:hover { filter: none; }
 .ctk-bang th.so, .ctk-bang td.so { text-align: right; }
 .ctk .ctk-nut { display: flex; }
 .ctk .ctk-nut > button { flex: none; width: auto; min-width: 160px; }
+/* Hoá đơn — dùng bố cục gọn của Đặt hàng (10/12/2026) */
+.hd2 .dh2-dau { position: relative; }
+.hd2 .chon-cot-hop { left: auto; right: 0; width: min(640px, calc(100vw - 32px)); max-height: min(75vh, 640px); }
+.hd2-xuat { gap: 8px; align-items: center; }
+.hd2-cuon .bang-cot thead th { position: sticky; top: 0; z-index: 2; background: var(--nhat); }
+.hd2-cuon .bang-cot tr.dong-tong td { position: sticky; top: 36px; z-index: 1; background: var(--the); }
+.hd2-cuon .bang-cot tr.dang-mo td { background: var(--nhat); }
+.hd2-ngan-than { padding: 0 16px 16px; }
+.hd2-ngan-than .dong-nv-than { padding: 12px 0 0; border: 0; }
+@media (max-width: 699px) { .hd2 .chon-cot-hop { left: 0; right: 0; width: auto; } }
+.hd2-cuon > .bang-cuon { overflow: visible; }
+.hd2-baosai > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.hd2-baosai > summary::-webkit-details-marker { display: none; }
+.hd2-baosai > summary h2 { margin: 0; }
+.hd2-baosai > summary h2::after { content: ' ▸'; color: var(--chu-phu); }
+.hd2-baosai[open] > summary h2::after { content: ' ▾'; }
