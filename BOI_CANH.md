@@ -872,3 +872,10 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Nút "☷ Cột hiển thị (n)" hiện cả trên điện thoại; có Chọn tất cả / Về mặc định / Xong. Thẻ điện thoại hiện đúng các cột đã chọn.
 - Thêm cột tuỳ chọn: Hàng đặt, Tổng số lượng (không bật sẵn — Vicky đã bỏ cột hàng khỏi mặc định).
 - Lọc thêm: Thanh toán (chưa trả / trả thiếu / đã trả đủ — khopTra trong dsDon.ts), Khu vực, Xe giao (kể cả "Chưa gán xe"), nút Bỏ lọc.
+
+## Đặt hàng: kênh bán, người nhận đặt, phương thức thanh toán (10/12/2026)
+- Trường mới trên DonHang (tuỳ chọn): KenhBan (≤40 ký tự), NguoiNhanDat (≤80, mặc định người nhập), ThanhToanDuKien (TienMat|ChuyenKhoan|GhiNo|null). Rules donHopLe kiểm kiểu.
+- Kênh bán: gõ tự do có gợi ý (mặc định Điện thoại, Zalo, Facebook, Khách đến cửa hàng, Tài xế nhận + kênh đã dùng) → gõ mới = tạo mới, không cần danh mục.
+- Người nhận đặt: gõ tự do có gợi ý tên đã dùng (Sales không đọc được NguoiDung, không nới rules).
+- Lọc / cột "Thanh toán": đơn đã giao lấy THỰC TẾ từ phiếu giao; chưa giao lấy dự kiến (ghi "Dự kiến: …"). Tài xế thấy "💳 Khách hẹn trả".
+- Lọc cũ "Thanh toán" (đã trả đủ/thiếu) đổi tên thành "Tiền đã trả".

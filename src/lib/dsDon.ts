@@ -72,3 +72,38 @@ export function khopTra(canTra: number, daTra: number | undefined, loc: LocTra):
     case 'du': return t >= canTra && t > 0
   }
 }
+
+// ── Kênh bán, người nhận đặt, phương thức thanh toán (10/12/2026, Vicky yêu cầu) ──
+export const KENH_MAC_DINH = ['Điện thoại', 'Zalo', 'Facebook', 'Khách đến cửa hàng', 'Tài xế nhận'] as const
+export type PTTT = 'TienMat' | 'ChuyenKhoan' | 'GhiNo'
+export const TEN_PTTT: Record<PTTT, string> = { TienMat: 'Tiền mặt', ChuyenKhoan: 'Chuyển khoản', GhiNo: 'Ghi nợ' }
+export const DS_PTTT: PTTT[] = ['TienMat', 'ChuyenKhoan', 'GhiNo']
+
+/** Gợi ý kênh bán: mặc định + kênh đã dùng (gõ kênh mới = tạo mới). */
+export function goiYKenh(daDung: (string | null | undefined)[]): string[] {
+  const kq: string[] = [...KENH_MAC_DINH]
+  for (const k of daDung) {
+    const t = k?.trim()
+    if (t && !kq.some((x) => x.toLowerCase() === t.toLowerCase())) kq.push(t)
+  }
+  return kq
+}
+
+/** Cách khách THỰC trả theo đơn, đọc từ phiếu giao (khoản > 0). */
+export function ptttTheoDon(phieu: { DonId?: string | null; TT: { TienMat: number; ChuyenKhoan: number; GhiNo?: number } }[]): Record<string, PTTT[]> {
+  const kq: Record<string, Set<PTTT>> = {}
+  for (const p of phieu) {
+    if (!p.DonId) continue
+    const s = (kq[p.DonId] ??= new Set())
+    if (p.TT.TienMat > 0) s.add('TienMat')
+    if (p.TT.ChuyenKhoan > 0) s.add('ChuyenKhoan')
+    if ((p.TT.GhiNo ?? 0) > 0) s.add('GhiNo')
+  }
+  return Object.fromEntries(Object.entries(kq).map(([k, v]) => [k, DS_PTTT.filter((x) => v.has(x))]))
+}
+
+/** Đã giao → theo phiếu giao (thực tế); chưa giao → theo dự kiến lúc lên đơn. */
+export function ptttHienThi(thucTe: PTTT[] | undefined, duKien: PTTT | null | undefined): { ds: PTTT[]; duKien: boolean } {
+  if (thucTe && thucTe.length) return { ds: thucTe, duKien: false }
+  return { ds: duKien ? [duKien] : [], duKien: true }
+}

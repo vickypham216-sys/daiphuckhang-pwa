@@ -51,6 +51,12 @@ export interface DonHang {
   SuaDonLuc?: unknown
   TenNguoiSua?: string
   SoLanSua?: number
+  /** Kênh bán (Zalo, Điện thoại…) — từ 10/12/2026. */
+  KenhBan?: string | null
+  /** Người nhận đặt (nhân viên nhận đơn từ khách; có thể khác người nhập). */
+  NguoiNhanDat?: string | null
+  /** Khách hẹn trả bằng gì — dự kiến; thực tế xem phiếu giao. */
+  ThanhToanDuKien?: 'TienMat' | 'ChuyenKhoan' | 'GhiNo' | null
 }
 
 /** Ngày theo giờ Việt Nam, dạng YYYY-MM-DD. `cong` = số ngày cộng thêm. */
