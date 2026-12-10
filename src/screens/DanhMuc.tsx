@@ -21,6 +21,8 @@ export interface Truong {
   goiY?: string
   /** Chỉ hiện ô này khi điều kiện đúng (vd giá cọc vỏ chỉ khi CoVo). */
   hienKhi?: (d: BanGhi) => boolean
+  /** Thuộc tab nào của form (khi cấu hình có `tabs`); bỏ trống = tab đầu. */
+  tab?: string
 }
 
 export type BanGhi = Record<string, unknown> & { id?: string; TrangThai?: 'Active' | 'Inactive' }
@@ -38,6 +40,8 @@ export interface CauHinhDanhMuc {
   macDinh?: BanGhi
   /** Bản ghi có sẵn (id cố định): người được sửa mở màn mà chưa có → tự tạo để sửa / ngưng được. */
   coSan?: { id: string; du: BanGhi }[]
+  /** Chia form thành tab (vd "Thông tin chung" / "Thông tin xuất hoá đơn"). */
+  tabs?: string[]
 }
 
 const rong = (v: unknown) => v == null || v === '' || (typeof v === 'number' && Number.isNaN(v))
@@ -133,11 +137,21 @@ export function FormBanGhi({
   const [d, setD] = useState<BanGhi>(dau)
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
+  const tabs = ch.tabs ?? []
+  const [tab, setTab] = useState(tabs[0] ?? '')
+  const tabCua = (t: Truong) => t.tab ?? tabs[0] ?? ''
 
   async function gui() {
     setLoi(null)
     const kq = lamSach(ch, d, tatCa)
-    if ('loi' in kq) return setLoi(kq.loi)
+    if ('loi' in kq) {
+      // Lỗi nằm ở tab đang ẩn → chuyển sang tab đó để người dùng thấy ô cần sửa.
+      const l = kq.loi.toLowerCase()
+      const t = [...ch.truong].sort((a, b) => b.nhan.length - a.nhan.length).find((x) => l.includes(x.nhan.toLowerCase()))
+        ?? (l.includes('hoá đơn') || l.includes('mã số thuế') || l.includes('cccd') ? ch.truong.find((x) => tabs[1] && x.tab === tabs[1]) : undefined)
+      if (t && tabs.length) setTab(tabCua(t))
+      return setLoi(kq.loi)
+    }
     setBan(true)
     try {
       await luu(kq.du)
@@ -150,8 +164,16 @@ export function FormBanGhi({
   }
 
   return (
-    <div className="form-dm">
+    <div className={'form-dm' + (tabs.length ? ' co-tab' : '')}>
+      {tabs.length > 0 && (
+        <div className="form-tab" role="tablist">
+          {tabs.map((x) => (
+            <button key={x} type="button" role="tab" aria-selected={tab === x} className={tab === x ? 'dang' : ''} onClick={() => setTab(x)}>{x}</button>
+          ))}
+        </div>
+      )}
       {ch.truong
+        .filter((t) => !tabs.length || tabCua(t) === tab)
         .filter((t) => !t.hienKhi || t.hienKhi(d))
         .map((t) => (
           <OTruong key={t.ma} t={t} gt={d[t.ma]} doi={(v) => setD({ ...d, [t.ma]: v })} />

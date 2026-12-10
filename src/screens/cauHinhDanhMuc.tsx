@@ -3,6 +3,7 @@ import type { BanGhi, CauHinhDanhMuc } from './DanhMuc'
 import { dinhDangSo } from '../lib/so'
 import { chuanHoaSdt } from '../../functions/src/nhanVienLogic'
 import { KENH_MAC_DINH } from '../lib/dsDon'
+import { kiemTraXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from '../lib/xuatHD'
 
 /** "51c 12345", "51C-123.45" → "51C-123.45"; "51C 1234" → "51C-1234". Để so trùng. */
 export function chuanBienSo(s: string): string {
@@ -70,6 +71,8 @@ export const SAN_PHAM: CauHinhDanhMuc = {
     tatCa.some((x) => String(x.Ten ?? '').toLowerCase() === String(d.Ten).toLowerCase()) ? `Đã có sản phẩm tên "${String(d.Ten)}".` : null,
 }
 
+const TAB_HD = 'Thông tin xuất hoá đơn'
+
 export const KHACH_HANG: CauHinhDanhMuc = {
   boSuuTap: 'KhachHang',
   tenMot: 'khách hàng',
@@ -88,15 +91,28 @@ export const KHACH_HANG: CauHinhDanhMuc = {
     { ma: 'Email', nhan: 'Email', kieu: 'email' },
     { ma: 'Facebook', nhan: 'Facebook', kieu: 'chu' },
     { ma: 'GhiChu', nhan: 'Ghi chú cho tài xế', kieu: 'dai', goiY: 'Giờ giao, gửi bảo vệ, tầng mấy…' },
+    // Tab "Thông tin xuất hoá đơn" (KiotViet, 10/12/2026) — xem lib/xuatHD.ts.
+    { ma: 'LoaiNguoiMua', nhan: 'Người mua là', kieu: 'chon', tab: TAB_HD,
+      luaChon: [{ giaTri: '', nhan: '— Chưa khai —' }, ...(Object.keys(TEN_LOAI_NGUOI_MUA) as LoaiNguoiMua[]).map((k) => ({ giaTri: k, nhan: TEN_LOAI_NGUOI_MUA[k] }))] },
+    { ma: 'TenXuatHD', nhan: 'Tên đơn vị / người mua trên hoá đơn', kieu: 'chu', tab: TAB_HD, goiY: 'Công ty TNHH…' },
+    { ma: 'MaSoThue', nhan: 'Mã số thuế', kieu: 'chu', tab: TAB_HD, goiY: '10 số, hoặc 10 số-3 số chi nhánh' },
+    { ma: 'DiaChiXuatHD', nhan: 'Địa chỉ xuất hoá đơn', kieu: 'dai', tab: TAB_HD, goiY: 'Theo đăng ký kinh doanh' },
+    { ma: 'EmailNhanHD', nhan: 'Email nhận hoá đơn', kieu: 'email', tab: TAB_HD },
+    { ma: 'CCCD', nhan: 'Số CCCD (người mua cá nhân)', kieu: 'chu', tab: TAB_HD, hienKhi: (d) => d.LoaiNguoiMua !== 'CongTy' },
+    { ma: 'NganHang', nhan: 'Ngân hàng', kieu: 'chu', tab: TAB_HD },
+    { ma: 'SoTaiKhoan', nhan: 'Số tài khoản', kieu: 'chu', tab: TAB_HD },
   ],
+  tabs: ['Thông tin chung', TAB_HD],
   tieuDe: (d) => String(d.Ten ?? ''),
-  phu: (d) => [d.MaKH, d.SoDienThoai, d.DiaChi].filter(Boolean).join(' · ') || '—',
+  phu: (d) => [d.MaKH, d.SoDienThoai, d.DiaChi, d.MaSoThue ? `MST ${String(d.MaSoThue)}` : null].filter(Boolean).join(' · ') || '—',
   kiemTra: (d: BanGhi, tatCa) => {
     if (d.MaKH) {
       d.MaKH = String(d.MaKH).toUpperCase().replace(/\s+/g, '')
       const trungMa = tatCa.find((x) => String(x.MaKH ?? '').toUpperCase() === d.MaKH)
       if (trungMa) return `Mã ${String(d.MaKH)} đã là của khách "${String(trungMa.Ten)}".`
     }
+    const loiHD = kiemTraXuatHD(d as XuatHD)
+    if (loiHD) return loiHD
     if (d.Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.Email))) return `Email "${String(d.Email)}" không hợp lệ.`
     if (d.SoDienThoai) {
       const s = chuanHoaSdt(String(d.SoDienThoai))
