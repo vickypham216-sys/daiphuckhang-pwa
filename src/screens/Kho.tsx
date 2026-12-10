@@ -296,14 +296,15 @@ function FormDatTon({ sp, ton, voKho, xong, huy }: { sp: CoId<BanGhi>; ton?: Ton
 function VeKhong({ xong }: { xong: (t: string) => void }) {
   const [mo, setMo] = useState(false)
   const [lyDo, setLyDo] = useState('Bắt đầu sử dụng — xoá tồn thử')
+  const [caNoVo, setCaNoVo] = useState(true)
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
   async function chay() {
-    if (!confirm('Đưa TOÀN BỘ tồn về 0: hàng đầy mọi sản phẩm, vỏ rỗng trong kho, hàng và vỏ trên mọi xe?\nKhông đụng công nợ, đơn hàng, phiếu cũ. Mỗi dòng có ghi vào nhật ký.')) return
+    if (!confirm(`Đưa TOÀN BỘ tồn về 0: hàng đầy mọi sản phẩm, vỏ rỗng trong kho, hàng và vỏ trên mọi xe${caNoVo ? ', NỢ VỎ mọi nhà cung cấp' : ''}?\nKhông đụng nợ tiền, nợ khách, đơn hàng, phiếu cũ. Mỗi dòng có ghi vào nhật ký.`)) return
     setBan(true); setLoi(null)
     try {
-      const r = await goi<{ soDong: number }>('datTonVe0', { LyDo: lyDo })
-      setMo(false); xong(r.soDong ? `Đã đưa ${r.soDong} dòng tồn về 0. Giờ nhập tồn đầu kỳ thật (bấm từng dòng) hoặc lập phiếu nhập.` : 'Tồn đã bằng 0 sẵn — không có gì để đổi.')
+      const r = await goi<{ soDong: number }>('datTonVe0', { LyDo: lyDo, NoVoNCC: caNoVo })
+      setMo(false); xong(r.soDong ? `Đã đưa ${r.soDong} dòng tồn về 0. Giờ nhập tồn đầu kỳ thật (bấm từng dòng)${caNoVo ? ', nợ vỏ NCC thật ở Công nợ NCC' : ''}.` : 'Tồn đã bằng 0 sẵn — không có gì để đổi.')
     } catch (e) { setLoi(loiMayChu(e)) }
     setBan(false)
   }
@@ -311,7 +312,8 @@ function VeKhong({ xong }: { xong: (t: string) => void }) {
   return (
     <section className="the the-rong">
       <h2>Đưa toàn bộ tồn về 0</h2>
-      <p className="ghi-chu">Dùng một lần khi bắt đầu dùng thật. Hàng đầy, vỏ rỗng trong kho và hàng / vỏ trên xe về 0. <b>Không</b> đụng nợ khách, nợ NCC, đơn, chuyến, phiếu cũ. Chuyến đang chạy phải kết thúc trước.</p>
+      <p className="ghi-chu">Dùng một lần khi bắt đầu dùng thật. Hàng đầy, vỏ rỗng trong kho và hàng / vỏ trên xe về 0. <b>Không</b> đụng nợ tiền, nợ khách, đơn, chuyến, phiếu cũ. Chuyến đang chạy phải kết thúc trước.</p>
+      <label className="o-tick"><input type="checkbox" checked={caNoVo} onChange={(e) => setCaNoVo(e.target.checked)} /> Đưa cả <b>nợ vỏ nhà cung cấp</b> về 0</label>
       <label>Lý do<input value={lyDo} maxLength={300} onChange={(e) => setLyDo(e.target.value)} /></label>
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">
