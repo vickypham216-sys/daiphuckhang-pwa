@@ -12,6 +12,7 @@ import {
   TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, maHoaDon, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, trangThaiHD,
   type HoaDon as HD, type LocThanhToan, type TrangThaiHD,
 } from '../lib/hoaDon'
+import { TEN_PTTT, type PTTT } from '../lib/dsDon'
 import { tomTatXuatHD, type XuatHD } from '../lib/xuatHD'
 import { boDau } from './DanhMuc'
 import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
@@ -39,37 +40,45 @@ const tongVo = (h: HD, k: 'VoThu' | 'NoVo' | 'CocVo') => (h.Vo ?? []).reduce((t,
 const chuoi = (v: unknown) => (v == null ? '' : String(v))
 
 const COT_HD: DinhNghiaCot<DongHD>[] = [
-  { ma: 'maHD', ten: 'Mã hoá đơn', macDinh: true, lay: ({ ma }) => ma },
-  { ma: 'thoiGian', ten: 'Thời gian', macDinh: true, lay: ({ h }) => `${ngayVNso(h.Ngay)} ${gio(h.GioMay)}`.trim() },
-  { ma: 'maDH', ten: 'Mã đặt hàng', lay: ({ h, don }) => (h.DonId ? don?.MaDon ?? maDH(h.DonId) : '') },
-  { ma: 'maKH', ten: 'Mã KH', lay: ({ kh }) => chuoi(kh?.MaKH) },
-  { ma: 'khach', ten: 'Khách hàng', macDinh: true, lay: ({ h }) => h.TenKhach },
-  { ma: 'dienThoai', ten: 'Điện thoại', lay: ({ don, kh }) => don?.SoDienThoai ?? chuoi(kh?.SoDienThoai) },
-  { ma: 'diaChi', ten: 'Địa chỉ', lay: ({ h }) => h.DiaChi },
-  { ma: 'khuVuc', ten: 'Khu vực', lay: ({ kh }) => chuoi(kh?.KhuVuc) },
-  { ma: 'xe', ten: 'Xe / chuyến', lay: ({ h }) => `${h.BienSo} · C${h.SoChuyen}` },
-  { ma: 'nguoiGiao', ten: 'Người giao', lay: ({ h }) => h.TenNguoiTao },
-  { ma: 'nguoiLenDon', ten: 'Người lên đơn', lay: ({ don }) => don?.TenNguoiTao ?? '' },
-  { ma: 'hang', ten: 'Hàng hoá', lay: ({ h }) => h.Dong.filter((d) => d.SoLuong > 0).map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ') },
-  { ma: 'soLuong', ten: 'Tổng SL giao', lay: ({ h }) => h.Dong.reduce((t, d) => t + d.SoLuong, 0) },
-  { ma: 'tienDat', ten: 'Tiền theo đơn đặt', lay: ({ s }) => s.tienDat ?? null },
-  { ma: 'tienHang', ten: 'Tổng tiền hàng', macDinh: true, lay: ({ s }) => s.tienHang },
-  { ma: 'giamGia', ten: 'Giảm giá', lay: ({ h }) => h.Dong.reduce((t, d) => t + Math.max(0, d.GiaDon - d.DonGia) * d.SoLuong, 0) },
-  { ma: 'tienCoc', ten: 'Tiền cọc vỏ', lay: ({ h }) => h.TienCoc ?? 0 },
-  { ma: 'canTra', ten: 'Khách cần trả', lay: ({ tt }) => tt.canTra },
-  { ma: 'tienMat', ten: 'Tiền mặt', lay: ({ h }) => h.TT.TienMat },
-  { ma: 'chuyenKhoan', ten: 'Chuyển khoản', lay: ({ h }) => h.TT.ChuyenKhoan },
-  { ma: 'ttCK', ten: 'Trạng thái CK', lay: ({ h }) => (h.CK ? TEN_CK[h.CK.TrangThai] ?? '' : '') },
-  { ma: 'daTra', ten: 'Khách đã trả', macDinh: true, lay: ({ tt }) => tt.daTra },
-  { ma: 'conThu', ten: 'Còn cần thu', macDinh: true, lay: ({ conThu }) => conThu },
-  { ma: 'voThu', ten: 'Vỏ thu', lay: ({ h }) => tongVo(h, 'VoThu') },
-  { ma: 'noVo', ten: 'Nợ vỏ', lay: ({ h }) => tongVo(h, 'NoVo') },
-  { ma: 'cocVo', ten: 'Cọc vỏ', lay: ({ h }) => tongVo(h, 'CocVo') },
-  { ma: 'trangThai', ten: 'Trạng thái', macDinh: true, lay: ({ trangThai }) => TEN_TT_HD[trangThai] },
-  { ma: 'lyDoGiam', ten: 'Lý do giảm giá', lay: ({ h }) => h.LyDoGiamGia ?? '' },
-  { ma: 'lyDoKhac', ten: 'Lý do giao khác đơn', lay: ({ h }) => h.LyDoGiaoThieu ?? '' },
-  { ma: 'khachNoi', ten: 'Khách nói đã đặt', lay: ({ h }) => h.KhachNoiDaDat ?? '' },
-  { ma: 'ghiChuDon', ten: 'Ghi chú đơn', lay: ({ don }) => don?.GhiChu ?? '' },
+  { ma: 'maHD', ten: 'Mã hoá đơn', nhom: 'Hoá đơn', macDinh: true, lay: ({ ma }) => ma },
+  { ma: 'thoiGian', ten: 'Thời gian', nhom: 'Hoá đơn', macDinh: true, lay: ({ h }) => `${ngayVNso(h.Ngay)} ${gio(h.GioMay)}`.trim() },
+  { ma: 'maDH', ten: 'Mã đặt hàng', nhom: 'Hoá đơn', lay: ({ h, don }) => (h.DonId ? don?.MaDon ?? maDH(h.DonId) : '') },
+  { ma: 'maKH', ten: 'Mã KH', nhom: 'Khách hàng', lay: ({ kh }) => chuoi(kh?.MaKH) },
+  { ma: 'khach', ten: 'Khách hàng', nhom: 'Khách hàng', macDinh: true, lay: ({ h }) => h.TenKhach },
+  { ma: 'dienThoai', ten: 'Điện thoại', nhom: 'Khách hàng', lay: ({ don, kh }) => don?.SoDienThoai ?? chuoi(kh?.SoDienThoai) },
+  { ma: 'diaChi', ten: 'Địa chỉ', nhom: 'Khách hàng', lay: ({ h }) => h.DiaChi },
+  { ma: 'khuVuc', ten: 'Khu vực', nhom: 'Khách hàng', lay: ({ kh }) => chuoi(kh?.KhuVuc) },
+  { ma: 'xe', ten: 'Xe / chuyến', nhom: 'Giao hàng', lay: ({ h }) => `${h.BienSo} · C${h.SoChuyen}` },
+  { ma: 'nguoiGiao', ten: 'Người giao', nhom: 'Giao hàng', lay: ({ h }) => h.TenNguoiTao },
+  { ma: 'nguoiLenDon', ten: 'Người lên đơn', nhom: 'Đơn đặt', lay: ({ don }) => don?.TenNguoiTao ?? '' },
+  { ma: 'hang', ten: 'Hàng hoá', nhom: 'Hoá đơn', lay: ({ h }) => h.Dong.filter((d) => d.SoLuong > 0).map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ') },
+  { ma: 'soLuong', ten: 'Tổng SL giao', nhom: 'Hoá đơn', lay: ({ h }) => h.Dong.reduce((t, d) => t + d.SoLuong, 0) },
+  { ma: 'tienDat', ten: 'Tiền theo đơn đặt', nhom: 'Đơn đặt', lay: ({ s }) => s.tienDat ?? null },
+  { ma: 'tienHang', ten: 'Tổng tiền hàng', nhom: 'Tiền', macDinh: true, lay: ({ s }) => s.tienHang },
+  { ma: 'giamGia', ten: 'Giảm giá', nhom: 'Tiền', lay: ({ h }) => h.Dong.reduce((t, d) => t + Math.max(0, d.GiaDon - d.DonGia) * d.SoLuong, 0) },
+  { ma: 'tienCoc', ten: 'Tiền cọc vỏ', nhom: 'Tiền', lay: ({ h }) => h.TienCoc ?? 0 },
+  { ma: 'canTra', ten: 'Khách cần trả', nhom: 'Tiền', lay: ({ tt }) => tt.canTra },
+  { ma: 'tienMat', ten: 'Tiền mặt', nhom: 'Tiền', lay: ({ h }) => h.TT.TienMat },
+  { ma: 'chuyenKhoan', ten: 'Chuyển khoản', nhom: 'Tiền', lay: ({ h }) => h.TT.ChuyenKhoan },
+  { ma: 'ttCK', ten: 'Trạng thái CK', nhom: 'Tiền', lay: ({ h }) => (h.CK ? TEN_CK[h.CK.TrangThai] ?? '' : '') },
+  { ma: 'daTra', ten: 'Khách đã trả', nhom: 'Tiền', macDinh: true, lay: ({ tt }) => tt.daTra },
+  { ma: 'conThu', ten: 'Còn cần thu', nhom: 'Tiền', macDinh: true, lay: ({ conThu }) => conThu },
+  { ma: 'voThu', ten: 'Vỏ thu', nhom: 'Vỏ', lay: ({ h }) => tongVo(h, 'VoThu') },
+  { ma: 'noVo', ten: 'Nợ vỏ', nhom: 'Vỏ', lay: ({ h }) => tongVo(h, 'NoVo') },
+  { ma: 'cocVo', ten: 'Cọc vỏ', nhom: 'Vỏ', lay: ({ h }) => tongVo(h, 'CocVo') },
+  { ma: 'trangThai', ten: 'Trạng thái', nhom: 'Hoá đơn', macDinh: true, lay: ({ trangThai }) => TEN_TT_HD[trangThai] },
+  { ma: 'lyDoGiam', ten: 'Lý do giảm giá', nhom: 'Tiền', lay: ({ h }) => h.LyDoGiamGia ?? '' },
+  { ma: 'lyDoKhac', ten: 'Lý do giao khác đơn', nhom: 'Giao hàng', lay: ({ h }) => h.LyDoGiaoThieu ?? '' },
+  { ma: 'khachNoi', ten: 'Khách nói đã đặt', nhom: 'Đơn đặt', lay: ({ h }) => h.KhachNoiDaDat ?? '' },
+  { ma: 'kenh', ten: 'Kênh bán', nhom: 'Đơn đặt', lay: ({ don }) => don?.KenhBan ?? '' },
+  { ma: 'nguoiNhan', ten: 'Người nhận đặt', nhom: 'Đơn đặt', lay: ({ don }) => don?.NguoiNhanDat ?? '' },
+  { ma: 'ttDuKien', ten: 'Thanh toán dự kiến', nhom: 'Đơn đặt', lay: ({ don }) => (don?.ThanhToanDuKien ? TEN_PTTT[don.ThanhToanDuKien as PTTT] ?? '' : '') },
+  { ma: 'nhomKhach', ten: 'Nhóm khách', nhom: 'Khách hàng', lay: ({ kh }) => chuoi(kh?.Nhom) },
+  { ma: 'tenXuatHD', ten: 'Tên xuất HĐ', nhom: 'Xuất hoá đơn', lay: ({ kh }) => chuoi(kh?.TenXuatHD) },
+  { ma: 'mst', ten: 'Mã số thuế', nhom: 'Xuất hoá đơn', lay: ({ kh }) => chuoi(kh?.MaSoThue) },
+  { ma: 'diaChiHD', ten: 'Địa chỉ xuất HĐ', nhom: 'Xuất hoá đơn', lay: ({ kh }) => chuoi(kh?.DiaChiXuatHD) },
+  { ma: 'emailHD', ten: 'Email nhận HĐ', nhom: 'Xuất hoá đơn', lay: ({ kh }) => chuoi(kh?.EmailNhanHD) },
+  { ma: 'ghiChuDon', ten: 'Ghi chú đơn', nhom: 'Đơn đặt', lay: ({ don }) => don?.GhiChu ?? '' },
 ]
 // Cột được cộng ở dòng tổng.
 const COT_TONG = new Set(['soLuong', 'tienDat', 'tienHang', 'giamGia', 'tienCoc', 'canTra', 'tienMat', 'chuyenKhoan', 'daTra', 'conThu', 'voThu', 'noVo', 'cocVo'])
@@ -382,8 +391,8 @@ export default function HoaDon() {
             <div className="dh-nut-dau chi-may-tinh-flex">
               <NutExcel cot={cot} ds={hien} tenFile={`Hoa don ${tenKy.replace(/\//g, '-')}`} tenSheet={`Hoá đơn ${tenKy}`} />
               <button type="button" className="nut-vien dh-nho" disabled={hien.length === 0} onClick={xuatChiTiet}>⤓ Excel chi tiết hàng</button>
-              <NutCot ds={COT_HD} chon={chon} luu={luu} />
             </div>
+            <NutCot ds={COT_HD} chon={chon} luu={luu} />
           </div>
           {loi && <p className="loi">{loi}</p>}
           {!ds && !loi && <p>Đang tải…</p>}

@@ -5,6 +5,8 @@ export interface DinhNghiaCot<T = unknown> {
   ten: string
   /** Bật sẵn khi người dùng chưa chọn gì. */
   macDinh?: boolean
+  /** Nhóm trong hộp chọn cột (vd "Tiền", "Giao hàng") — nhiều cột thì dễ tìm. */
+  nhom?: string
   /** Giá trị cho cả màn hình lẫn Excel. Số giữ là số để Excel cộng được. */
   lay?: (x: T) => string | number | null | undefined
 }
@@ -28,4 +30,15 @@ export function docCotDaLuu(chuoi: string | null, ds: { ma: string }[]): string[
   } catch {
     return null
   }
+}
+
+/** Gom cột theo nhóm, giữ thứ tự xuất hiện của nhóm và của cột. Cột không nhóm → nhóm "". */
+export function nhomCot<C extends { nhom?: string }>(ds: C[]): [string, C[]][] {
+  const m = new Map<string, C[]>()
+  for (const c of ds) {
+    const k = c.nhom ?? ''
+    if (!m.has(k)) m.set(k, [])
+    m.get(k)!.push(c)
+  }
+  return [...m]
 }
