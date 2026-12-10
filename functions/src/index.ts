@@ -399,12 +399,14 @@ export const datTonVe0 = onCall(async (req) => {
   const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
   if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do.");
   const caNoVo = req.data?.NoVoNCC === true; // 10/12/2026: tuỳ chọn đưa cả nợ vỏ NCC về 0
+  const dongChuyen = req.data?.DongChuyen === true; // 11/12/2026: đóng luôn chuyến thử còn treo
   let soDong = 0;
   await db().runTransaction(async (tx) => {
     const chay = await tx.get(db().collection("Chuyen").where("TrangThai", "in", ["DaXuatKho", "DangGiao", "VeKho"]));
-    if (!chay.empty) {
+    if (!chay.empty && !dongChuyen) {
       const ten = chay.docs.slice(0, 5).map((d) => `${d.data().BienSo ?? d.data().XeId ?? d.id} (${d.data().Ngay ?? ""})`).join(", ");
-      throw new HttpsError("failed-precondition", `Còn ${chay.size} chuyến đang chạy: ${ten}. Kết thúc hoặc huỷ xuất kho các chuyến này trước.`);
+      throw new HttpsError("failed-precondition", `Còn ${chay.size} chuyến đang chạy: ${ten}. Kết thúc hoặc huỷ xuất kho các chuyến này trước — hoặc tick "Đóng luôn các chuyến đang chạy".`,
+        { chuyenChay: chay.size });
     }
     const ton = await tx.get(db().collection("TonKho"));
     const xe = await tx.get(db().collection("TrenXe"));
@@ -437,6 +439,14 @@ export const datTonVe0 = onCall(async (req) => {
       tx.update(d.ref, { Hang: {}, VoRong: {} });
       ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "datlai", BoSuuTap: "TrenXe", MaDoiTuong: d.id, TenDoiTuong: String(d.data().BienSo ?? d.id), MoTa: "Đưa hàng trên xe về 0",
         ThayDoi: soSanh({ Hang: hang, VoRong: vo }, { Hang: {}, VoRong: {} }), LyDo: lyDo });
+    }
+    // Chuyến còn treo (dữ liệu thử): đóng HoanThanh, KHÔNG đối soát, đánh dấu DongKhiVe0.
+    for (const d of dongChuyen ? chay.docs : []) {
+      soDong++;
+      tx.update(d.ref, { TrangThai: "HoanThanh", DongKhiVe0: true, DongLyDo: lyDo, SuaLuc: luc, SuaBoi: nguoi.uid });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "trangthai", BoSuuTap: "Chuyen", MaDoiTuong: d.id,
+        TenDoiTuong: `${String(d.data().BienSo ?? "")} · chuyến ${String(d.data().SoChuyen ?? "")} · ${String(d.data().Ngay ?? "")}`,
+        MoTa: "Đóng chuyến khi đưa tồn về 0 (không đối soát)", ThayDoi: [{ Truong: "TrangThai", Cu: String(d.data().TrangThai ?? ""), Moi: "HoanThanh" }], LyDo: lyDo });
     }
     // Nợ vỏ NCC: gộp theo NCC, ghi NoVoNCC/{ncc}__VO = 0, xoá tài liệu cũ.
     const theoNcc = new Map<string, { ten: string; tong: number; refs: DocumentReference[] }>();
