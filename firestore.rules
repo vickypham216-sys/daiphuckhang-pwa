@@ -228,8 +228,29 @@ service cloud.firestore {
             || (request.resource.data.LyDoHuy is string && request.resource.data.LyDoHuy.size() > 0))
         && coNhatKy('DonHang', id))
         || ganHoacBoDon(id)
-        || ghiDaGiao(id);
+        || ghiDaGiao(id)
+        || huyDonKet(id);
       allow delete: if false;
+    }
+    // Admin huỷ đơn ĐÃ GÁN XE bị kẹt (Vicky cho phép 10/12/2026): chưa có phiếu giao,
+    // và chuyến đã kết thúc (về kho / hoàn thành / huỷ) hoặc ngày chuyến đã qua.
+    // Chốt chuyến bỏ qua đơn đã huỷ (functions/src/index.ts).
+    function ngayDaQua(n) {
+      return n is string && n.size() == 10
+        && request.time > timestamp.date(int(n[0:4]), int(n[5:7]), int(n[8:10])) + duration.value(17, 'h');
+    }
+    function huyDonKet(id) {
+      let moi = request.resource.data;
+      let cu = resource.data;
+      return laAdmin()
+        && cu.TrangThai == 'DaGan' && cu.ChuyenId is string
+        && moi.TrangThai == 'Huy'
+        && moi.diff(cu).affectedKeys().hasOnly(['TrangThai', 'LyDoHuy', 'SuaLuc', 'SuaBoi', 'NhatKyId'])
+        && moi.LyDoHuy is string && moi.LyDoHuy.size() > 0
+        && !exists(/databases/$(database)/documents/PhieuGiao/$(id))
+        && (get(/databases/$(database)/documents/Chuyen/$(cu.ChuyenId)).data.TrangThai in ['VeKho', 'HoanThanh', 'Huy']
+            || ngayDaQua(get(/databases/$(database)/documents/Chuyen/$(cu.ChuyenId)).data.Ngay))
+        && coNhatKy('DonHang', id);
     }
 
     // ── ĐIỀU PHỐI ───────────────────────────────────────────────────────

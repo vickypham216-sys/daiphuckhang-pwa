@@ -890,3 +890,10 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Ô chọn đầu mỗi dòng (máy tính) / đầu thẻ (điện thoại), ô "chọn tất cả" chỉ chọn đơn huỷ được đang hiện. Thanh "Đã chọn N đơn · Huỷ N đơn · Bỏ chọn".
 - Chỉ đơn "Chờ gán xe" (Moi) huỷ được — đúng rules cũ, không nới. Đơn đã gán xe: ô chọn khoá, gợi ý bỏ khỏi chuyến ở Điều phối trước.
 - Hộp huỷ dùng chung cho 1 đơn và nhiều đơn: lý do bắt buộc, có lý do chọn nhanh. Mỗi đơn ghi riêng kèm nhật ký; đơn lỗi được báo, đơn khác vẫn huỷ.
+
+## Admin huỷ đơn đã gán xe bị kẹt (10/12/2026, Vicky cho phép)
+- Rules `huyDonKet`: chỉ Admin; đơn DaGan, CHƯA có PhieuGiao (id = id đơn); chuyến đã VeKho/HoanThanh/Huy HOẶC ngày chuyến đã qua (sau 24h giờ VN); chỉ đổi TrangThai/LyDoHuy/SuaLuc/SuaBoi/NhatKyId; có nhật ký.
+- App: đơn DaGan quá ngày giao, chưa phiếu → Admin tick chọn được; hộp huỷ cảnh báo hỏi tài xế trước.
+- Chốt chuyến (functions) bỏ qua đơn đã huỷ khi kiểm "thiếu phiếu" → chuyến kẹt chốt được; hàng của đơn huỷ còn trên xe, đếm về kho.
+- Màn tài xế: đơn huỷ hiện "✖ Đơn đã huỷ — không giao", không có nút Giao, không tính vào số đơn chưa giao.
+- Đã thử rules: Admin huỷ đơn chuyến hôm qua chưa phiếu → được; có phiếu / chuyến hôm nay / Sales → bị chặn.
