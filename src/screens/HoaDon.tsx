@@ -82,8 +82,6 @@ const COT_HD: DinhNghiaCot<DongHD>[] = [
 ]
 // Cột được cộng ở dòng tổng.
 const COT_TONG = new Set(['soLuong', 'tienDat', 'tienHang', 'giamGia', 'tienCoc', 'canTra', 'tienMat', 'chuyenKhoan', 'daTra', 'conThu', 'voThu', 'noVo', 'cocVo'])
-// Trên thẻ (điện thoại) tên khách và trạng thái đã có sẵn.
-const BO_TREN_THE = new Set(['khach', 'trangThai'])
 const NHAN_TT: Record<TrangThaiHD, string> = { dung: 'tt-DaGiao', lech: 'tt-Moi', taicho: 'tt-DaGan', khonggiao: 'tt-KhongGiao', baosai: 'tt-KhongGiao' }
 
 const gio = (ms?: number) =>
@@ -232,6 +230,11 @@ export default function HoaDon() {
   const [tim, setTim] = useState('')
   const [moLoc, setMoLoc] = useState(false)
   const [mo, setMo] = useState<string | null>(null)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMo(null); setMoLoc(false) } }
+    document.addEventListener('keydown', k)
+    return () => document.removeEventListener('keydown', k)
+  }, [])
   const ky = ma === 'tuy' ? tuyChon : kyBaoCao(ma)
   const quaDai = soNgay(ky.tu, ky.den) > 93 || ky.tu > ky.den
 
@@ -322,123 +325,150 @@ export default function HoaDon() {
   }
   const chon1 = (nhan: string, v: string, dat: (v: string) => void, ds2: string[]) =>
     ds2.length > 1 && (
-      <section className="the the-rong">
-        <h3>{nhan}</h3>
-        <select value={v} onChange={(e) => dat(e.target.value)} aria-label={nhan}>
+      <label className="dh-loc-o">
+        <span>{nhan}</span>
+        <select value={v} onChange={(e) => dat(e.target.value)}>
           <option value="">Tất cả</option>
           {ds2.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
-      </section>
+      </label>
     )
+  const soLocPhu = [locTT, xe, nguoiGiao, nguoiLen, khuVuc].filter(Boolean).length + (ttChon.length !== TT_HD.length ? 1 : 0)
+  const dangMo = mo ? tatCa.find((x) => x.h.id === mo) : undefined
+  const tongHang = hien.reduce((t, x) => t + x.s.tienHang, 0)
+  const tongDaTra = hien.reduce((t, x) => t + x.tt.daTra, 0)
+  const tongConThu = hien.reduce((t, x) => t + x.conThu, 0)
+  // Thẻ điện thoại: dòng 2 = mã · ngày + các cột đã chọn (trừ cột đã có trên dòng 1).
+  const phuThe = (x: DongHD) => cot
+    .filter((c) => !['khach', 'trangThai', 'tienHang', 'maHD', 'thoiGian'].includes(c.ma))
+    .map((c) => { const v = c.lay?.(x); return v === '' || v == null ? null : `${c.ten}: ${typeof v === 'number' ? dinhDangSo(v) : v}` })
+    .filter(Boolean)
 
   return (
     <>
-      <div className="man man-rong hh dh hd-ds">
-        <aside className={'hh-loc' + (moLoc ? '' : ' dh-gon')}>
-          <section className="the the-rong dh-tim-hang">
-            <label className="hh-tim">
-              <span className="an-chu">Tìm hoá đơn</span>
-              <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Mã HĐ, mã KH, tên khách, SĐT, xe" />
-            </label>
-            <button className="nut-vien dh-nut-loc" aria-expanded={moLoc} onClick={() => setMoLoc(!moLoc)}>Bộ lọc{coLocPhu ? ' •' : ''}{moLoc ? ' ▴' : ' ▾'}</button>
-          </section>
-          <section className="the the-rong">
-            <h3>Thời gian</h3>
-            {KY.map((k) => (
-              <label key={k} className="hh-chon">
-                <input type="radio" name="hd-ky" checked={ma === k} onChange={() => setMa(k)} />
-                <span>{TEN_KY[k]}</span>
-              </label>
-            ))}
-            <label className="hh-chon">
-              <input type="radio" name="hd-ky" checked={ma === 'tuy'} onChange={() => setMa('tuy')} />
-              <span>Tuỳ chỉnh</span>
-            </label>
+      <div className="man man-rong dh2 hd2">
+        {/* Cột lọc trái kiểu KiotViet — bản gọn như Đặt hàng (10/12/2026). Điện thoại: bảng trượt qua nút "Bộ lọc". */}
+        {moLoc && <div className="dh2-loc-nen chi-dien-thoai" onClick={() => setMoLoc(false)} />}
+        <aside className={'dh2-trai' + (moLoc ? ' mo' : '')} aria-label="Bộ lọc hoá đơn">
+          <div className="dh2-trai-dau chi-dien-thoai">
+            <b>Bộ lọc</b>
+            <button className="hop-dong" onClick={() => setMoLoc(false)} aria-label="Đóng">✕</button>
+          </div>
+          <details className="dh2-nhom" open>
+            <summary>Thời gian</summary>
+            <select value={ma} onChange={(e) => setMa(e.target.value as MaKy | 'tuy')} aria-label="Thời gian">
+              {KY.map((k) => <option key={k} value={k}>{TEN_KY[k]}</option>)}
+              <option value="tuy">Tuỳ chỉnh…</option>
+            </select>
             {ma === 'tuy' && (
-              <div className="hang-ngay-2">
+              <div className="dh2-ngay">
                 <input type="date" aria-label="Từ ngày" value={tuyChon.tu} max={ngayVN()} onChange={(e) => e.target.value && setTuyChon({ ...tuyChon, tu: e.target.value })} />
                 <input type="date" aria-label="Đến ngày" value={tuyChon.den} max={ngayVN()} onChange={(e) => e.target.value && setTuyChon({ ...tuyChon, den: e.target.value })} />
               </div>
             )}
             {quaDai && <p className="loi dh-goi-y">{ky.tu > ky.den ? 'Ngày bắt đầu sau ngày kết thúc.' : 'Tối đa 93 ngày — chọn ngắn lại.'}</p>}
-          </section>
-          <section className="the the-rong">
-            <h3>Trạng thái hoá đơn</h3>
+          </details>
+          <details className="dh2-nhom" open>
+            <summary>Trạng thái hoá đơn</summary>
             {TT_HD.map((t) => (
-              <label key={t} className="hh-chon">
+              <label key={t} className="dh2-o-tt">
                 <input type="checkbox" checked={ttChon.includes(t)} onChange={() => doiTT(t)} />
-                <span>{TEN_TT_HD[t]}</span>
-                <small>{quaLocKhac.filter((x) => x.trangThai === t).length}</small>
+                <span>{TEN_TT_HD[t]}</span><em>{quaLocKhac.filter((x) => x.trangThai === t).length}</em>
               </label>
             ))}
-          </section>
-          <section className="the the-rong">
-            <h3>Thanh toán</h3>
-            <select value={locTT} onChange={(e) => setLocTT(e.target.value as LocThanhToan)} aria-label="Thanh toán">
-              {(Object.keys(TEN_LOC_TT) as LocThanhToan[]).map((k) => <option key={k} value={k}>{TEN_LOC_TT[k]}</option>)}
-            </select>
-          </section>
-          {chon1('Xe giao', xe, setXe, dsXe)}
-          {chon1('Người giao', nguoiGiao, setNguoiGiao, dsNguoiGiao)}
-          {chon1('Người lên đơn', nguoiLen, setNguoiLen, dsNguoiLen)}
-          {chon1('Khu vực', khuVuc, setKhuVuc, dsKhuVuc)}
-          {coLocPhu && <button className="nut-vien" onClick={xoaLoc}>Bỏ lọc</button>}
+          </details>
+          <details className="dh2-nhom" open>
+            <summary>Lọc thêm{soLocPhu ? ` (${soLocPhu})` : ''}</summary>
+            <label className="dh-loc-o">
+              <span>Thanh toán</span>
+              <select value={locTT} onChange={(e) => setLocTT(e.target.value as LocThanhToan)}>
+                {(Object.keys(TEN_LOC_TT) as LocThanhToan[]).map((k) => <option key={k} value={k}>{TEN_LOC_TT[k]}</option>)}
+              </select>
+            </label>
+            {chon1('Xe giao', xe, setXe, dsXe)}
+            {chon1('Người giao', nguoiGiao, setNguoiGiao, dsNguoiGiao)}
+            {chon1('Người lên đơn', nguoiLen, setNguoiLen, dsNguoiLen)}
+            {chon1('Khu vực', khuVuc, setKhuVuc, dsKhuVuc)}
+            {coLocPhu && <button className="nut-chu dh2-bo-loc" onClick={xoaLoc}>Bỏ lọc</button>}
+          </details>
+          <div className="dh2-trai-cuoi chi-dien-thoai">
+            <button className="dh-nho" onClick={() => setMoLoc(false)}>Xem {hien.length} hoá đơn</button>
+          </div>
         </aside>
 
-        <section className="the the-rong hh-bang">
-          <div className="tq-dau">
-            <h2>Hoá đơn <small className="ghi-chu">· {ky.tu === ky.den ? hienNgay(ky.tu) : `${hienNgay(ky.tu)} – ${hienNgay(ky.den)}`} · {hien.length} hoá đơn</small></h2>
-            <div className="dh-nut-dau chi-may-tinh-flex">
-              <NutExcel cot={cot} ds={hien} tenFile={`Hoa don ${tenKy.replace(/\//g, '-')}`} tenSheet={`Hoá đơn ${tenKy}`} />
-              <button type="button" className="nut-vien dh-nho" disabled={hien.length === 0} onClick={xuatChiTiet}>⤓ Excel chi tiết hàng</button>
+        <div className="dh2-phai">
+          <section className="the the-rong dh2-dau">
+            <div className="dh2-hang">
+              <label className="dh2-tim">
+                <span className="an-chu">Tìm hoá đơn</span>
+                <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Mã HĐ, mã KH, tên khách, SĐT, xe" />
+              </label>
+              <div className="dh2-nut">
+                <button className={'nut-vien dh-nho chi-dien-thoai' + (soLocPhu ? ' dang-loc' : '')} onClick={() => setMoLoc(true)}>
+                  Bộ lọc{soLocPhu ? ` (${soLocPhu})` : ''}
+                </button>
+                <span className="chi-may-tinh-flex hd2-xuat">
+                  <NutExcel cot={cot} ds={hien} tenFile={`Hoa don ${tenKy.replace(/\//g, '-')}`} tenSheet={`Hoá đơn ${tenKy}`} />
+                  <button type="button" className="nut-vien dh-nho" disabled={hien.length === 0} onClick={xuatChiTiet} title="Mỗi dòng hàng một dòng Excel">⤓ Chi tiết hàng</button>
+                </span>
+                <NutCot ds={COT_HD} chon={chon} luu={luu} />
+              </div>
             </div>
-            <NutCot ds={COT_HD} chon={chon} luu={luu} />
-          </div>
-          {loi && <p className="loi">{loi}</p>}
-          {!ds && !loi && <p>Đang tải…</p>}
-          {ds && hien.length === 0 && <p className="ghi-chu">Không có hoá đơn nào khớp bộ lọc.</p>}
-          {hien.length > 0 && (
-            <p className="ghi-chu chi-dien-thoai">
-              Tiền hàng {dinhDangSo(hien.reduce((t, x) => t + x.s.tienHang, 0))}đ · đã trả {dinhDangSo(hien.reduce((t, x) => t + x.tt.daTra, 0))}đ · còn cần thu {dinhDangSo(hien.reduce((t, x) => t + x.conThu, 0))}đ
-            </p>
-          )}
-          <div className="chi-may-tinh">
-            <BangCot cot={cot} ds={hien} khoa={(x) => x.h.id} tong={tongCot} dongMo={mo}
-              chonDong={(x) => setMo(mo === x.h.id ? null : x.h.id)} moRong={(x) => <ChiTiet h={x.h} kh={x.kh} />} />
-            {hien.length > 0 && <p className="ghi-chu hh-chu-thich">“Còn cần thu” tính lúc giao. Tiền khách trả nợ về sau ghi vào công nợ khách, không trừ vào từng hoá đơn.</p>}
-          </div>
-          <ul className="ds-nv chi-dien-thoai">
-            {hien.map((x) => {
-              const { h } = x
-              const them = cot.filter((c) => !BO_TREN_THE.has(c.ma))
-              return (
-                <li key={h.id} className="dong-nv">
-                  <button className="dong-nv-dau" onClick={() => setMo(mo === h.id ? null : h.id)} aria-expanded={mo === h.id}>
-                    <span>
-                      <strong>{h.TenKhach}</strong>
-                      <small className="the-cot">
-                        {them.map((c) => {
-                          const v = c.lay?.(x)
-                          return v === '' || v == null ? null : (
-                            <span key={c.ma}>{c.ten}: <b>{typeof v === 'number' ? dinhDangSo(v) : v}</b></span>
-                          )
-                        })}
-                      </small>
+          </section>
+
+          <section className="the the-rong dh2-bang">
+            <div className="dh2-tom">
+              <span>
+                <b>{hien.length}</b> hoá đơn · {ky.tu === ky.den ? hienNgay(ky.tu) : `${hienNgay(ky.tu)} – ${hienNgay(ky.den)}`} · tiền hàng <b>{dinhDangSo(tongHang)}đ</b> · đã trả {dinhDangSo(tongDaTra)}đ · còn cần thu <b className={tongConThu > 0 ? 'so-am' : ''}>{dinhDangSo(tongConThu)}đ</b>
+              </span>
+            </div>
+            {loi && <p className="loi">{loi}</p>}
+            {!ds && !loi && <p>Đang tải…</p>}
+            {ds && hien.length === 0 && <p className="ghi-chu">Không có hoá đơn nào khớp bộ lọc.</p>}
+            {hien.length > 0 && (
+              <div className="chi-may-tinh">
+                <div className="bang-cuon dh2-cuon hd2-cuon">
+                  <BangCot cot={cot} ds={hien} khoa={(x) => x.h.id} tong={tongCot} dongMo={mo} chonDong={(x) => setMo(x.h.id)} />
+                </div>
+                <p className="ghi-chu hh-chu-thich">“Còn cần thu” tính lúc giao. Tiền khách trả nợ về sau ghi vào công nợ khách, không trừ vào từng hoá đơn.</p>
+              </div>
+            )}
+            <ul className="dh2-the chi-dien-thoai">
+              {hien.map((x) => (
+                <li key={x.h.id}>
+                  <button onClick={() => setMo(x.h.id)}>
+                    <span className="dh2-giua">
+                      <span className="dh2-d1"><strong>{x.h.TenKhach}</strong><b>{dinhDangSo(x.s.tienHang)}</b></span>
+                      <span className="dh2-d2">
+                        <small>{[x.ma, hienNgay(x.h.Ngay), ...phuThe(x)].join(' · ')}</small>
+                        <span className={'nhan-tt ' + NHAN_TT[x.trangThai]}>{TEN_TT_HD[x.trangThai]}</span>
+                      </span>
                     </span>
-                    <span className="hd-nhan"><span className={'nhan-tt ' + NHAN_TT[x.trangThai]}>{TEN_TT_HD[x.trangThai]}</span></span>
                   </button>
-                  {mo === h.id && <ChiTiet h={h} kh={h.KhachHangId ? khTheoId.get(h.KhachHangId) : undefined} />}
                 </li>
-              )
-            })}
-          </ul>
-        </section>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        {/* Chi tiết hoá đơn: ngăn bên phải (máy tính) / toàn màn (điện thoại). */}
+        {dangMo && (
+          <div className="dh2-ngan-nen" onMouseDown={(e) => e.target === e.currentTarget && setMo(null)}>
+            <aside className="dh2-ngan" role="dialog" aria-modal="true" aria-label={`Hoá đơn ${dangMo.ma}`}>
+              <div className="dh2-ngan-dau">
+                <h2>{dangMo.ma} · {dangMo.h.TenKhach}</h2>
+                <button className="hop-dong" onClick={() => setMo(null)} aria-label="Đóng">✕</button>
+              </div>
+              <div className="hd2-ngan-than"><ChiTiet h={dangMo.h} kh={dangMo.kh} /></div>
+            </aside>
+          </div>
+        )}
       </div>
 
       {bangSales.length > 0 && (
         <div className="man man-rong">
-          <section className="the the-rong">
-            <h2>Khách báo đơn ghi sai, theo người lên đơn</h2>
+          <details className="the the-rong hd2-baosai">
+            <summary><h2>Khách báo đơn ghi sai, theo người lên đơn</h2><small className="ghi-chu">{bangSales.reduce((t, x) => t + x.baoSai, 0)} lần báo sai · bấm để xem</small></summary>
             <p className="ghi-chu">Tài xế đánh dấu khi khách nói đơn khác với điều khách đã đặt. Không tính bán tại chỗ.</p>
             <table className="bang-bc">
               <thead><tr><th>Người lên đơn</th><th>Đơn đã giao</th><th>Khách báo sai</th><th>%</th></tr></thead>
@@ -453,7 +483,7 @@ export default function HoaDon() {
                 ))}
               </tbody>
             </table>
-          </section>
+          </details>
         </div>
       )}
     </>

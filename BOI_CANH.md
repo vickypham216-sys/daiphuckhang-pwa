@@ -939,3 +939,9 @@ Vicky gửi 4 ảnh KiotViet: *"Mục đặt hàng cần những view này"*.
 - Tab: Thông tin (5 ô số: nợ hiện tại, nợ vỏ, tổng bán, số lần giao, mua gần nhất + thông tin + xuất HĐ) / Lịch sử đặt hàng (DonHang theo KhachHangId) / Lịch sử bán hàng (PhieuGiao) / Thanh toán (trả khi giao + phiếu thu nợ) / Công nợ.
 - Công nợ: lib/soNoKhach.ts (+ test). Sổ đi từ nợ đầu kỳ (CongNoKhach.DauKy) + ghi nợ hoá đơn của chuyến ĐÃ CHỐT + CK "không thấy" − phiếu thu đã ghi sổ, dư nợ luỹ kế. Khoản của chuyến chưa chốt hiện riêng "chờ chốt". Dư cuối ≠ CongNoKhach.NoTien → cảnh báo chênh (tất toán vỏ, sửa đầu kỳ… app không đọc được ở màn này).
 - Truy vấn chỉ where KhachHangId == (không orderBy) → không cần index mới; sắp xếp trên máy.
+
+## Hoá đơn — bố cục gọn như Đặt hàng (10/12/2026)
+- Dùng lại khung `dh2`: cột lọc trái 232px dính + tự cuộn, 3 nhóm thu gọn được (Thời gian = 1 ô chọn thay 6 nút radio / Trạng thái hoá đơn có đếm / Lọc thêm: thanh toán, xe, người giao, người lên đơn, khu vực). Điện thoại: bảng trượt qua nút "Bộ lọc", nút "Xem N hoá đơn".
+- Thanh trên: tìm + Xuất Excel + Chi tiết hàng + Cột hiển thị. Dòng tóm tắt (số HĐ, kỳ, tiền hàng, đã trả, còn cần thu) trên bảng; bảng cuộn trong khung, tiêu đề + dòng tổng dính.
+- Bấm hoá đơn → chi tiết ở ngăn phải (Esc / bấm nền để đóng) thay vì mở rộng trong bảng. Thẻ điện thoại 2 dòng.
+- Bảng "Khách báo đơn ghi sai" thu gọn mặc định (hiện số lần báo sai).
