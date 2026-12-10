@@ -964,3 +964,7 @@ button.app-thuong-hieu:hover { filter: none; }
   .dh-cot-tha { position: fixed; left: 12px; right: 12px; top: 80px; max-height: calc(100dvh - 160px); overflow-y: auto; grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 899px) { .dh .hh-loc .the:nth-child(n+4) { display: block; } }
+
+/* Form đơn: kênh bán, người nhận đặt, thanh toán dự kiến (10/12/2026). */
+.dh-them-tt { display: grid; gap: 10px; }
+@media (min-width: 700px) { .dh-them-tt { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

@@ -25,7 +25,7 @@ import { Icon } from '../components/BieuTuong'
 import { useNghe } from '../lib/nghe'
 import { taiXlsx } from '../lib/xuatExcel'
 import { laLoiMatMang, taoCoMa } from '../lib/maSo'
-import { CHUA_GIAO, TEN_LOC_TRA, khopTra, type LocTra, daTraTheoDon, giaoTheoDon, gopDon, locDon, quaHan, soNgayCho, type KyDon } from '../lib/dsDon'
+import { DS_PTTT, TEN_PTTT, goiYKenh, ptttHienThi, ptttTheoDon, type PTTT, CHUA_GIAO, TEN_LOC_TRA, khopTra, type LocTra, daTraTheoDon, giaoTheoDon, gopDon, locDon, quaHan, soNgayCho, type KyDon } from '../lib/dsDon'
 
 type CoId<T> = T & { id: string }
 
@@ -162,11 +162,13 @@ interface FormProps {
   saoChep?: boolean
   uid: string
   tenToi: string
+  /** Gợi ý kênh bán / người nhận đặt (đã dùng ở các đơn khác). */
+  goiY: { kenh: string[]; nguoi: string[] }
   xong: (tin: string) => void
   huy: () => void
 }
 
-function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, xong, huy }: FormProps) {
+function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, goiY, xong, huy }: FormProps) {
   const laSua = !!dau && !saoChep
   const homNay = ngayVN()
   const { co } = useQuyen()
@@ -185,6 +187,9 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, xong,
   const [daChon, setDaChon] = useState<string[]>(() => (dau?.Dong ?? []).map((d) => d.SanPhamId))
   const [oSlMoi, setOSlMoi] = useState<string | null>(null)
   const [ghiChu, setGhiChu] = useState(dau?.GhiChu ?? '')
+  const [kenh, setKenh] = useState(dau?.KenhBan ?? '')
+  const [nguoiNhan, setNguoiNhan] = useState(dau && !saoChep ? dau.NguoiNhanDat ?? dau.TenNguoiTao : tenToi)
+  const [pttt, setPttt] = useState<PTTT | ''>(dau?.ThanhToanDuKien ?? '')
   // Xe giao: '' = để điều phối xếp; 'c:<chuyến>' = vào thẳng chuyến; 'x:<xe>' = xe dự kiến.
   const [xeChon, setXeChon] = useState(dau?.XeDuKien && !saoChep ? `x:${dau.XeDuKien.XeId}` : '')
   const [chuyen, setChuyen] = useState<CoId<Chuyen>[]>([])
@@ -281,6 +286,9 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, xong,
       Dong: dong,
       GhiChu: ghiChu.trim() || null,
       XeDuKien: xeDuKien,
+      KenhBan: kenh.trim().slice(0, 40) || null,
+      NguoiNhanDat: nguoiNhan.trim().slice(0, 80) || null,
+      ThanhToanDuKien: pttt || null,
     }
     try {
       let id: string
@@ -448,6 +456,25 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, xong,
         </label>
       )}
 
+      <div className="dh-them-tt">
+        <label>
+          Kênh bán
+          <input list="dh-kenh" value={kenh} maxLength={40} onChange={(e) => setKenh(e.target.value)} placeholder="Zalo, Điện thoại… (gõ để tạo mới)" />
+          <datalist id="dh-kenh">{goiY.kenh.map((k) => <option key={k} value={k} />)}</datalist>
+        </label>
+        <label>
+          Người nhận đặt
+          <input list="dh-nguoi" value={nguoiNhan} maxLength={80} onChange={(e) => setNguoiNhan(e.target.value)} />
+          <datalist id="dh-nguoi">{goiY.nguoi.map((k) => <option key={k} value={k} />)}</datalist>
+        </label>
+        <label>
+          Thanh toán dự kiến
+          <select value={pttt} onChange={(e) => setPttt(e.target.value as PTTT | '')}>
+            <option value="">Chưa rõ</option>
+            {DS_PTTT.map((k) => <option key={k} value={k}>{TEN_PTTT[k]}</option>)}
+          </select>
+        </label>
+      </div>
       <label>
         Ghi chú đơn
         <textarea rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} placeholder="Giao trước 9h, thu tiền mặt…" />
@@ -534,6 +561,9 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep }: {
         </dl>
         <dl>
           <dt>Người tạo</dt><dd>{d.TenNguoiTao}</dd>
+          {d.NguoiNhanDat && d.NguoiNhanDat !== d.TenNguoiTao && <><dt>Người nhận đặt</dt><dd>{d.NguoiNhanDat}</dd></>}
+          {d.KenhBan && <><dt>Kênh bán</dt><dd>{d.KenhBan}</dd></>}
+          {d.ThanhToanDuKien && <><dt>Thanh toán dự kiến</dt><dd>{TEN_PTTT[d.ThanhToanDuKien]}</dd></>}
           <dt>Thời gian tạo</dt><dd>{ngayGio(taoLuc) || '—'}</dd>
           {suaLuc.SuaDonLuc && <><dt>Sửa gần nhất</dt><dd>{ngayGio(suaLuc.SuaDonLuc)}{suaLuc.TenNguoiSua ? ` · ${suaLuc.TenNguoiSua}` : ''}{suaLuc.SoLanSua ? ` (${suaLuc.SoLanSua} lần)` : ''}</dd></>}
           <dt>Trạng thái</dt><dd><span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span></dd>
@@ -601,7 +631,12 @@ function khoangKy(ky: KyDon, tuChon: string, denChon: string): { tu: string; den
 }
 
 type DongDS = CoId<Don> & { MaKH: string | null; kh?: BanGhi }
-interface CotDon { ma: string; ten: string; so?: boolean; macDinh?: boolean; gt: (d: DongDS, x: { daTra: Record<string, number>; homNay: string; sp: Map<string, SPGia> }) => ReactNode; xuat?: (d: DongDS, x: { daTra: Record<string, number>; homNay: string; sp: Map<string, SPGia> }) => string | number }
+type NgCanh = { daTra: Record<string, number>; homNay: string; sp: Map<string, SPGia>; pttt: Record<string, PTTT[]> }
+interface CotDon { ma: string; ten: string; so?: boolean; macDinh?: boolean; gt: (d: DongDS, x: NgCanh) => ReactNode; xuat?: (d: DongDS, x: NgCanh) => string | number }
+const chuPttt = (d: Don & { id: string }, pttt: Record<string, PTTT[]>) => {
+  const h = ptttHienThi(pttt[d.id], d.ThanhToanDuKien)
+  return h.ds.length ? (h.duKien ? 'Dự kiến: ' : '') + h.ds.map((x) => TEN_PTTT[x]).join(' + ') : ''
+}
 const ngayTao = (d: Don) => { const t = (d as { TaoLuc?: { toDate(): Date } }).TaoLuc; return t ? new Date(t.toDate().getTime() + 7 * 3600_000).toISOString().slice(0, 10) : null }
 const tongNiemYet = (d: Don, sp: Map<string, SPGia>) => d.Dong.reduce((s, x) => s + giaNiemYet(x, sp) * x.SoLuong, 0)
 /** Cột bảng Đặt hàng — chọn ẩn / hiện như KiotViet (lưu trên máy). */
@@ -618,6 +653,9 @@ const COT_DON: CotDon[] = [
   { ma: 'khuVuc', ten: 'Khu vực', gt: (d) => String(d.kh?.KhuVuc ?? ''), xuat: (d) => String(d.kh?.KhuVuc ?? '') },
   { ma: 'phuongXa', ten: 'Phường/Xã', gt: (d) => String(d.kh?.PhuongXa ?? ''), xuat: (d) => String(d.kh?.PhuongXa ?? '') },
   { ma: 'xe', ten: 'Xe', gt: (d) => d.XeGan ?? (d.XeDuKien && d.TrangThai === 'Moi' ? <small>dự kiến {d.XeDuKien.BienSo}</small> : ''), xuat: (d) => d.XeGan ?? '' },
+  { ma: 'nguoiNhan', ten: 'Người nhận đặt', gt: (d) => d.NguoiNhanDat ?? d.TenNguoiTao, xuat: (d) => d.NguoiNhanDat ?? d.TenNguoiTao },
+  { ma: 'kenh', ten: 'Kênh bán', gt: (d) => d.KenhBan ?? '', xuat: (d) => d.KenhBan ?? '' },
+  { ma: 'pttt', ten: 'Thanh toán', gt: (d, x) => chuPttt(d, x.pttt), xuat: (d, x) => chuPttt(d, x.pttt) },
   { ma: 'nguoiTao', ten: 'Người tạo', gt: (d) => d.TenNguoiTao, xuat: (d) => d.TenNguoiTao },
   { ma: 'hang', ten: 'Hàng đặt', gt: (d) => tomTatDong(d.Dong), xuat: (d) => tomTatDong(d.Dong) },
   { ma: 'soLuong', ten: 'Tổng số lượng', so: true, gt: (d) => dinhDangSo(d.Dong.reduce((t, x) => t + x.SoLuong, 0)), xuat: (d) => d.Dong.reduce((t, x) => t + x.SoLuong, 0) },
@@ -673,10 +711,14 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const { ds: choGiao, loi: loi1 } = useNghe<Don>(() => query(collection(db, 'DonHang'), where('TrangThai', 'in', [...CHUA_GIAO])), [])
   const { ds: trongKy, loi: loi2 } = useNghe<Don>(() => query(collection(db, 'DonHang'), where('NgayGiao', '>=', tu), where('NgayGiao', '<=', den)), [tu, den])
   const tuPhieu = tu < '2000' ? '2000-01-01' : tu
-  const { ds: phieu } = useNghe<{ DonId?: string | null; KhongGiao?: boolean; TT: { TienMat: number; ChuyenKhoan: number }; Dong: { SanPhamId: string; SoLuong: number }[] }>(
+  const { ds: phieu } = useNghe<{ DonId?: string | null; KhongGiao?: boolean; TT: { TienMat: number; ChuyenKhoan: number; GhiNo?: number }; Dong: { SanPhamId: string; SoLuong: number }[] }>(
     () => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tuPhieu)), [tuPhieu])
   const daTra = useMemo(() => daTraTheoDon(phieu ?? []), [phieu])
   const giao = useMemo(() => giaoTheoDon(phieu ?? []), [phieu])
+  const ptttDon = useMemo(() => ptttTheoDon(phieu ?? []), [phieu])
+  const [kenhLoc, setKenhLoc] = useState('')
+  const [nguoiNhanLoc, setNguoiNhanLoc] = useState('')
+  const [ptttLoc, setPtttLoc] = useState<PTTT | ''>('')
   const spMap = useMemo(() => new Map(sanPham.map((x) => [x.id, { GiaBan: Number(x.GiaBan ?? 0), MaHang: x.MaHang ? String(x.MaHang) : undefined }])), [sanPham])
   const khMap = useMemo(() => new Map(khach.map((k) => [k.id, k])), [khach])
   const tatCa: DongDS[] = useMemo(() => gopDon(choGiao, trongKy).map((d) => {
@@ -686,13 +728,20 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const dsNguoiTao = [...new Set(tatCa.map((d) => d.TenNguoiTao))].sort((a, b) => a.localeCompare(b, 'vi'))
   const dsKhuVuc = [...new Set(tatCa.map((d) => String(d.kh?.KhuVuc ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
   const dsXe = [...new Set(tatCa.map((d) => d.XeGan ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
+  const sapXep = (a: string[]) => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'))
+  const dsKenh = sapXep(tatCa.map((d) => d.KenhBan ?? ''))
+  const dsNguoiNhan = sapXep(tatCa.map((d) => d.NguoiNhanDat ?? d.TenNguoiTao))
+  const goiY = { kenh: goiYKenh(dsKenh), nguoi: sapXep([tenToi, ...dsNguoiNhan, ...dsNguoiTao]) }
   const hien = locDon(tatCa, { tu, den, giuChuaGiao: ky === 'gan', trangThai, tim, nguoiTao }, homNay).filter(
     (d) =>
       (!khuVuc || String(d.kh?.KhuVuc ?? '') === khuVuc) &&
       (!xeLoc || (xeLoc === '-' ? !d.XeGan : d.XeGan === xeLoc)) &&
-      khopTra(tongTien(d.Dong), daTra[d.id], locTra),
+      khopTra(tongTien(d.Dong), daTra[d.id], locTra) &&
+      (!kenhLoc || (kenhLoc === '-' ? !d.KenhBan : d.KenhBan === kenhLoc)) &&
+      (!nguoiNhanLoc || (d.NguoiNhanDat ?? d.TenNguoiTao) === nguoiNhanLoc) &&
+      (!ptttLoc || ptttHienThi(ptttDon[d.id], d.ThanhToanDuKien).ds.includes(ptttLoc)),
   )
-  const coLocPhu = nguoiTao || khuVuc || xeLoc || locTra
+  const coLocPhu = nguoiTao || khuVuc || xeLoc || locTra || kenhLoc || nguoiNhanLoc || ptttLoc
   const daTai = choGiao != null && trongKy != null
   const conHieuLuc = hien.filter((d) => d.TrangThai !== 'Huy')
   const tongCan = conHieuLuc.reduce((s, d) => s + tongTien(d.Dong), 0)
@@ -730,6 +779,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
           saoChep={chep}
           uid={uid}
           tenToi={tenToi}
+          goiY={goiY}
           xong={(t) => {
             setTin(t)
             setForm(null)
@@ -746,7 +796,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const chiTiet = (d: DongDS) => <ChiTietDon d={d} daTra={daTra[d.id]} giao={giao[d.id]} sp={spMap} kh={d.kh}
     sua={() => { setChep(false); setForm(d); setTin(null) }} huy={() => huyDon(d)} saoChep={() => { setChep(true); setForm(d); setTin(null) }} />
   const cotHien = COT_DON.filter((c) => cot.includes(c.ma))
-  const ngCanh = { daTra, homNay, sp: spMap }
+  const ngCanh: NgCanh = { daTra, homNay, sp: spMap, pttt: ptttDon }
   const doiCot = (m: string) => {
     const moi = cot.includes(m) ? cot.filter((x) => x !== m) : COT_DON.map((c) => c.ma).filter((x) => x === m || cot.includes(x))
     if (!moi.length) return
@@ -804,8 +854,33 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
             </select>
           </section>
         )}
+        {dsNguoiNhan.length > 1 && (
+          <section className="the the-rong">
+            <h3>Người nhận đặt</h3>
+            <select value={nguoiNhanLoc} onChange={(e) => setNguoiNhanLoc(e.target.value)} aria-label="Người nhận đặt">
+              <option value="">Tất cả</option>
+              {dsNguoiNhan.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </section>
+        )}
         <section className="the the-rong">
-          <h3>Thanh toán</h3>
+          <h3>Kênh bán</h3>
+          <select value={kenhLoc} onChange={(e) => setKenhLoc(e.target.value)} aria-label="Kênh bán">
+            <option value="">Tất cả</option>
+            <option value="-">Chưa ghi kênh</option>
+            {dsKenh.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </section>
+        <section className="the the-rong">
+          <h3>Phương thức thanh toán</h3>
+          <select value={ptttLoc} onChange={(e) => setPtttLoc(e.target.value as PTTT | '')} aria-label="Phương thức thanh toán">
+            <option value="">Tất cả</option>
+            {DS_PTTT.map((k) => <option key={k} value={k}>{TEN_PTTT[k]}</option>)}
+          </select>
+          <p className="ghi-chu dh-goi-y">Đơn đã giao: theo phiếu giao. Chưa giao: theo dự kiến.</p>
+        </section>
+        <section className="the the-rong">
+          <h3>Tiền đã trả</h3>
           <select value={locTra} onChange={(e) => setLocTra(e.target.value as LocTra)} aria-label="Thanh toán">
             {(Object.keys(TEN_LOC_TRA) as LocTra[]).map((k) => <option key={k} value={k}>{TEN_LOC_TRA[k]}</option>)}
           </select>
@@ -827,7 +902,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
             {dsXe.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </section>
-        {coLocPhu && <button className="nut-vien" onClick={() => { setNguoiTao(''); setKhuVuc(''); setXeLoc(''); setLocTra('') }}>Bỏ lọc</button>}
+        {coLocPhu && <button className="nut-vien" onClick={() => { setNguoiTao(''); setKhuVuc(''); setXeLoc(''); setLocTra(''); setKenhLoc(''); setNguoiNhanLoc(''); setPtttLoc('') }}>Bỏ lọc</button>}
       </aside>
 
       <section className="the the-rong hh-bang">

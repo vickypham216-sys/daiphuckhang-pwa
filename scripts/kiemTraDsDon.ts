@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { daTraTheoDon, giaoTheoDon, gopDon, khopTra, locDon, quaHan, soNgayCho } from '../src/lib/dsDon'
+import { goiYKenh, ptttHienThi, ptttTheoDon, daTraTheoDon, giaoTheoDon, gopDon, khopTra, locDon, quaHan, soNgayCho } from '../src/lib/dsDon'
 
 const H = '2026-12-09'
 const d = (id: string, NgayGiao: string, TrangThai: string, TenKhach = id, TenNguoiTao = 'Lan') => ({ id, NgayGiao, TrangThai, TenKhach, TenNguoiTao, SoDienThoai: '0909' + id })
@@ -37,4 +37,14 @@ assert.equal(khopTra(100, 40, 'du'), false)
 assert.equal(khopTra(100, 100, 'du'), true)
 assert.equal(khopTra(100, 120, 'thieu'), false)
 assert.equal(khopTra(100, 40, ''), true)
+assert.deepEqual(goiYKenh(['zalo', 'Shopee', null, ' Shopee ']).slice(-1), ['Shopee'])
+assert.equal(goiYKenh([]).length, 5)
+assert.deepEqual(ptttTheoDon([
+  { DonId: 'a', TT: { TienMat: 0, ChuyenKhoan: 100, GhiNo: 50 } },
+  { DonId: 'a', TT: { TienMat: 10, ChuyenKhoan: 0 } },
+  { DonId: null, TT: { TienMat: 10, ChuyenKhoan: 0 } },
+]), { a: ['TienMat', 'ChuyenKhoan', 'GhiNo'] })
+assert.deepEqual(ptttHienThi(['TienMat'], 'ChuyenKhoan'), { ds: ['TienMat'], duKien: false })
+assert.deepEqual(ptttHienThi(undefined, 'ChuyenKhoan'), { ds: ['ChuyenKhoan'], duKien: true })
+assert.deepEqual(ptttHienThi([], null), { ds: [], duKien: true })
 console.log('kiemTraDsDon: OK')

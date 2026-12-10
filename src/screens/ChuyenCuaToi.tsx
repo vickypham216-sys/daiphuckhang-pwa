@@ -9,6 +9,7 @@ import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { hienNgay, ngayVN, tomTatDong, type DonHang } from '../lib/donHang'
 import { TEN_TRANG_THAI_CHUYEN, type Chuyen } from '../lib/dieuPhoi'
 import { gioPhut, type PhieuXuat } from '../lib/xuatKho'
+import { TEN_PTTT } from '../lib/dsDon'
 import { dinhDangSo } from '../lib/so'
 import type { TaiKhoanNhan } from '../lib/vietQR'
 import type { BanGhi } from './DanhMuc'
@@ -154,6 +155,7 @@ function TheChuyen({ c, don, ...chung }: { c: CoId<Chuyen>; don: Map<string, CoI
                 <small>📍 {d.DiaChi}</small>
                 {d.SoDienThoai && <small>📞 <a className="goi" href={`tel:${d.SoDienThoai}`}>{d.SoDienThoai}</a></small>}
                 <small>{tomTatDong(d.Dong)}</small>
+                {d.ThanhToanDuKien && <small>💳 Khách hẹn trả: <b>{TEN_PTTT[d.ThanhToanDuKien]}</b></small>}
                 {(d.GhiChuKhach || d.GhiChu) && <small>📝 {[d.GhiChuKhach, d.GhiChu].filter(Boolean).join(' · ')}</small>}
                 {pg && (
                   <small className={pg.KhongGiao ? 'chu-loi' : 'chu-tot'}>
