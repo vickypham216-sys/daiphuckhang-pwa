@@ -91,3 +91,35 @@ export function theoNguoiLenDon(
   }
   return [...m.values()].sort((a, b) => b.baoSai - a.baoSai || b.soDon - a.soDon || a.ten.localeCompare(b.ten, 'vi'))
 }
+
+/** Mã hoá đơn trùng số với mã đặt hàng: DH000123 → HD000123. Đơn cũ chưa có mã → HĐ-xxxxxx. */
+export function maHoaDon(id: string, maDon?: string | null): string {
+  const m = maDon ? /^DH(\d+)$/.exec(maDon) : null
+  return m ? 'HD' + m[1] : maHD(id)
+}
+
+export type TrangThaiHD = 'dung' | 'lech' | 'taicho' | 'khonggiao' | 'baosai'
+export const TEN_TT_HD: Record<TrangThaiHD, string> = {
+  dung: 'Đúng đơn', lech: 'Lệch đơn', taicho: 'Bán tại chỗ', khonggiao: 'Không giao được', baosai: 'Khách báo ghi sai',
+}
+/** Một hoá đơn chỉ thuộc MỘT trạng thái — ưu tiên cái nghiêm trọng hơn. */
+export function trangThaiHD(h: Pick<HoaDon, 'KhachBaoSai' | 'KhongGiao' | 'TaiCho'>, lech: boolean): TrangThaiHD {
+  return h.KhachBaoSai ? 'baosai' : h.KhongGiao ? 'khonggiao' : lech ? 'lech' : h.TaiCho ? 'taicho' : 'dung'
+}
+
+export type LocThanhToan = '' | 'conno' | 'du' | 'tienmat' | 'ck' | 'ckcho' | 'ckkhongthay'
+export const TEN_LOC_TT: Record<LocThanhToan, string> = {
+  '': 'Tất cả', conno: 'Còn cần thu', du: 'Đã thu đủ', tienmat: 'Có tiền mặt', ck: 'Có chuyển khoản',
+  ckcho: 'CK chờ kế toán xác nhận', ckkhongthay: 'CK không thấy tiền',
+}
+export function khopThanhToan(h: Pick<HoaDon, 'TT' | 'CK'>, conCanThu: number, loc: LocThanhToan): boolean {
+  switch (loc) {
+    case '': return true
+    case 'conno': return conCanThu > 0
+    case 'du': return conCanThu <= 0
+    case 'tienmat': return h.TT.TienMat > 0
+    case 'ck': return h.TT.ChuyenKhoan > 0
+    case 'ckcho': return h.TT.ChuyenKhoan > 0 && h.CK?.TrangThai === 'ChoXacNhan'
+    case 'ckkhongthay': return h.CK?.TrangThai === 'KhongThay'
+  }
+}

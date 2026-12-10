@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { maDH, maHD, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, type DongHD } from '../src/lib/hoaDon'
+import { khopThanhToan, maDH, maHD, maHoaDon, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, trangThaiHD, type DongHD } from '../src/lib/hoaDon'
 
 assert.equal(maHD('abc123xyz'), 'HĐ-ABC123')
 assert.equal(maDH('abc123xyz'), 'ĐH-ABC123')
@@ -52,5 +52,21 @@ assert.deepEqual(
   ], (id) => ten[id]),
   [{ ten: 'Lan', soDon: 2, baoSai: 1 }, { ten: 'Hoa', soDon: 3, baoSai: 0 }, { ten: '(không rõ)', soDon: 1, baoSai: 0 }],
 )
+
+// Mã HĐ theo mã đơn, trạng thái, lọc thanh toán
+assert.equal(maHoaDon('abcdefgh', 'DH000123'), 'HD000123')
+assert.equal(maHoaDon('abcdefgh', null), 'HĐ-ABCDEF')
+assert.equal(maHoaDon('abcdefgh', 'XYZ'), 'HĐ-ABCDEF')
+assert.equal(trangThaiHD({ KhachBaoSai: true, KhongGiao: true, TaiCho: false }, true), 'baosai')
+assert.equal(trangThaiHD({ KhongGiao: true, TaiCho: false }, true), 'khonggiao')
+assert.equal(trangThaiHD({ KhongGiao: false, TaiCho: true }, true), 'lech')
+assert.equal(trangThaiHD({ KhongGiao: false, TaiCho: true }, false), 'taicho')
+assert.equal(trangThaiHD({ KhongGiao: false, TaiCho: false }, false), 'dung')
+const tt1 = { TT: { TienMat: 0, ChuyenKhoan: 500, GhiNo: 0 }, CK: { TrangThai: 'ChoXacNhan' as const } }
+assert.equal(khopThanhToan(tt1, 0, 'ckcho'), true)
+assert.equal(khopThanhToan(tt1, 0, 'tienmat'), false)
+assert.equal(khopThanhToan(tt1, 0, 'du'), true)
+assert.equal(khopThanhToan(tt1, 10, 'conno'), true)
+assert.equal(khopThanhToan({ ...tt1, CK: { TrangThai: 'KhongThay' } }, 500, 'ckkhongthay'), true)
 
 console.log('kiemTraHoaDon: OK')

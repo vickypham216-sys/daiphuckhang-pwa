@@ -89,8 +89,10 @@ export function NutExcel<T>({ cot, ds, tenFile, tenSheet }: { cot: DinhNghiaCot<
 }
 
 /** Bảng theo cột đã chọn. Số canh phải, có dấu chấm ngàn. Cuộn ngang nếu nhiều cột. */
-export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong }: {
+export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong, tong }: {
   cot: DinhNghiaCot<T>[]
+  /** Dòng tổng ngay dưới tiêu đề (như KiotViet): trả số cho cột cần cộng, null cho cột khác. */
+  tong?: (c: DinhNghiaCot<T>) => number | null
   ds: T[]
   khoa: (x: T) => string
   chonDong?: (x: T) => void
@@ -104,13 +106,21 @@ export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong }: {
           <tr>{cot.map((c) => <th key={c.ma} className={ds.some((x) => typeof c.lay?.(x) === 'number') ? 'so' : ''}>{c.ten}</th>)}</tr>
         </thead>
         <tbody>
+          {tong && ds.length > 0 && (
+            <tr className="dong-tong">
+              {cot.map((c) => {
+                const v = tong(c)
+                return <td key={c.ma} className={v == null ? '' : 'so'}>{v == null ? '' : dinhDangSo(v)}</td>
+              })}
+            </tr>
+          )}
           {ds.map((x) => {
             const k = khoa(x)
             return [
               <tr key={k} className={chonDong ? 'dong-bam' + (dongMo === k ? ' dang-mo' : '') : ''} onClick={chonDong ? () => chonDong(x) : undefined}>
                 {cot.map((c) => {
                   const v = c.lay?.(x)
-                  return <td key={c.ma} className={typeof v === 'number' ? 'so' : ''}>{typeof v === 'number' ? dinhDangSo(v) : v ?? ''}</td>
+                  return <td key={c.ma} className={(typeof v === 'number' ? 'so ' : '') + 'c-' + c.ma}>{typeof v === 'number' ? dinhDangSo(v) : v ?? ''}</td>
                 })}
               </tr>,
               dongMo === k && moRong ? (

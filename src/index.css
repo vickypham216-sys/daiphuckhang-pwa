@@ -943,3 +943,13 @@ button.app-thuong-hieu:hover { filter: none; }
 .dh-tb td.c-khach, .dh-tb td.c-diaChi, .dh-tb td.c-ghiChu { white-space: normal; min-width: 160px; }
 .dh-tb th { white-space: normal; }
 .dh-tb .nhan-tt { white-space: nowrap; }
+
+/* Hoá đơn kiểu KiotViet (10/12/2026): lọc trái, dòng tổng dưới tiêu đề. */
+.bang-cot tr.dong-tong td { background: var(--nen); font-weight: 700; border-top: 0; padding-top: 8px; }
+.hd-ds .dh-nut-dau button { width: auto; min-height: 40px; padding: 6px 12px; }
+.hd-ds .hh-loc select { width: 100%; }
+.hd-ds .bang-cot td.c-khach, .hd-ds .bang-cot td.c-diaChi, .hd-ds .bang-cot td.c-hang { white-space: normal; min-width: 160px; }
+.hd-ds .hd-nhan { flex: none; }
+@media (max-width: 899px) { .hd-ds .hh-loc .the:nth-child(n+4) { display: block; } }
+.hd-ds .dong-nv-dau .the-cot { display: grid !important; gap: 1px; }
+.hd-ds .dong-nv-dau .the-cot > span { display: block; }
