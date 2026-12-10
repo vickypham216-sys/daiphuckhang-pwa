@@ -1174,3 +1174,25 @@ button.app-thuong-hieu:hover { filter: none; }
 .ctk { grid-template-columns: minmax(0, 1fr); }
 .ctk-bang .ctk-ma, .ctk-bang td:first-child { white-space: nowrap; }
 @media (max-width: 699px) { .ctk-loc select { min-width: 0; width: 100%; } }
+
+/* ── Form thu nợ: chọn hoá đơn để thu (10/12/2026) ── */
+.tn-hd { border: 1px solid var(--vien-nhat); border-radius: var(--bo-o); padding: 8px 10px; display: grid; gap: 6px; }
+.tn-hd-dau { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tn-hd-dau .o-chon { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.tn-hd-dau .o-chon input { width: auto; min-height: 0; }
+.tn-hd-dau .nut-chu { width: auto; min-height: 0; padding: 2px 4px; font-size: 0.85rem; }
+.tn-hd-dong { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(120px, 150px); gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--vien-nhat); }
+.tn-hd-dong small { display: block; color: var(--chu-phu); font-size: 0.78rem; }
+.tn-hd-dong .so { text-align: right; font-variant-numeric: tabular-nums; }
+.tn-hd-tieu { font-size: 0.8rem; color: var(--chu-phu); border-top: 0; padding-top: 0; }
+.tn-hd-tieu b { color: var(--chu); font-size: 0.95rem; }
+.tn-hd-o { display: flex; gap: 4px; align-items: center; }
+.tn-hd-o input { min-width: 0; text-align: right; }
+.tn-hd-o .nut-chu { width: auto; padding: 4px 6px; min-height: 0; }
+@media (max-width: 560px) {
+  .tn-hd-dong { grid-template-columns: minmax(0, 1fr) minmax(130px, 46%); grid-template-areas: "ten ten" "con o"; row-gap: 4px; }
+  .tn-hd-dong > span:nth-child(1) { grid-area: ten; }
+  .tn-hd-dong > span:nth-child(2) { grid-area: con; text-align: left; }
+  .tn-hd-dong > span:nth-child(3) { grid-area: o; }
+  .tn-hd-tieu { grid-template-areas: "ten ten" "con o"; }
+}

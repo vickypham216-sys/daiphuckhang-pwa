@@ -23,7 +23,7 @@ import { docYeuCau, tinhTatToan } from "./tatToanVoLogic";
 import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
 import { apChinhXuat, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
-import { apPhieuThu, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
+import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
 
@@ -907,6 +907,8 @@ export const thuNoVanPhong = onCall(async (req) => {
   for (const m of [p.TraVo, p.HoanCocVo])
     if (typeof m !== "object" || m === null || Object.values(m).some((v) => typeof v !== "number")) throw new HttpsError("invalid-argument", "Số vỏ không hợp lệ.");
   const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
+  const phanBo = docPhanBo(req.data?.PhanBo, (Number(p.TienMat) || 0) + (Number(p.ChuyenKhoan) || 0));
+  if (typeof phanBo === "string") throw new HttpsError("invalid-argument", phanBo);
   const ref = db().collection("PhieuThu").doc();
   await db().runTransaction(async (tx) => {
     const refCn = db().collection("CongNoKhach").doc(khId);
@@ -925,7 +927,7 @@ export const thuNoVanPhong = onCall(async (req) => {
       ...p, KhachHangId: khId, TenKhach: cn.data()?.TenKhach ?? "", Nguon: "VanPhong", ChuyenId: null,
       // Kế toán nhận CK tại văn phòng là đã thấy tiền.
       CK: p.ChuyenKhoan > 0 ? { TrangThai: "DaXacNhan", Boi: nguoi.uid } : null,
-      DaGhiSo: true, GhiChu: ghiChu || null,
+      DaGhiSo: true, GhiChu: ghiChu || null, PhanBo: phanBo.length ? phanBo : null,
       TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp(),
     });
     // Ghi đè cả document (giữ DauKy, tên…): map NoVo/CocVo phải mất khoá về 0.

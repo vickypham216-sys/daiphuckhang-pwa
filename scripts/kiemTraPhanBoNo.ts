@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { phanBoNo } from '../src/lib/phanBoNo'
+import { phanBoNo, tuPhanBo } from '../src/lib/phanBoNo'
 import { soThanhChu } from '../src/lib/so'
 
 // Mẫu KiotViet: mỗi tháng một hoá đơn 340k ghi nợ, tháng sau thu 340k.
@@ -39,3 +39,29 @@ assert.equal(soThanhChu(21000), 'Hai mươi mốt nghìn đồng')
 assert.equal(soThanhChu(115000), 'Một trăm mười lăm nghìn đồng')
 assert.equal(soThanhChu(2000000000), 'Hai tỷ đồng')
 console.log('kiemTraPhanBoNo: OK')
+
+// Người thu chọn hoá đơn (PhanBo): trả HD2 trước dù HD1 cũ hơn; phần chưa chọn → cũ trước.
+{
+  const h = [
+    { id: 'h1', ma: 'HD1', ngay: '2026-11-01', tong: 240, traNgay: 0 },
+    { id: 'h2', ma: 'HD2', ngay: '2026-11-20', tong: 340, traNgay: 0 },
+  ]
+  const r = phanBoNo(0, h, [{ id: 'p', ma: 'P', ngay: '2026-12-01', soTien: 400, phanBo: [{ HoaDonId: 'h2', SoTien: 340 }] }])
+  assert.deepEqual(r.phieu[0].vao.map((v) => [v.ma, v.soTien, v.tu]), [['HD2', 340, false], ['HD1', 60, true]])
+  assert.deepEqual(r.hoaDon.map((x) => x.conNo), [180, 0])
+  // Phiếu cũ (không chọn) đến TRƯỚC phiếu có chọn: phiếu có chọn vẫn được ưu tiên hoá đơn nó chọn.
+  const r2 = phanBoNo(0, h, [
+    { id: 'a', ma: 'A', ngay: '2026-11-25', soTien: 300 },
+    { id: 'b', ma: 'B', ngay: '2026-12-01', soTien: 240, phanBo: [{ HoaDonId: 'h1', SoTien: 240 }] },
+  ])
+  assert.deepEqual(r2.phieu.map((p) => p.vao.map((v) => `${v.ma}:${v.soTien}`).join(',')), ['HD2:300', 'HD1:240'])
+  assert.equal(r2.tongConNo, 40)
+  // Chọn vượt còn nợ / hoá đơn không có → phần thừa tự trừ cũ trước, rồi thành trả trước.
+  const r3 = phanBoNo(0, h, [{ id: 'p', ma: 'P', ngay: '2026-12-01', soTien: 700, phanBo: [{ HoaDonId: 'h1', SoTien: 500 }, { HoaDonId: 'zz', SoTien: 10 }] }])
+  assert.deepEqual(r3.phieu[0].vao.map((v) => [v.ma, v.soTien, v.tu]), [['HD1', 240, false], ['HD2', 340, true]])
+  assert.equal(r3.traTruoc, 120)
+}
+console.log('kiemTraPhanBoNo (chọn hoá đơn): OK')
+assert.deepEqual(tuPhanBo(400, [{ id: '', conNo: 100 }, { id: 'a', conNo: 240 }, { id: 'b', conNo: 340 }]), { '': 100, a: 240, b: 60 })
+assert.deepEqual(tuPhanBo(0, [{ id: 'a', conNo: 5 }]), {})
+console.log('kiemTraPhanBoNo (tự điền): OK')
