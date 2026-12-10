@@ -398,6 +398,7 @@ export const datTonVe0 = onCall(async (req) => {
   if (nguoi.VaiTro !== "Admin") throw new HttpsError("permission-denied", "Chỉ Admin được đưa toàn bộ tồn về 0.");
   const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
   if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do.");
+  const caNoVo = req.data?.NoVoNCC === true; // 10/12/2026: tuỳ chọn đưa cả nợ vỏ NCC về 0
   let soDong = 0;
   await db().runTransaction(async (tx) => {
     const chay = await tx.get(db().collection("Chuyen").where("TrangThai", "in", ["DaXuatKho", "DangGiao", "VeKho"]));
@@ -407,6 +408,7 @@ export const datTonVe0 = onCall(async (req) => {
     }
     const ton = await tx.get(db().collection("TonKho"));
     const xe = await tx.get(db().collection("TrenXe"));
+    const noVo = caNoVo ? await tx.get(db().collection("NoVoNCC")) : null;
     const luc = FieldValue.serverTimestamp();
     const voTruoc = ton.docs.reduce((n, d) => n + Number(d.data().VoRong ?? 0), 0);
     for (const d of ton.docs) {
@@ -436,8 +438,54 @@ export const datTonVe0 = onCall(async (req) => {
       ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "datlai", BoSuuTap: "TrenXe", MaDoiTuong: d.id, TenDoiTuong: String(d.data().BienSo ?? d.id), MoTa: "Đưa hàng trên xe về 0",
         ThayDoi: soSanh({ Hang: hang, VoRong: vo }, { Hang: {}, VoRong: {} }), LyDo: lyDo });
     }
+    // Nợ vỏ NCC: gộp theo NCC, ghi NoVoNCC/{ncc}__VO = 0, xoá tài liệu cũ.
+    const theoNcc = new Map<string, { ten: string; tong: number; refs: DocumentReference[] }>();
+    for (const d of noVo?.docs ?? []) {
+      const id = String(d.data().NCCId ?? "");
+      if (!id) continue;
+      const g = theoNcc.get(id) ?? { ten: String(d.data().TenNCC ?? ""), tong: 0, refs: [] };
+      g.tong += Number(d.data().SoVo ?? 0);
+      g.refs.push(d.ref);
+      theoNcc.set(id, g);
+    }
+    for (const [id, g] of theoNcc) {
+      if (g.tong === 0) continue;
+      soDong++;
+      for (const r of g.refs) if (r.id !== maNoVo(id)) tx.delete(r);
+      tx.set(db().collection("NoVoNCC").doc(maNoVo(id)), { NCCId: id, TenNCC: g.ten, SanPhamId: VO, Ten: TEN_VO, SoVo: 0, CapNhat: luc });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "datlai", BoSuuTap: "NoVoNCC", MaDoiTuong: id, TenDoiTuong: g.ten, MoTa: "Đưa nợ vỏ NCC về 0",
+        ThayDoi: soSanh({ SoVo: g.tong }, { SoVo: 0 }), LyDo: lyDo });
+    }
   });
   return { soDong };
+});
+
+/**
+ * NỢ VỎ NCC ĐẦU KỲ (10/12/2026) — Admin đặt số vỏ công ty đang nợ một NCC
+ * (âm = NCC nợ mình), dùng khi bắt đầu dùng thật / chỉnh theo biên bản đối chiếu.
+ * Ghi Nhật ký thay đổi kèm lý do. Không tạo phiếu, không đụng tiền.
+ */
+export const datNoVoNCC = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "trancc");
+  if (nguoi.VaiTro !== "Admin") throw new HttpsError("permission-denied", "Chỉ Admin được đặt nợ vỏ NCC.");
+  const nccId = typeof req.data?.NCCId === "string" ? req.data.NCCId : "";
+  const so = req.data?.SoVo;
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!nccId || nccId.includes("/")) throw new HttpsError("invalid-argument", "Thiếu nhà cung cấp.");
+  if (!Number.isInteger(so) || Math.abs(so) > 1_000_000) throw new HttpsError("invalid-argument", "Số vỏ phải là số nguyên.");
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do.");
+  let truoc = 0;
+  await db().runTransaction(async (tx) => {
+    const ncc = await tx.get(db().collection("NhaCungCap").doc(nccId));
+    if (!ncc.exists) throw new HttpsError("not-found", "Không tìm thấy nhà cung cấp.");
+    const no = (await docNoVoNcc(tx, [nccId]))[nccId];
+    truoc = no.tong;
+    const ten = String(ncc.data()?.Ten ?? "");
+    ghiNoVoNcc(tx, nccId, ten, no, so);
+    if (no.tong !== so) ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "NoVoNCC", MaDoiTuong: nccId, TenDoiTuong: ten, MoTa: "Đặt nợ vỏ NCC",
+      ThayDoi: soSanh({ SoVo: no.tong }, { SoVo: so }), LyDo: lyDo });
+  });
+  return { truoc, sau: so };
 });
 
 // ── XUẤT HUỶ / VỠ (Admin, 07/12/2026) ──────────────────────────────────

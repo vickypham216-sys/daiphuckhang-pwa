@@ -104,6 +104,10 @@ function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, thu, xong }: {
   const [ghiChu, setGhiChu] = useState('')
   const [suaDk, setSuaDk] = useState(false)
   const [dkMoi, setDkMoi] = useState(d.DauKy ? dinhDangSo(d.DauKy) : '')
+  const [suaVo, setSuaVo] = useState(false)
+  const [voMoi, setVoMoi] = useState(noVo ? dinhDangSo(Math.abs(noVo)) : '')
+  const [voThieu, setVoThieu] = useState(noVo >= 0)
+  const [lyDoVo, setLyDoVo] = useState('Nợ vỏ thật khi bắt đầu dùng app')
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
   const so = (s: string) => { const n = docSo(s); return n !== null && Number.isFinite(n) ? n : 0 }
@@ -112,7 +116,7 @@ function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, thu, xong }: {
   )
   async function chay(f: () => Promise<unknown>, t: string) {
     setBan(true); setLoi(null)
-    try { await f(); xong(t); setTm(''); setCk(''); setGhiChu(''); setSuaDk(false) } catch (e) { setLoi((e as Error).message) } finally { setBan(false) }
+    try { await f(); xong(t); setTm(''); setCk(''); setGhiChu(''); setSuaDk(false); setSuaVo(false) } catch (e) { setLoi((e as Error).message) } finally { setBan(false) }
   }
   function traTien() {
     const t = { Ngay: ngay, NCCId: d.NCCId, TienMat: so(tm), ChuyenKhoan: so(ck) }
@@ -173,7 +177,25 @@ function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, thu, xong }: {
           <div className="hang-nut">
             <button disabled={ban} onClick={chieu === 'tra' ? traTien : thuTien}>{ban ? 'Đang ghi…' : chieu === 'tra' ? 'Ghi trả tiền' : 'Ghi NCC trả lại'}</button>
             <button className="nut-vien" disabled={ban} onClick={() => setSuaDk(!suaDk)}>Nợ đầu kỳ: {tien(d.DauKy)}</button>
+            <button className="nut-vien" disabled={ban} onClick={() => setSuaVo(!suaVo)}>Nợ vỏ: {moTaVo(noVo)}</button>
           </div>
+          {suaVo && (
+            <>
+              <p className="ghi-chu">Đặt số vỏ <b>thật</b> đang nợ {d.Ten} (theo biên bản đối chiếu). Ghi đè số app đang có ({moTaVo(noVo)}), có ghi nhật ký. Không đụng tiền.</p>
+              <fieldset className="tt-xuly">
+                <legend>Nợ vỏ</legend>
+                <label className="o-tick"><input type="radio" name={'dv' + d.NCCId} checked={voThieu} onChange={() => setVoThieu(true)} /> Mình thiếu vỏ NCC</label>
+                <label className="o-tick"><input type="radio" name={'dv' + d.NCCId} checked={!voThieu} onChange={() => setVoThieu(false)} /> NCC thiếu vỏ mình</label>
+                {o(voMoi, setVoMoi, 'Số vỏ (0 = hết nợ)')}
+              </fieldset>
+              <label>Lý do<input value={lyDoVo} maxLength={300} onChange={(e) => setLyDoVo(e.target.value)} /></label>
+              <div className="hang-nut"><button disabled={ban || !lyDoVo.trim()} onClick={() => {
+                const sv = (voThieu ? 1 : -1) * so(voMoi)
+                if (!confirm(`Đặt nợ vỏ ${d.Ten}: ${moTaVo(noVo)} → ${moTaVo(sv)}?`)) return
+                chay(() => goi('datNoVoNCC', { NCCId: d.NCCId, SoVo: sv, LyDo: lyDoVo.trim() }).catch((e) => { throw new Error(loiMayChu(e)) }), `Đã đặt nợ vỏ ${d.Ten}: ${moTaVo(sv)}.`)
+              }}>Lưu nợ vỏ</button></div>
+            </>
+          )}
           {suaDk && (
             <>
               <p className="ghi-chu">Số còn nợ NCC <b>trước khi dùng app</b> (chưa có phiếu nhập trên app).</p>
