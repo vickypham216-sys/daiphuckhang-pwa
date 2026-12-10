@@ -1158,3 +1158,19 @@ button.app-thuong-hieu:hover { filter: none; }
 .hd2-baosai > summary h2 { margin: 0; }
 .hd2-baosai > summary h2::after { content: ' ▸'; color: var(--chu-phu); }
 .hd2-baosai[open] > summary h2::after { content: ' ▾'; }
+
+/* ── Chi tiết khách: nợ cần thu / thanh toán theo hoá đơn / phiếu thu-chi (10/12/2026) ── */
+.ctk-loc { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.ctk-loc select { width: auto; min-width: 190px; }
+.ctk-loc .o-chon { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+.ctk-loc .o-chon input { width: auto; min-height: 0; }
+.ctk-ma { padding: 0; min-height: 0; font-weight: 600; text-align: left; }
+.ctk-chip { display: inline-block; margin: 0 6px 2px 0; padding: 1px 8px; border: 1px solid var(--vien-nhat); border-radius: var(--bo-nhan); font-weight: 500; font-size: 0.82rem; white-space: nowrap; }
+.ctk-sang td { background: var(--vang-nen) !important; }
+.ctk-tt-hd { display: inline-block; padding: 1px 8px; border-radius: var(--bo-nhan); font-size: 0.8rem; white-space: nowrap; }
+.ctk-tt-hd.tt-xong { background: var(--xanh-nen); color: var(--xanh); }
+.ctk-tt-hd.tt-motphan { background: var(--vang-nen); color: var(--vang-chu); }
+.ctk-tt-hd.tt-chua { background: var(--loi-nen); color: var(--loi); }
+.ctk { grid-template-columns: minmax(0, 1fr); }
+.ctk-bang .ctk-ma, .ctk-bang td:first-child { white-space: nowrap; }
+@media (max-width: 699px) { .ctk-loc select { min-width: 0; width: 100%; } }

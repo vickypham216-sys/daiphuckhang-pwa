@@ -954,3 +954,13 @@ Vấn đề: tài xế không thấy nút Giao vì chuyến phải qua hai bư�
 - **`ketThucChuyen`**: phiếu `TuDong` + có số đếm → `chinh = đếm − phải có` coi là phần lên xe thực khác số tự tính: cộng vào dòng phiếu xuất (`apChinhXuat`, lưu `ChinhKhiChot`), trừ TonKho, chênh lệch hao hụt = 0 (`DoiSoatChuyen.ChinhXuatTuDong`). Hệ quả: chuyến tự động **không còn đo hao hụt theo tài xế**.
 - App: ChuyenCuaToi hiện Giao/Đơn tại chỗ/Thu nợ ngay cả khi "Chưa bắt đầu"; bỏ nút "Đã nhận đủ hàng". FormGiao `tuDo`: đơn tại chỗ chọn mọi sản phẩm, không chặn theo "còn trên xe". Tổng quan bỏ việc "chuyến chưa xuất kho". Màn Xuất kho ghi chú là không bắt buộc; xuất tay vẫn dùng được.
 - Thử emulator: chuyến LapKeHoach → Giao → bán tại chỗ 2 thùng ngoài đơn → về kho → kho đếm thêm 2 bình: tồn 110/28, phiếu 12 bình + 2 thùng, chênh lệch 0. tx2 gọi chuyến của tx1 → bị chặn.
+
+## Thanh toán theo từng hoá đơn + phiếu thu/chi (10/12/2026)
+
+Yêu cầu (ảnh KiotViet "Nợ cần thu từ khách"): lịch sử khách thanh toán theo từng hoá đơn, phiếu thu/chi rõ ràng. Màn chi tiết khách đổi tab: Thông tin / Lịch sử đặt hàng / Lịch sử bán hàng / **Nợ cần thu** / **Thanh toán theo hoá đơn** / **Phiếu thu/chi**.
+
+- **Nợ cần thu** (thay tab Công nợ): kiểu KiotViet — mỗi hoá đơn một dòng "Bán hàng" (+tổng) và một dòng "Thanh toán khi giao" (TTHD…, −đã trả), phiếu thu nợ PT-…, CK không thấy tiền; cột Giá trị + Dư nợ khách hàng, mới nhất trên; lọc Tất cả / Bán hàng / Thanh toán. Bấm mã → sang tab tương ứng, tô sáng dòng. `soNoKhach.suKienTuHoaDon` đổi từ "ghino" sang cặp `ban`/`tthd` (hiệu vẫn = phần ghi nợ máy chủ cộng khi chốt chuyến).
+- **Thanh toán theo hoá đơn**: `lib/phanBoNo.ts` (test `scripts/kiemTraPhanBoNo.ts`). App KHÔNG lưu phiếu thu trả cho hoá đơn nào → TÍNH RA: thu nợ trừ vào khoản cũ nhất trước (nợ đầu kỳ, rồi hoá đơn theo ngày) — quy tắc mặc định của KiotViet. Chỉ để xem, không đổi số nợ máy chủ. Mỗi hoá đơn: tổng, trả khi giao, trả sau (chip phiếu thu), còn nợ, tình trạng (Đã trả đủ / Trả một phần / Chưa trả). Phiếu trả quá → "khách trả trước".
+- **Phiếu thu/chi**: một dòng mỗi phiếu (thu khi giao, thu nợ, chi hoàn cọc PC-…), tiền mặt / CK (trạng thái CK), trừ vào hoá đơn nào, người lập, nút **🖨 In** → phiếu thu/chi A5 (số tiền bằng chữ `so.soThanhChu`, chỗ ký người lập / người nộp / thủ quỹ).
+- Mã phiếu thu nợ vẫn là PT-+6 ký tự id (chưa có số tăng dần: tài xế lập phiếu khi mất sóng).
+- Thử emulator: khách k2 đầu kỳ 3.000.000, 3 hoá đơn, 2 phiếu thu → nợ sổ 290.000 + chờ chốt 200.000 = còn nợ theo hoá đơn 490.000 (khớp). 1440px và 390px.
