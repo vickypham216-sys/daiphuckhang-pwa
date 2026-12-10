@@ -51,7 +51,8 @@ export interface DonHang {
   SuaDonLuc?: unknown
   TenNguoiSua?: string
   SoLanSua?: number
-  /** Kênh bán (Zalo, Điện thoại…) — từ 10/12/2026. */
+  /** Kênh bán: id trong danh mục KenhBan (hoặc kênh có sẵn) + tên lúc lên đơn. Bắt buộc với đơn mới từ 10/12/2026. */
+  KenhBanId?: string | null
   KenhBan?: string | null
   /** Người nhận đặt (nhân viên nhận đơn từ khách; có thể khác người nhập). */
   NguoiNhanDat?: string | null

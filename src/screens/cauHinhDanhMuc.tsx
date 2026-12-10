@@ -2,6 +2,7 @@
 import type { BanGhi, CauHinhDanhMuc } from './DanhMuc'
 import { dinhDangSo } from '../lib/so'
 import { chuanHoaSdt } from '../../functions/src/nhanVienLogic'
+import { KENH_MAC_DINH } from '../lib/dsDon'
 
 /** "51c 12345", "51C-123.45" → "51C-123.45"; "51C 1234" → "51C-1234". Để so trùng. */
 export function chuanBienSo(s: string): string {
@@ -12,6 +13,21 @@ export function chuanBienSo(s: string): string {
   if (!m) return t
   const duoi = m[2].length === 5 ? `${m[2].slice(0, 3)}.${m[2].slice(3)}` : m[2]
   return `${m[1]}-${duoi}`
+}
+
+/** Kênh bán (10/12/2026): đơn mới BẮT BUỘC chọn một kênh trong danh sách này. Chỉ Admin sửa. */
+export const KENH_BAN: CauHinhDanhMuc = {
+  boSuuTap: 'KenhBan',
+  tenMot: 'kênh bán',
+  truong: [{ ma: 'Ten', nhan: 'Tên kênh', kieu: 'chu', batBuoc: true, goiY: 'Zalo, Shopee, Website…' }],
+  tieuDe: (d) => String(d.Ten ?? ''),
+  phu: (d) => (KENH_MAC_DINH.some((k) => k.id === d.id) ? 'Kênh có sẵn' : 'Kênh thêm'),
+  kiemTra: (d, tatCa) => {
+    d.Ten = String(d.Ten).trim().slice(0, 40)
+    const t = String(d.Ten).toLowerCase()
+    return tatCa.some((x) => x.id !== d.id && String(x.Ten ?? '').trim().toLowerCase() === t) ? `Kênh "${d.Ten}" đã có.` : null
+  },
+  coSan: KENH_MAC_DINH.map((k) => ({ id: k.id, du: { Ten: k.Ten } })),
 }
 
 export const XE: CauHinhDanhMuc = {
