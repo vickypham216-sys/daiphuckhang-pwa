@@ -356,8 +356,10 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     )
 
   const loiTai = loiChuyen || loiDon || loiNv
+  // Bố cục (12/12/2026): máy tính 2 cột — đơn chờ gán (trái, dính khi cuộn) |
+  // các chuyến (phải); chọn đơn bên trái rồi bấm "Gán" ở chuyến mà không cuộn.
   return (
-    <div className="man">
+    <div className={'man man-rong dp' + (chon.size ? ' co-chon' : '')}>
       <section className="the the-rong">
         <div className="hang-ngay">
           <h2>Điều phối {hienNgay(ngay)}</h2>
@@ -373,8 +375,9 @@ export default function DieuPhoi({ uid }: { uid: string }) {
       {loi && <p className="loi" role="alert">{loi}</p>}
       {loiTai && <p className="loi">{loiTai}</p>}
 
+      <div className="dp-luoi">
       {/* Đơn chờ gán */}
-      <section className="the the-rong">
+      <section className="the the-rong dp-trai">
         <h2>Đơn chờ gán xe ({donCho.length})</h2>
         {!donRaw && <p>Đang tải…</p>}
         {donRaw && donCho.length === 0 && <p className="ghi-chu">Không còn đơn nào chờ gán.</p>}
@@ -388,7 +391,7 @@ export default function DieuPhoi({ uid }: { uid: string }) {
             Chọn tất cả
           </label>
         )}
-        <ul className="ds-don-cho">
+        <ul className="ds-don-cho dp-ds-cho">
           {donCho.map((d) => (
             <li key={d.id}>
               <label className="o-tick don-cho">
@@ -412,13 +415,24 @@ export default function DieuPhoi({ uid }: { uid: string }) {
             </li>
           ))}
         </ul>
-        {chon.size > 0 && <p className="ghi-chu">Đã chọn {chon.size} đơn — bấm "Gán vào chuyến này" ở chuyến bên dưới.</p>}
+        {chon.size > 0 && (
+          <div className="dp-da-chon">
+            <span>Đã chọn <b>{chon.size}</b> đơn — bấm <b>Gán</b> ở chuyến muốn giao.</span>
+            <button type="button" className="nut-lien" onClick={() => setChon(new Set())}>Bỏ chọn</button>
+          </div>
+        )}
       </section>
 
       {/* Chuyến */}
-      <button onClick={() => { setForm('moi'); setTin(null); setLoi(null) }}>+ Tạo chuyến</button>
-      {chuyenRaw && chuyen.length === 0 && <p className="ghi-chu">Chưa có chuyến nào trong ngày.</p>}
-      {chuyen.map((c) => {
+      <div className="dp-phai">
+      <div className="dp-phai-dau">
+        <h2>Chuyến trong ngày ({chuyen.length})</h2>
+        <button onClick={() => { setForm('moi'); setTin(null); setLoi(null) }}>+ Tạo chuyến</button>
+      </div>
+      {chuyenRaw && chuyen.length === 0 && <p className="ghi-chu">Chưa có chuyến nào trong ngày — bấm "+ Tạo chuyến".</p>}
+      <div className="dp-ds-chuyen">
+      {/* Chuyến còn gán được (đang xếp đơn) lên đầu; trong nhóm giữ thứ tự cũ. */}
+      {[...chuyen].sort((x, y) => (x.TrangThai === 'LapKeHoach' ? 0 : 1) - (y.TrangThai === 'LapKeHoach' ? 0 : 1)).map((c) => {
         const xeCua = (xeRaw ?? []).find((x) => x.id === c.XeId)
         const don = c.DonIds.map((id) => donTheoId.get(id)).filter((d): d is CoId<Don> => !!d)
         const tong = tongTheoDonVi(don.map((d) => d.Dong))
@@ -462,10 +476,10 @@ export default function DieuPhoi({ uid }: { uid: string }) {
                 </li>
               ))}
             </ol>
-            {mo && (
+            {mo && donCho.length > 0 && (
               <div className="hang-nut">
                 <button disabled={ban || chon.size === 0} onClick={() => ganVao(c)}>
-                  {chon.size > 0 ? `Gán ${chon.size} đơn vào chuyến này` : 'Chọn đơn ở trên để gán'}
+                  {chon.size > 0 ? `Gán ${chon.size} đơn vào chuyến này` : 'Chọn đơn chờ để gán'}
                 </button>
               </div>
             )}
@@ -480,6 +494,9 @@ export default function DieuPhoi({ uid }: { uid: string }) {
           </section>
         )
       })}
+      </div>
+      </div>
+      </div>
     </div>
   )
 }
