@@ -91,7 +91,25 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
       </aside>
 
       <div className="tk-chinh">
-        <input type="search" className="tk-tim" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="🔍 Tìm tên hàng…" aria-label="Tìm mặt hàng" />
+        <input type="search" className="tk-tim tk-tim-rong" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="🔍 Tìm tên hàng…" aria-label="Tìm mặt hàng" />
+        {/* Điện thoại / máy tính bảng (Vicky 12/12/2026): 2 bộ lọc thành ô chọn thả xuống, gộp cùng ô tìm vào một thẻ. */}
+        <section className="the the-rong tk-loc-gon">
+          <input type="search" className="tk-tim" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="🔍 Tìm tên hàng…" aria-label="Tìm mặt hàng" />
+          <div className="tk-loc-chon">
+            <label>Tình trạng
+              <select value={tt} onChange={(e) => setTt(e.target.value as TinhTrang)}>
+                {TT.map(([m, ten]) => <option key={m} value={m}>{ten}{daTai ? ` (${dem[m]})` : ''}</option>)}
+              </select>
+            </label>
+            <label>Mặt hàng
+              <select value={chiDangBan ? 'dangban' : 'tatca'} onChange={(e) => setChiDangBan(e.target.value === 'dangban')}>
+                <option value="dangban">Đang bán</option>
+                <option value="tatca">Cả hàng ngưng bán</option>
+              </select>
+            </label>
+          </div>
+          {daTai && (dem.am > 0 || dem.vuot > 0) && <p className="chu-loi tk-canh">⚠ {[dem.am > 0 && `${dem.am} hàng tồn âm`, dem.vuot > 0 && `${dem.vuot} hàng đơn chờ vượt tồn`].filter(Boolean).join(' · ')}</p>}
+        </section>
 
         <section className="the the-rong">
           <div className="tk-o">
@@ -106,7 +124,7 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
           </div>
           <div className="tk-dem">
             <span className="ghi-chu">Đang hiện <b>{ds.length}</b> mặt hàng{goiY ? ` · ${goiY}` : ''}</span>
-            <button className="nut-vien" disabled={!daTai || ds.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
+            <button className="nut-vien tk-nut-excel" disabled={!daTai || ds.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
           </div>
         </section>
 
