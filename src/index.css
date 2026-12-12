@@ -1314,3 +1314,26 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 @media (min-width: 1280px) { .dp-ds-chuyen { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); } }
 @media (max-width: 899px) { .dp.co-chon { padding-bottom: 72px; } }
 @media (min-width: 900px) { .dp > .the:first-child .hang-nut button { flex: none; width: auto; padding-left: 22px; padding-right: 22px; } }
+
+/* Tồn kho trên điện thoại / máy tính bảng (<1024px, 12/12/2026): 2 dải chip lọc → 2 ô chọn
+   thả xuống cạnh nhau, chung thẻ với ô tìm; ô số gọn 3 cột; nút Excel nhỏ. */
+.tk-loc-gon { display: grid; gap: 10px; }
+.tk-loc-chon { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tk-loc-chon label { display: grid; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--chu-phu); }
+.tk-loc-chon select { min-height: 44px; font-size: 0.95rem; color: var(--chu); }
+.tk-canh { margin: 0; font-size: 0.85rem; }
+@media (max-width: 1023px) {
+  .tk-loc, .tk-tim-rong { display: none; }
+  .tk-loc-gon .tk-tim { min-height: 44px; }
+}
+@media (min-width: 1024px) { .tk-loc-gon { display: none; } }
+@media (max-width: 639px) {
+  .tk-o { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tk-o .o-so-mot { padding: 8px 10px; }
+  .tk-o .o-so-mot span { font-size: 0.75rem; }
+  .tk-o .o-so-mot strong { font-size: 1.05rem; }
+  .tk-o .o-so-mot small { font-size: 0.7rem; }
+  .tk-dem { margin-top: 8px; flex-wrap: nowrap; }
+  .tk-dem .ghi-chu { font-size: 0.8rem; }
+  .tk-nut-excel { flex: none; width: auto; min-height: 40px; padding: 6px 12px; font-size: 0.85rem; }
+}

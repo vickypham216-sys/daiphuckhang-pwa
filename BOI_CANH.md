@@ -1027,3 +1027,8 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - Thanh "Đã chọn N đơn — bấm Gán … · Bỏ chọn"; trên điện thoại dính trên thanh tab khi cuộn xuống các chuyến.
 - Nút "Gán … vào chuyến này" ẩn khi không còn đơn chờ.
 - Điện thoại vẫn một cột như cũ.
+
+## 12/12/2026 — Tồn kho trên điện thoại: bộ lọc dạng ô chọn
+- <1024px: 2 dải chip "Tình trạng" và "Mặt hàng" → 2 ô chọn thả xuống cạnh nhau (Tình trạng có số đếm), chung thẻ với ô tìm (`.tk-loc-gon`); có dòng cảnh báo đỏ khi có hàng tồn âm / đơn chờ vượt tồn. Máy tính (≥1024px) giữ thanh lọc trái.
+- <640px: 3 ô số (Trong kho, Trên xe, Vỏ rỗng) xếp 1 hàng 3 cột, chữ gọn; nút Xuất Excel nhỏ; gợi ý rút ngắn "bấm dòng (hoặc ô Vỏ rỗng) để điều chỉnh tồn".
+- Kết quả: bảng hàng hiện ngay trong màn đầu (trước phải cuộn qua 2 dải chip + 3 ô số lớn).

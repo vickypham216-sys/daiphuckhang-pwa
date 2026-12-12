@@ -383,7 +383,7 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
 
       {muc === 'ton' && !moNhap && (
         <TonKhoHienTai
-          goiY={co('datton') ? 'bấm một dòng (hoặc ô Vỏ rỗng) để đặt tồn / điều chỉnh sau kiểm kho' : undefined}
+          goiY={co('datton') ? 'bấm dòng (hoặc ô Vỏ rỗng) để điều chỉnh tồn' : undefined}
           bam={co('datton') ? (id) => setDatTon(datTon === id ? null : id) : undefined}
           moRong={(id) => datTon !== id ? null : id === VO
             ? <FormDatTon sp={{ id: VO, Ten: TEN_VO } as CoId<BanGhi>} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />
