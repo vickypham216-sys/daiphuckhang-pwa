@@ -1291,3 +1291,26 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 @media (min-width: 900px) {
   .man > button { width: auto; justify-self: start; padding-left: 22px; padding-right: 22px; }
 }
+
+/* Điều phối 2 cột (12/12/2026). Điện thoại: một cột như cũ. */
+.dp-luoi { display: grid; gap: 16px; align-items: start; }
+.dp-phai { display: grid; gap: 12px; min-width: 0; }
+.dp-phai-dau { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dp-phai-dau h2 { margin: 0; font-size: 1rem; }
+.dp-phai-dau button { width: auto; padding-left: 18px; padding-right: 18px; }
+.dp-ds-chuyen { display: grid; gap: 12px; align-items: start; }
+.dp-da-chon { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px 10px;
+  background: var(--nhat); border-radius: 8px; font-size: 0.875rem; }
+.dp-da-chon .nut-lien { width: auto; flex: none; }
+@media (max-width: 899px) {
+  /* Điện thoại: thanh "Đã chọn N đơn" dính trên thanh tab khi cuộn xuống chuyến. */
+  .dp-da-chon { position: fixed; left: 12px; right: 12px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 15; box-shadow: 0 4px 14px rgba(15, 29, 69, .15); background: var(--the); border: 1px solid var(--vien); }
+}
+@media (min-width: 900px) {
+  .dp-luoi { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+  .dp-trai { position: sticky; top: 76px; max-height: calc(100dvh - 92px); display: flex; flex-direction: column; }
+  .dp-trai .dp-ds-cho { overflow-y: auto; flex: 1; min-height: 0; }
+}
+@media (min-width: 1280px) { .dp-ds-chuyen { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); } }
+@media (max-width: 899px) { .dp.co-chon { padding-bottom: 72px; } }
+@media (min-width: 900px) { .dp > .the:first-child .hang-nut button { flex: none; width: auto; padding-left: 22px; padding-right: 22px; } }

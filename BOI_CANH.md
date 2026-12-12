@@ -1020,3 +1020,10 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
   - Bảng `.bang-ton`: cột số không xuống dòng (tên khách hết vỡ 6 dòng); dòng bấm được tô màu nhấn. (Trừ `sq-bang`.)
   - Sổ quỹ: "Tổng chi" hết hiện "−0đ".
   - Số điện thoại bấm gọi: vùng chạm cao hơn.
+
+## 12/12/2026 — Điều phối 2 cột
+- Máy tính (≥900px): trái = "Đơn chờ gán xe" (dính khi cuộn, danh sách tự cuộn trong khung), phải = "Chuyến trong ngày (N)" + nút "+ Tạo chuyến"; ≥1280px các chuyến xếp 2 cột. Nút Hôm nay / Ngày mai gọn.
+- Chuyến còn gán được (LapKeHoach) lên đầu, giữ thứ tự cũ trong nhóm.
+- Thanh "Đã chọn N đơn — bấm Gán … · Bỏ chọn"; trên điện thoại dính trên thanh tab khi cuộn xuống các chuyến.
+- Nút "Gán … vào chuyến này" ẩn khi không còn đơn chờ.
+- Điện thoại vẫn một cột như cũ.
