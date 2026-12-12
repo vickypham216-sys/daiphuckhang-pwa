@@ -57,7 +57,7 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
           <div className="o-so-mot"><span>Đang nợ NCC</span><strong>{du ? tien(tongNo) : '—'}</strong></div>
           <div className="o-so-mot"><span>Nợ vỏ NCC</span><strong>{du ? dinhDangSo(Object.values(vo).reduce((a, b) => a + b, 0)) + ' vỏ' : '—'}</strong></div>
         </div>
-        <p className="ghi-chu">Còn nợ = nợ đầu kỳ + tiền hàng các phiếu nhập + tiền vỏ đã quy đổi − đã trả (lúc nhập + trả sau). Âm = mình trả dư. Nợ vỏ dương = mình thiếu vỏ NCC; âm = trả dư vỏ.{laAdmin && ' Bấm một nhà cung cấp để ghi trả tiền hoặc khai nợ đầu kỳ.'}</p>
+        <details className="hd-gon"><summary>ⓘ Cách tính công nợ NCC</summary><p className="ghi-chu">Còn nợ = nợ đầu kỳ + tiền hàng các phiếu nhập + tiền vỏ đã quy đổi − đã trả (lúc nhập + trả sau). Âm = mình trả dư. Nợ vỏ dương = mình thiếu vỏ NCC; âm = trả dư vỏ.{laAdmin && ' Bấm một nhà cung cấp để ghi trả tiền hoặc khai nợ đầu kỳ.'}</p></details>
         {thieuGia > 0 && <p className="canh-bao">⚠ {thieuGia} phiếu nhập chưa có giá — tiền hàng của các phiếu đó chưa tính vào nợ (nợ đang thấp hơn thật). Sửa phiếu, điền giá nhập.</p>}
         <div className="tk-dem"><span /><button className="nut-vien" disabled={hien.length === 0} onClick={xuat}>⤓ Xuất Excel</button></div>
         {!du ? <p>Đang tải…</p> : (

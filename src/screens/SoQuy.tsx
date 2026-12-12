@@ -80,7 +80,7 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
         <div className="tk-o sq-bon">
           <div className="o-so-mot"><span>Quỹ đầu kỳ</span><strong>{du ? tien(sk.dauKy) : '—'}</strong></div>
           <div className="o-so-mot"><span>Tổng thu</span><strong className="sq-thu">{du ? '+' + tien(sk.thu) : '—'}</strong></div>
-          <div className="o-so-mot"><span>Tổng chi</span><strong className="sq-chi">{du ? '−' + tien(sk.chi) : '—'}</strong></div>
+          <div className="o-so-mot"><span>Tổng chi</span><strong className="sq-chi">{du ? (sk.chi ? '−' : '') + tien(sk.chi) : '—'}</strong></div>
           <div className="o-so-mot sq-ton"><span>Tồn quỹ</span><strong className={sk.cuoiKy < 0 ? 'sq-chi' : ''}>{du ? tien(sk.cuoiKy) : '—'}</strong></div>
         </div>
         <p className="ghi-chu">{hienNgay(k.tu < dk.TuNgay ? dk.TuNgay : k.tu)} → {hienNgay(k.den)} · {quy === 'tatca' ? 'cả hai quỹ' : TEN_QUY[quy].toLowerCase()}.
@@ -196,7 +196,7 @@ function KiemQuy({ laAdmin, uid, tenToi, theoSo, daKhai, ds, xong }: {
   return (
     <section className="the the-rong">
       <h2>Kiểm quỹ</h2>
-      <p className="ghi-chu">Đếm tiền thật trong két, xem số dư tài khoản trên app ngân hàng, rồi nhập vào đây. Chênh lệch tự thành một dòng thu (thừa) / chi (thiếu) trong sổ — không gán đè số dư.</p>
+      <details className="hd-gon"><summary>ⓘ Cách kiểm quỹ</summary><p className="ghi-chu">Đếm tiền thật trong két, xem số dư tài khoản trên app ngân hàng, rồi nhập vào đây. Chênh lệch tự thành một dòng thu (thừa) / chi (thiếu) trong sổ — không gán đè số dư.</p></details>
       {laAdmin && !mo && <button disabled={!daKhai} onClick={() => setMo(true)}>{daKhai ? '+ Kiểm quỹ' : 'Khai số dư đầu kỳ trước khi kiểm quỹ'}</button>}
       {mo && (
         <div className="form-dm">

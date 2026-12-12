@@ -81,7 +81,7 @@ export default function PhanQuyen() {
       {(loi || mau.loi || nd.loi) && <p className="loi">{loi || mau.loi || nd.loi}</p>}
       <section className="the the-rong">
         <h2>Theo vai trò</h2>
-        <p className="ghi-chu">Mẫu quyền cho cả vai trò. Người nào có <b>quyền riêng</b> thì theo quyền riêng, không theo mẫu này. Admin luôn đủ quyền. Chỉ Admin mới làm được: Nhân viên, Phân quyền, Nhật ký thay đổi, Tài khoản nhận tiền, Số dư đầu kỳ sổ quỹ.</p>
+        <details className="hd-gon"><summary>ⓘ Quyền hoạt động thế nào?</summary><p className="ghi-chu">Mẫu quyền cho cả vai trò. Người nào có <b>quyền riêng</b> thì theo quyền riêng, không theo mẫu này. Admin luôn đủ quyền. Chỉ Admin mới làm được: Nhân viên, Phân quyền, Nhật ký thay đổi, Tài khoản nhận tiền, Số dư đầu kỳ sổ quỹ.</p></details>
         <div className="dai-chip" role="tablist" aria-label="Vai trò">
           {VAI_TRO_GIAO_DUOC.map((v) => (
             <button key={v} role="tab" aria-selected={vt === v} className={vt === v ? 'chip dang-chon' : 'chip'} onClick={() => { setVt(v); setDsVt(null) }}>{TEN_VAI_TRO[v] ?? v}</button>

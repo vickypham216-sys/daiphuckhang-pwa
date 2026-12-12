@@ -177,7 +177,8 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
           ))}
         </tbody>
       </table>
-      <p className="ghi-chu">Số được cộng khi thủ kho chốt chuyến. Nợ vỏ âm = công ty đang giữ dư vỏ của khách. Bấm vào một dòng để thu nợ khách đó.</p>
+      {co('thuno') && coNo.length > 0 && <p className="ghi-chu">Bấm vào một khách để thu nợ.</p>}
+      <details className="hd-gon"><summary>ⓘ Cách tính nợ khách</summary><p className="ghi-chu">Số được cộng khi thủ kho chốt chuyến. Nợ vỏ âm = công ty đang giữ dư vỏ của khách.</p></details>
     </section>
   )
 }

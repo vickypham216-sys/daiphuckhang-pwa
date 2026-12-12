@@ -24,6 +24,7 @@ export default function HangHoa() {
   const [tim, setTim] = useState('')
   const [locTon, setLocTon] = useState<LocTon>('tatca')
   const [trangThai, setTrangThai] = useState<'dangban' | 'ngung' | 'tatca'>('dangban')
+  const [moLoc, setMoLoc] = useState(false) // điện thoại: bộ lọc thu gọn
   const [tu] = useState(() => ngayVN(-SO_NGAY_TB))
 
   const { ds: spRaw, loi } = useNghe<SP>(() => collection(db, 'SanPham'), [])
@@ -69,8 +70,11 @@ export default function HangHoa() {
             <span className="an-chu">Tìm hàng</span>
             <input type="search" placeholder="Theo tên, đơn vị" value={tim} onChange={(e) => setTim(e.target.value)} />
           </label>
+          <button type="button" className="nut-vien hh-nut-loc" aria-expanded={moLoc} onClick={() => setMoLoc(!moLoc)}>
+            Bộ lọc{locTon !== 'tatca' || trangThai !== 'dangban' ? ' •' : ''}
+          </button>
         </section>
-        <section className="the the-rong">
+        <section className={'the the-rong hh-loc-phu' + (moLoc ? ' mo' : '')}>
           <h3>Tồn kho</h3>
           {LOC_TON.map(([m, ten]) => (
             <label key={m} className="hh-chon">
@@ -79,7 +83,7 @@ export default function HangHoa() {
             </label>
           ))}
         </section>
-        <section className="the the-rong">
+        <section className={'the the-rong hh-loc-phu' + (moLoc ? ' mo' : '')}>
           <h3>Trạng thái hàng</h3>
           {([['dangban', 'Đang kinh doanh'], ['ngung', 'Ngừng kinh doanh'], ['tatca', 'Tất cả']] as const).map(([m, ten]) => (
             <label key={m} className="hh-chon">
