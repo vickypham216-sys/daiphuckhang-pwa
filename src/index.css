@@ -1254,3 +1254,40 @@ button.app-thuong-hieu:hover { filter: none; }
 }
 @media (min-width: 900px) and (max-width: 959px) { .fd-nut { bottom: 8px; } }
 .man-fd { max-width: 1240px; }
+
+/* Rà soát UX (12/12/2026) — khung trang thống nhất.
+   .man lồng trong .man (Kế toán → Sổ quỹ, Nợ NCC, Tất toán vỏ…): margin auto trong
+   lưới làm thẻ co lại theo nội dung (Nợ NCC chỉ rộng 360px) → giãn hết cột. */
+.man .man { margin: 0; max-width: none; width: 100%; }
+/* Máy tính: màn hẹp canh TRÁI cùng mép tiêu đề và các màn rộng (trước: canh giữa
+   720px, lệch với tiêu đề); rộng 960px cho bảng đỡ chật. */
+@media (min-width: 900px) {
+  .man:not(.man-rong) { max-width: 960px; margin-left: max(0px, calc((100% - 1440px) / 2)); margin-right: 0; }
+}
+/* Hàng hóa trên điện thoại: bộ lọc thu sau nút "Bộ lọc" — trước chiếm cả màn đầu. */
+.hh-nut-loc { display: none; }
+@media (max-width: 899px) {
+  .hh-loc .the:first-child { display: flex; gap: 8px; align-items: center; }
+  .hh-loc .the:first-child .hh-tim { flex: 1; }
+  .hh-nut-loc { display: inline-flex; width: auto; flex: none; min-height: 44px; padding: 6px 14px; }
+  .hh-loc .hh-loc-phu:not(.mo) { display: none; }
+}
+/* Hướng dẫn dài thu gọn (12/12/2026): một dòng "ⓘ …", bấm mới mở. */
+.hd-gon { margin: 0; }
+.hd-gon > summary { cursor: pointer; width: fit-content; min-height: 32px; display: flex; align-items: center; color: var(--chinh); font-size: 0.85rem; font-weight: 600; list-style: none; }
+.hd-gon > summary::-webkit-details-marker { display: none; }
+.hd-gon[open] > summary { margin-bottom: 4px; }
+.hd-gon > .ghi-chu { margin: 0; padding: 8px 10px; background: var(--nhat); border-radius: 8px; }
+/* Bảng số (Công nợ khách, Tất toán vỏ…): cột số không xuống dòng → tên khách
+   có chỗ, không vỡ 6 dòng trên điện thoại. Dòng bấm được có màu chữ nhấn. */
+.bang-ton:not(.sq-bang) td:not(:first-child):not([colspan]) { white-space: nowrap; }
+/* Số điện thoại bấm gọi: vùng chạm cao hơn (trước 17px). */
+main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
+.bang-ton tr.bam-duoc { cursor: pointer; }
+.bang-ton tr.bam-duoc td:first-child { color: var(--chinh); font-weight: 600; }
+.bang-ton tr.bam-duoc:hover td { background: var(--nhat); }
+/* Máy tính: nút chính đứng riêng ("+ Thêm sản phẩm", "+ Nhập hàng"…) không kéo
+   dài cả trang — rộng theo chữ, canh trái. Điện thoại giữ nút rộng dễ bấm. */
+@media (min-width: 900px) {
+  .man > button { width: auto; justify-self: start; padding-left: 22px; padding-right: 22px; }
+}

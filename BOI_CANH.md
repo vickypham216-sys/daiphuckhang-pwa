@@ -1010,3 +1010,13 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - Ô "Tìm chức năng…" (không dấu cũng tìm được) + nút ✕; kết quả hiện kèm mô tả.
 - `MucMenu.icon` cho từng mục; icon mới `soat`, `banhlai`, `khachbc`. Mục trùng màn (cùng man + con) chỉ hiện một lần trên điện thoại.
 - Menu ngang máy tính không đổi.
+
+## 12/12/2026 — Rà soát UX/UI toàn bộ màn
+- Rà tự động 28 màn (admin) ở 390px và 1440px + màn tài xế: không tràn ngang, không lỗi JS. Sửa:
+  - **Khung trang máy tính**: `.man` lồng `.man` (Kế toán → Sổ quỹ, Nợ NCC, Tất toán vỏ) bị co theo nội dung (Nợ NCC rộng 360px) → giãn hết cột. Màn hẹp canh trái cùng mép tiêu đề, rộng 960px (trước canh giữa 720px, lệch tiêu đề).
+  - Nút chính đứng riêng (`.man > button`: + Thêm…, + Nhập hàng, + Tạo chuyến) trên máy tính rộng theo chữ, canh trái.
+  - **Hàng hóa điện thoại**: bộ lọc thu sau nút "Bộ lọc" (có • khi đang lọc).
+  - 7 đoạn hướng dẫn dài → `<details class="hd-gon">` "ⓘ …" bấm mới mở (Nợ NCC, Nợ khách, Nhật ký, Phân quyền, Kiểm quỹ, Tất toán vỏ, Xuất kho). Gợi ý "Bấm vào một khách để thu nợ" vẫn hiện.
+  - Bảng `.bang-ton`: cột số không xuống dòng (tên khách hết vỡ 6 dòng); dòng bấm được tô màu nhấn. (Trừ `sq-bang`.)
+  - Sổ quỹ: "Tổng chi" hết hiện "−0đ".
+  - Số điện thoại bấm gọi: vùng chạm cao hơn.

@@ -159,7 +159,7 @@ export default function XuatKho({ sanPham, ton }: { sanPham: CoId<BanGhi>[]; ton
           <input type="date" value={ngay} onChange={(e) => e.target.value && setNgay(e.target.value)} aria-label="Chọn ngày" />
         </div>
         {loi && <p className="loi">{loi}</p>}
-        <p className="ghi-chu">Không cần xuất kho trước nữa: tài xế bấm <b>Giao</b> là máy chủ tự trừ kho theo đơn. Kho chỉ <b>đếm và chốt</b> khi xe về (số đếm sẽ chỉnh lại phiếu xuất). Xuất kho tay vẫn dùng được nếu muốn kiểm hàng lên xe.</p>
+        <details className="hd-gon"><summary>ⓘ Quy trình xuất kho hiện tại</summary><p className="ghi-chu">Không cần xuất kho trước nữa: tài xế bấm <b>Giao</b> là máy chủ tự trừ kho theo đơn. Kho chỉ <b>đếm và chốt</b> khi xe về (số đếm sẽ chỉnh lại phiếu xuất). Xuất kho tay vẫn dùng được nếu muốn kiểm hàng lên xe.</p></details>
         {chuyen && ds.length === 0 && <p className="ghi-chu">Chưa có chuyến nào. Điều phối tạo chuyến trước.</p>}
       </section>
       {tin && <p className="tin-tot" role="status">{tin}</p>}
