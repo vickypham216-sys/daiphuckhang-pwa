@@ -1050,3 +1050,9 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - firestore.rules: DonHang Moi→Moi cần `suadon`, Moi→Huy cần `huydon` (Admin huỷ đơn kẹt xe giữ nguyên). KhachHang: create `khach`; update = `suakhach` (không đổi TrangThai) hoặc `ngungkhach` (chỉ đổi TrangThai).
 - App: nút Sửa đơn / Huỷ đơn / Huỷ nhiều / + Đặt hàng / Sao chép theo từng quyền; menu Đặt hàng mở khi có một trong 3 quyền đơn, Danh sách khách khi có một trong 3 quyền khách; DanhMuc có `duocSuaGhi`, `duocNgung`.
 - Đã thử trên emulator: 5 bộ quyền × 5 thao tác ghi đều đúng luật; giao diện đúng với các tổ hợp.
+
+## 14/12/2026 — Chuông "đơn bị huỷ" cho Admin
+- Vicky: huỷ đơn thì báo Admin. App chưa có push (cần cấu hình FCM trên Google Cloud) → làm chuông trong app: `src/components/ChuongHuy.tsx`, chỉ Admin thấy, cạnh nút Bán hàng.
+- Đếm đơn `TrangThai == 'Huy'` do NGƯỜI KHÁC huỷ (`SuaBoi != uid`) trong 7 ngày, `SuaLuc` sau mốc đã xem. Bấm chuông → danh sách (mã, khách, tiền, ai huỷ, lúc nào, ngày giao, lý do), đơn mới tô đỏ; "Đánh dấu đã xem" ghi `DaXem/{uid}.HuyDon = serverTimestamp` (đồng bộ mọi máy của Admin đó).
+- Rules: `DaXem/{uid}` chỉ Admin đọc/ghi doc của chính mình, chỉ trường `HuyDon = request.time`.
+- Chưa có: báo khi app đang đóng (push / Zalo).
