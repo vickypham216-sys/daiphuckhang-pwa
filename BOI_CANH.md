@@ -1041,3 +1041,12 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - Nháp chỉ nằm trên máy đó (không đồng bộ điện thoại ↔ máy tính).
 - `ThemSpNhanh`: người có quyền `sanpham` thêm sản phẩm mới ngay trong ô tìm hàng ("+ Thêm sản phẩm mới “…”" hoặc link dưới ô tìm) → popup FormBanGhi(SAN_PHAM) → lưu xong tự thêm vào đơn.
 - Không làm "mở cửa sổ mới": app không có đường dẫn riêng từng mục; nháp tự lưu giải quyết đúng vấn đề mất dữ liệu.
+
+## 14/12/2026 — Tách quyền sửa / huỷ đơn, sửa / ngưng khách
+- Vicky: trong phân quyền, đơn hàng và khách hàng phải tách riêng quyền sửa, quyền huỷ/xoá.
+- Mã quyền mới (`quyenLogic.ts` NHOM_QUYEN): `donhang` = Lên đơn (tạo, sao chép) · `suadon` = Sửa đơn · `huydon` = Huỷ đơn · `khach` = Thêm khách · `suakhach` = Sửa khách · `ngungkhach` = Ngưng / dùng lại khách (khách không xoá được, chỉ ngưng).
+- Mặc định Điều phối + Sales có đủ 6 → không ai đổi quyền khi deploy.
+- Tương thích ngược: mảng quyền đã lưu TRƯỚC ngày tách (NguoiDung.Quyen / VaiTro.Quyen, không có dấu `tachquyen`) mà có `donhang` thì hiểu là có cả `suadon`, `huydon`; có `khach` thì có cả `suakhach`, `ngungkhach` (`moRongCu`, firestore.rules `coTrong`). Lưu lại ở màn Phân quyền → `chuanQuyen` thêm dấu `tachquyen`, từ đó tick sao hiểu vậy.
+- firestore.rules: DonHang Moi→Moi cần `suadon`, Moi→Huy cần `huydon` (Admin huỷ đơn kẹt xe giữ nguyên). KhachHang: create `khach`; update = `suakhach` (không đổi TrangThai) hoặc `ngungkhach` (chỉ đổi TrangThai).
+- App: nút Sửa đơn / Huỷ đơn / Huỷ nhiều / + Đặt hàng / Sao chép theo từng quyền; menu Đặt hàng mở khi có một trong 3 quyền đơn, Danh sách khách khi có một trong 3 quyền khách; DanhMuc có `duocSuaGhi`, `duocNgung`.
+- Đã thử trên emulator: 5 bộ quyền × 5 thao tác ghi đều đúng luật; giao diện đúng với các tổ hợp.

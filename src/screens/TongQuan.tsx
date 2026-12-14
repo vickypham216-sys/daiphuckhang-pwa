@@ -74,7 +74,7 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const xemTien = co('ketoan')
   const xemDieuPhoi = co('dieuphoi')
   const xemKho = co('nhaphang') || co('xuatkho')
-  const xemDon = co('donhang')
+  const xemDon = co('donhang') || co('suadon') || co('huydon')
   const docDoiSoat = co('kho') || co('dieuphoi')
 
   const { ds: pg } = useNghe<PG>(() => query(collection(db, 'PhieuGiao'), where('Ngay', '==', homNay)), [homNay])

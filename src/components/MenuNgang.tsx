@@ -33,7 +33,7 @@ export const NHOM_MENU: NhomMenu[] = [
   ] },
   { ten: 'Đơn hàng', cot: [
     { ten: 'Đơn hàng', muc: [
-      { ten: 'Đặt hàng', mo: 'Lên đơn, sửa, hủy đơn', man: 'donhang', icon: 'donhang', q: ['donhang'] },
+      { ten: 'Đặt hàng', mo: 'Lên đơn, sửa, hủy đơn', man: 'donhang', icon: 'donhang', q: ['donhang', 'suadon', 'huydon'] },
       { ten: 'Hóa đơn', mo: 'Phiếu giao, đối chiếu đơn, xuất Excel', man: 'baocao', con: 'hd', icon: 'hoadon', q: ['baocao'] },
       { ten: 'Soát giảm giá', mo: 'Tài xế giảm giá, giao thiếu', man: 'ketoan', con: 'soat', icon: 'soat', q: ['ketoan'] },
     ] },
@@ -45,7 +45,7 @@ export const NHOM_MENU: NhomMenu[] = [
   ] },
   { ten: 'Khách hàng', cot: [
     { ten: 'Khách hàng', muc: [
-      { ten: 'Danh sách khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', man: 'khach', icon: 'khach', q: ['khach'] },
+      { ten: 'Danh sách khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', man: 'khach', icon: 'khach', q: ['khach', 'suakhach', 'ngungkhach'] },
       { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', man: 'baocao', con: 'khach', icon: 'khachbc', q: ['baocao'] },
     ] },
     { ten: 'Công nợ', muc: [

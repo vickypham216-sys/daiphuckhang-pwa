@@ -6,7 +6,7 @@ import { db } from '../lib/firebase'
 import { useNghe } from '../lib/nghe'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { auth } from '../lib/auth'
-import { MAC_DINH, NHOM_QUYEN, VAI_TRO_GIAO_DUOC, chuanQuyen, thayDoiQuyen, tinhQuyen } from '../../functions/src/quyenLogic'
+import { MAC_DINH, NHOM_QUYEN, VAI_TRO_GIAO_DUOC, chuanQuyen, moRongCu, thayDoiQuyen, tinhQuyen } from '../../functions/src/quyenLogic'
 import { TEN_VAI_TRO, type NguoiDung } from '../types'
 
 type Vt = (typeof VAI_TRO_GIAO_DUOC)[number]
@@ -45,7 +45,7 @@ export default function PhanQuyen() {
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
   const mauCua = (vt: string) => (mau.ds ?? []).find((m) => m.id === vt)?.Quyen
-  const quyenVt = (vt: Vt) => { const m = mauCua(vt); return Array.isArray(m) ? m : MAC_DINH[vt] }
+  const quyenVt = (vt: Vt) => { const m = mauCua(vt); return Array.isArray(m) ? moRongCu(m) : MAC_DINH[vt] }
 
   const [vt, setVt] = useState<Vt>('KeToan')
   const [dsVt, setDsVt] = useState<Set<string> | null>(null)
