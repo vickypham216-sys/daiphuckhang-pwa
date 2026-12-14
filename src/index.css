@@ -1337,3 +1337,13 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
   .tk-dem .ghi-chu { font-size: 0.8rem; }
   .tk-nut-excel { flex: none; width: auto; min-height: 40px; padding: 6px 12px; font-size: 0.85rem; }
 }
+
+/* Nháp đơn (14/12/2026). */
+.fd-nhap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 10px; padding: 8px 12px;
+  background: var(--vang-nen); color: var(--vang-chu); border-radius: var(--bo-o); font-size: 0.875rem; }
+.fd-nhap .nut-lien { width: auto; flex: none; }
+.fd-tu-luu { display: block; margin-top: 6px; font-size: 0.75rem; }
+.fd-them-sp { display: block; width: auto; margin: 6px 0 0; padding-left: 2px; text-align: left; font-size: 0.85rem; }
+.dh-nhap-do { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; padding: 8px 12px;
+  background: var(--vang-nen); color: var(--vang-chu); border-radius: var(--bo-o); font-weight: 600; font-size: 0.9rem; }
+.dh-nhap-do button { width: auto; flex: none; min-height: 38px; padding: 6px 16px; }

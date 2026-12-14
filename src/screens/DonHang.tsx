@@ -1,6 +1,6 @@
 // Màn Đơn hàng — Sales (và Admin, Điều phối) nhập đơn cho ngày giao.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { collection, doc, setDoc, increment, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore'
+import { addDoc, collection, doc, setDoc, increment, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { db } from '../lib/firebase'
 import { goi } from '../lib/goiMayChu'
@@ -18,7 +18,8 @@ import {
   type DongDon,
 } from '../lib/donHang'
 import { FormBanGhi, boDau, taoKhach, type BanGhi } from './DanhMuc'
-import { KHACH_HANG } from './cauHinhDanhMuc'
+import { KHACH_HANG, SAN_PHAM } from './cauHinhDanhMuc'
+import { coNoiDung, docNhap, ghiNhap, xoaNhap } from '../lib/nhapDon'
 import { useQuyen } from '../lib/quyen'
 import { luaChonXe, type Chuyen } from '../lib/dieuPhoi'
 import { ganDonVaoChuyen } from '../lib/ganDon'
@@ -118,8 +119,35 @@ export function khopTen(ten: string, tim: string) {
   return boDau(tim).split(/\s+/).filter(Boolean).every((w) => t.includes(w))
 }
 
-function ChonSanPham({ ds, them, coTheBan }: { ds: CoId<BanGhi>[]; them: (id: string) => void; coTheBan?: (id: string) => number }) {
+/** Popup "Thêm sản phẩm" ngay trong form đơn (14/12/2026) — không phải rời đơn sang Danh mục. */
+function ThemSpNhanh({ tenDau, tatCa, uid, xong, dong }: { tenDau: string; tatCa: CoId<BanGhi>[]; uid: string; xong: (id: string) => void; dong: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && dong()
+    document.addEventListener('keydown', k)
+    return () => document.removeEventListener('keydown', k)
+  }, [dong])
+  return (
+    <div className="hop-nen" onMouseDown={(e) => e.target === e.currentTarget && dong()}>
+      <div className="hop" role="dialog" aria-modal="true" aria-labelledby="tsp-tieu-de">
+        <div className="hop-dau">
+          <h2 id="tsp-tieu-de">Thêm sản phẩm</h2>
+          <button type="button" className="hop-dong" aria-label="Đóng" onClick={dong}>✕</button>
+        </div>
+        <FormBanGhi ch={SAN_PHAM} dau={{ ...(SAN_PHAM.macDinh ?? {}), Ten: tenDau }} tatCa={tatCa} nutLuu="Lưu và thêm vào đơn" huy={dong}
+          luu={async (du) => {
+            const ref = await addDoc(collection(db, 'SanPham'), { ...du, TrangThai: 'Active', TaoLuc: serverTimestamp(), TaoBoi: uid })
+            xong(ref.id)
+          }} />
+      </div>
+    </div>
+  )
+}
+
+function ChonSanPham({ ds, tatCa, them, coTheBan, uid, duocThem }: {
+  ds: CoId<BanGhi>[]; tatCa: CoId<BanGhi>[]; them: (id: string) => void; coTheBan?: (id: string) => number; uid: string; duocThem: boolean
+}) {
   const [tim, setTim] = useState('')
+  const [moThem, setMoThem] = useState(false)
   const q = tim.trim()
   const kq = q ? ds.filter((s) => khopTen(String(s.Ten), q)).slice(0, 8) : []
   function chon(id: string) {
@@ -155,9 +183,19 @@ function ChonSanPham({ ds, them, coTheBan }: { ds: CoId<BanGhi>[]; them: (id: st
               </button>
             </li>
           ))}
-          {kq.length === 0 && <li className="ghi-chu">Không thấy sản phẩm (hoặc đã có trong đơn).</li>}
+          {kq.length === 0 && !duocThem && <li className="ghi-chu">Không thấy sản phẩm (hoặc đã có trong đơn). Nhờ người có quyền Sản phẩm thêm.</li>}
+          {duocThem && (
+            <li className="goi-y-them">
+              <button type="button" onClick={() => setMoThem(true)}>
+                <strong>+ Thêm sản phẩm mới “{q}”</strong>
+                <small>{kq.length === 0 ? 'Chưa có mã hàng này — tạo mới và thêm luôn vào đơn' : 'Không phải các hàng trên? Tạo mới'}</small>
+              </button>
+            </li>
+          )}
         </ul>
       )}
+      {duocThem && !q && <button type="button" className="nut-lien fd-them-sp" onClick={() => setMoThem(true)}>+ Sản phẩm mới chưa có trong danh mục</button>}
+      {moThem && <ThemSpNhanh tenDau={q} tatCa={tatCa} uid={uid} dong={() => setMoThem(false)} xong={(id) => { setMoThem(false); setTim(''); them(id) }} />}
     </div>
   )
 }
@@ -178,30 +216,50 @@ interface FormProps {
   /** `tiep` = tạo xong mở ngay form đơn mới. */
   xong: (tin: string, tiep?: boolean) => void
   huy: () => void
+  /** Đóng form nhưng GIỮ nháp (nút "Lưu tạm" / ✕). */
+  luuTam?: () => void
+  /** Bỏ nháp đang khôi phục, mở form trống. */
+  lamLai?: () => void
 }
 
-function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTruoc, xong, huy }: FormProps) {
+function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTruoc, xong, huy, luuTam, lamLai }: FormProps) {
   const laSua = !!dau && !saoChep
+  // Đơn MỚI (không sửa, không chép): tiếp tục nháp đã lưu trên máy nếu có.
+  const coNhap = !dau
+  const [nhap] = useState(() => (coNhap ? docNhap(uid) : null))
   const homNay = ngayVN()
   const { co } = useQuyen()
   const [kh, setKh] = useState<{ id: string; Ten: string; DiaChi: string; SoDienThoai: string | null; GhiChu: string | null } | null>(
-    dau ? { id: dau.KhachHangId, Ten: dau.TenKhach, DiaChi: dau.DiaChi, SoDienThoai: dau.SoDienThoai, GhiChu: dau.GhiChuKhach } : null,
+    dau ? { id: dau.KhachHangId, Ten: dau.TenKhach, DiaChi: dau.DiaChi, SoDienThoai: dau.SoDienThoai, GhiChu: dau.GhiChuKhach } : nhap?.kh ?? null,
   )
-  const [ngay, setNgay] = useState(dau && !saoChep ? dau.NgayGiao : ngayVN(1))
+  const [ngay, setNgay] = useState(dau && !saoChep ? dau.NgayGiao : nhap && nhap.ngay >= homNay ? nhap.ngay : ngayVN(1))
   // Số lượng + giá theo sản phẩm. Giá điền sẵn giá mặc định, sửa được.
   const [sl, setSl] = useState<Record<string, string>>(() =>
-    Object.fromEntries((dau?.Dong ?? []).map((d) => [d.SanPhamId, String(d.SoLuong)])),
+    nhap ? nhap.sl : Object.fromEntries((dau?.Dong ?? []).map((d) => [d.SanPhamId, String(d.SoLuong)])),
   )
   const [gia, setGia] = useState<Record<string, number>>(() =>
-    Object.fromEntries((dau?.Dong ?? []).map((d) => [d.SanPhamId, d.DonGia])),
+    nhap ? nhap.gia : Object.fromEntries((dau?.Dong ?? []).map((d) => [d.SanPhamId, d.DonGia])),
   )
   // Thứ tự sản phẩm đã thêm vào đơn (theo lúc thêm).
-  const [daChon, setDaChon] = useState<string[]>(() => (dau?.Dong ?? []).map((d) => d.SanPhamId))
+  const [daChon, setDaChon] = useState<string[]>(() => nhap ? nhap.daChon : (dau?.Dong ?? []).map((d) => d.SanPhamId))
   const [oSlMoi, setOSlMoi] = useState<string | null>(null)
-  const [ghiChu, setGhiChu] = useState(dau?.GhiChu ?? '')
-  const [pttt, setPttt] = useState<PTTT | ''>(dau?.ThanhToanDuKien ?? '')
+  const [ghiChu, setGhiChu] = useState(dau?.GhiChu ?? nhap?.ghiChu ?? '')
+  const [pttt, setPttt] = useState<PTTT | ''>(dau?.ThanhToanDuKien ?? (nhap?.pttt as PTTT | '' | undefined) ?? '')
   // Xe giao: '' = để điều phối xếp; 'c:<chuyến>' = vào thẳng chuyến; 'x:<xe>' = xe dự kiến.
-  const [xeChon, setXeChon] = useState(dau?.XeDuKien && !saoChep ? `x:${dau.XeDuKien.XeId}` : '')
+  const [xeChon, setXeChon] = useState(dau?.XeDuKien && !saoChep ? `x:${dau.XeDuKien.XeId}` : nhap?.xeChon ?? '')
+  // Tự lưu nháp mỗi lần đổi (chỉ đơn mới). Rỗng → xoá nháp.
+  useEffect(() => {
+    if (!coNhap) return
+    const d = { kh, ngay, sl, gia, daChon, ghiChu, pttt, xeChon, luc: Date.now() }
+    if (coNoiDung(d)) ghiNhap(uid, d)
+    else xoaNhap(uid)
+  }, [coNhap, uid, kh, ngay, sl, gia, daChon, ghiChu, pttt, xeChon])
+  const coGiDo = coNoiDung({ kh, daChon })
+  function huyNhap() {
+    if (coNhap && coGiDo && !confirm('Bỏ đơn đang nhập? (Muốn giữ lại để làm tiếp thì bấm "Lưu tạm".)')) return
+    if (coNhap) xoaNhap(uid)
+    huy()
+  }
   const [chuyen, setChuyen] = useState<CoId<Chuyen>[]>([])
   useEffect(() => {
     if (!duocGan) return
@@ -384,9 +442,15 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
     <section className="the the-rong fd">
       <div className="fd-dau">
         <h2>{laSua ? `Sửa đơn ${dau?.MaDon ?? ''}` : saoChep ? `Đơn mới (chép từ ${dau?.MaDon ?? dau?.TenKhach})` : 'Đơn mới'}</h2>
-        <button type="button" className="nut-chu fd-dong" onClick={huy} disabled={ban} aria-label="Đóng">✕</button>
+        <button type="button" className="nut-chu fd-dong" onClick={coNhap && luuTam ? luuTam : huy} disabled={ban} aria-label={coNhap ? 'Đóng (giữ nháp)' : 'Đóng'} title={coNhap ? 'Đóng — đơn đang nhập được giữ lại' : undefined}>✕</button>
       </div>
       {tinTruoc && <p className="tin-tot" role="status">✔ {tinTruoc}</p>}
+      {nhap && coNoiDung(nhap) && (
+        <p className="fd-nhap" role="status">
+          <span>↺ Đang tiếp tục đơn nhập dở (lưu lúc {new Date(nhap.luc).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} {hienNgay(new Date(nhap.luc + 7 * 3600_000).toISOString().slice(0, 10))}).</span>
+          {lamLai && <button type="button" className="nut-lien" onClick={() => { if (confirm('Bỏ đơn nhập dở và làm đơn mới từ đầu?')) lamLai() }}>Bỏ nháp, làm mới</button>}
+        </p>
+      )}
       <div className="fd-luoi">
         <div className="fd-chinh">
           <div className="fd-khoi">
@@ -428,10 +492,10 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
 
           <div className="fd-khoi bang-sp">
             <h3 className="fd-tieu">Hàng hoá</h3>
-            {sanPham.length === 0 ? (
-              <p className="ghi-chu">Chưa có sản phẩm. Admin thêm ở Danh mục → Sản phẩm.</p>
+            {sanPham.length === 0 && !co('sanpham') ? (
+              <p className="ghi-chu">Chưa có sản phẩm. Nhờ người có quyền Sản phẩm thêm.</p>
             ) : (
-              <ChonSanPham ds={conLai} them={themSp} coTheBan={duocBan} />
+              <ChonSanPham ds={conLai} tatCa={dsSp} them={themSp} coTheBan={duocBan} uid={uid} duocThem={co('sanpham')} />
             )}
             {dsDaChon.length > 0 && (
               <div className="bang-sp-dau">
@@ -533,8 +597,10 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
               {ban ? 'Đang lưu…' : laSua ? 'Lưu thay đổi' : 'Tạo đơn'}
             </button>
             {!laSua && <button className="nut-vien" onClick={() => luu(true)} disabled={ban}>Tạo &amp; lên đơn khác</button>}
-            <button className="nut-chu" onClick={huy} disabled={ban}>Huỷ</button>
+            {coNhap && luuTam && <button className="nut-vien" onClick={luuTam} disabled={ban} title="Đóng form, giữ đơn đang nhập để làm tiếp sau">Lưu tạm</button>}
+            <button className="nut-chu" onClick={huyNhap} disabled={ban}>Huỷ</button>
           </div>
+          {coNhap && <small className="ghi-chu fd-tu-luu">Đơn đang nhập tự lưu trên máy này — sang mục khác rồi quay lại vẫn còn.</small>}
         </aside>
       </div>
     </section>
@@ -880,6 +946,8 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     if (!loi.length) setCheDoHuy(false)
   }
 
+  // Nháp đơn mới còn trên máy (form đã đóng / vừa quay lại từ mục khác).
+  const nhapDo = !form ? docNhap(uid) : null
   if (form)
     return (
       <div className="man man-rong man-fd">
@@ -895,11 +963,14 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
           key={lanForm}
           tinTruoc={form === 'moi' ? tinTiep : null}
           xong={(t, tiep) => {
+            if (form === 'moi') xoaNhap(uid)
             setTin(t)
             setChep(false)
             if (tiep) { setTinTiep(t); setForm('moi'); setLanForm((n) => n + 1) } else { setTinTiep(null); setForm(null) }
           }}
           huy={() => { setForm(null); setChep(false); setTinTiep(null) }}
+          luuTam={() => { setForm(null); setTinTiep(null); setTin('Đã lưu tạm đơn đang nhập — bấm "Tiếp tục" để làm tiếp.') }}
+          lamLai={() => { xoaNhap(uid); setTinTiep(null); setLanForm((n) => n + 1) }}
         />
       </div>
     )
@@ -1076,6 +1147,12 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
         )}
         {moHang && !cheDoHuy && tongSp.size > 0 && <p className="ghi-chu dh2-hang-ds">{[...tongSp].map(([t, n]) => `${t}: ${n}`).join(' · ')}</p>}
         {tin && <p className="tin-tot" role="status">{tin} <button className="nut-chu" onClick={() => setTin(null)} aria-label="Đóng">✕</button></p>}
+        {nhapDo && (
+          <div className="dh-nhap-do" role="status">
+            <span>📝 Đơn đang nhập dở{nhapDo.kh ? `: ${nhapDo.kh.Ten}` : ''} · {nhapDo.daChon.length} mặt hàng</span>
+            <button onClick={() => { setChep(false); setForm('moi'); setTin(null); setTinTiep(null) }}>Tiếp tục</button>
+          </div>
+        )}
         {(loi1 || loi2) && <p className="loi">{loi1 ?? loi2}</p>}
         {!daTai && !(loi1 || loi2) && <p>Đang tải…</p>}
         {daTai && hien.length === 0 && <p className="ghi-chu">Không có đơn nào khớp bộ lọc.</p>}
