@@ -29,8 +29,12 @@ export const NHOM_QUYEN: NhomQuyen[] = [
   {
     ten: "Bán hàng & điều phối",
     quyen: [
-      { ma: "donhang", ten: "Đơn hàng", mo: "lên đơn, sửa, huỷ đơn" },
-      { ma: "khach", ten: "Khách hàng", mo: "thêm, sửa khách" },
+      { ma: "donhang", ten: "Lên đơn", mo: "tạo đơn mới, sao chép đơn" },
+      { ma: "suadon", ten: "Sửa đơn", mo: "sửa đơn chưa gán xe" },
+      { ma: "huydon", ten: "Huỷ đơn", mo: "huỷ đơn chưa gán xe, kèm lý do" },
+      { ma: "khach", ten: "Thêm khách", mo: "thêm khách mới (cả trong form lên đơn)" },
+      { ma: "suakhach", ten: "Sửa khách", mo: "sửa tên, SĐT, địa chỉ, ghi chú" },
+      { ma: "ngungkhach", ten: "Ngưng / dùng lại khách", mo: "khách không xoá được, chỉ ngưng dùng" },
       { ma: "dieuphoi", ten: "Điều phối", mo: "lập chuyến, gán đơn vào xe, chọn tổ xe" },
     ],
   },
@@ -73,12 +77,27 @@ export const MA_QUYEN: string[] = NHOM_QUYEN.flatMap((n) => n.quyen.map((q) => q
 
 /** Bảng mặc định — ĐÚNG quyền trước 07/12/2026. firestore.rules có bản sao (macDinhQuyen). */
 export const MAC_DINH: Record<Exclude<VaiTroNV, "Admin">, string[]> = {
-  DieuPhoi: ["donhang", "khach", "dieuphoi"],
-  Sales: ["donhang", "khach"],
+  DieuPhoi: ["donhang", "suadon", "huydon", "khach", "suakhach", "ngungkhach", "dieuphoi"],
+  Sales: ["donhang", "suadon", "huydon", "khach", "suakhach", "ngungkhach"],
   KeToan: ["kho", "ketoan", "nhantien", "thuno", "baocao"],
   ThuKho: ["kho", "nhaphang", "xuatkho", "baocao"],
   TaiXe: [],
   PhuXe: [],
+}
+
+// TÁCH QUYỀN (14/12/2026, Vicky): "Đơn hàng" → Lên đơn / Sửa đơn / Huỷ đơn;
+// "Khách hàng" → Thêm / Sửa / Ngưng. Mảng quyền đã LƯU TRƯỚC ngày tách (không
+// có DAU_TACH) mà có mã cũ thì được hiểu là có luôn các mã mới — không ai mất
+// quyền khi deploy. Lưu lại ở màn Phân quyền thì mảng có DAU_TACH, từ đó tick
+// sao hiểu vậy. firestore.rules coQuyen() làm đúng y như vậy.
+export const DAU_TACH = "tachquyen"
+export const TACH_TU: Record<string, string[]> = {
+  donhang: ["suadon", "huydon"],
+  khach: ["suakhach", "ngungkhach"],
+}
+export function moRongCu(ds: readonly string[]): string[] {
+  if (ds.includes(DAU_TACH)) return ds.filter((x) => x !== DAU_TACH)
+  return [...ds, ...Object.entries(TACH_TU).flatMap(([cu, moi]) => (ds.includes(cu) ? moi.filter((m) => !ds.includes(m)) : []))]
 }
 
 export const VAI_TRO_GIAO_DUOC = Object.keys(MAC_DINH) as Exclude<VaiTroNV, "Admin">[]
@@ -92,22 +111,23 @@ export type NguonQuyen = "admin" | "rieng" | "vaitro" | "macdinh" | "khong"
 export function tinhQuyen(hoSo: { VaiTro?: unknown; TrangThai?: unknown; Quyen?: unknown } | null | undefined, mauVaiTro: unknown): { ds: Set<string>; nguon: NguonQuyen } {
   if (!hoSo || hoSo.TrangThai === "Inactive") return { ds: new Set(), nguon: "khong" }
   if (hoSo.VaiTro === "Admin") return { ds: new Set(MA_QUYEN), nguon: "admin" }
-  if (Array.isArray(hoSo.Quyen)) return { ds: new Set(hoSo.Quyen.filter((x): x is string => typeof x === "string")), nguon: "rieng" }
-  if (Array.isArray(mauVaiTro)) return { ds: new Set(mauVaiTro.filter((x): x is string => typeof x === "string")), nguon: "vaitro" }
+  if (Array.isArray(hoSo.Quyen)) return { ds: new Set(moRongCu(hoSo.Quyen.filter((x): x is string => typeof x === "string"))), nguon: "rieng" }
+  if (Array.isArray(mauVaiTro)) return { ds: new Set(moRongCu(mauVaiTro.filter((x): x is string => typeof x === "string"))), nguon: "vaitro" }
   const md = MAC_DINH[hoSo.VaiTro as keyof typeof MAC_DINH]
   return md ? { ds: new Set(md), nguon: "macdinh" } : { ds: new Set(), nguon: "khong" }
 }
 
-/** Chuẩn hoá danh sách quyền trước khi lưu: chỉ mã có thật, không trùng, đúng thứ tự bảng. */
+/** Chuẩn hoá danh sách quyền trước khi lưu: chỉ mã có thật, không trùng, đúng thứ tự bảng, + DAU_TACH. */
 export function chuanQuyen(ds: Iterable<string>): string[] {
   const s = new Set(ds)
-  return MA_QUYEN.filter((m) => s.has(m))
+  return [...MA_QUYEN.filter((m) => s.has(m)), DAU_TACH]
 }
 
 export const tenQuyen = (ma: string) => NHOM_QUYEN.flatMap((n) => n.quyen).find((q) => q.ma === ma)?.ten ?? ma
 
 /** Thêm / bỏ quyền → hai dòng nhật ký dễ đọc. */
 export function thayDoiQuyen(cu: readonly string[], moi: readonly string[]): { Truong: string; Cu: string; Moi: string }[] {
+  cu = moRongCu(cu); moi = moRongCu(moi)
   const them = moi.filter((q) => !cu.includes(q)).map(tenQuyen)
   const bo = cu.filter((q) => !moi.includes(q)).map(tenQuyen)
   const kq: { Truong: string; Cu: string; Moi: string }[] = []

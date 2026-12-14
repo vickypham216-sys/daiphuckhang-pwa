@@ -692,7 +692,7 @@ ${d.GhiChu ? `<p><b>Ghi chú:</b> ${thoat(d.GhiChu)}</p>` : ''}<p class="nho">Ng
 /** Chi tiết một đơn kiểu KiotViet (09/12/2026): thông tin giao · bảng hàng đặt/giao · tổng · nút. */
 function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep }: {
   d: CoId<Don>; daTra?: number; giao?: Record<string, number>; sp: Map<string, SPGia>; kh?: BanGhi
-  sua: () => void; huy?: () => void; saoChep: () => void
+  sua?: () => void; huy?: () => void; saoChep?: () => void
 }) {
   const dong = dongChiTiet(d, sp, giao)
   const tongSL = dong.reduce((s, r) => s + r.x.SoLuong, 0)
@@ -761,11 +761,11 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep }: {
       <div className="ctd-nut">
         <div>
           {huy && <button className="nut-vien nut-nguy-vien" onClick={huy}>Huỷ đơn</button>}
-          <button className="nut-vien" onClick={saoChep}>Sao chép</button>
+          {saoChep && <button className="nut-vien" onClick={saoChep}>Sao chép</button>}
           <button className="nut-vien" onClick={xuat}>Xuất file</button>
         </div>
         <div>
-          {d.TrangThai === 'Moi' && <button onClick={sua}>Sửa đơn</button>}
+          {d.TrangThai === 'Moi' && sua && <button onClick={sua}>Sửa đơn</button>}
           <button className="nut-vien" onClick={() => inDon(d, sp, kh)}>In</button>
         </div>
       </div>
@@ -836,7 +836,8 @@ function docCot(): string[] {
 
 export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi: string; duocGan: boolean }) {
   const homNay = ngayVN()
-  const { laAdmin } = useQuyen()
+  const { laAdmin, co } = useQuyen()
+  const coTao = co('donhang'), coSua = co('suadon'), coHuy = co('huydon')
   const [ky, setKy] = useState<KyDon>('gan')
   const [tuChon, setTuChon] = useState(homNay)
   const [denChon, setDenChon] = useState(ngayVN(1))
@@ -978,7 +979,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   // Đơn đã gán xe kẹt (ngày giao đã qua, chưa có phiếu giao): chỉ Admin huỷ được — rules kiểm lại chuyến.
   const coPhieu = new Set((phieu ?? []).map((p) => p.DonId).filter(Boolean))
   const ketXe = (d: CoId<Don>) => d.TrangThai === 'DaGan' && d.NgayGiao < homNay && !coPhieu.has(d.id)
-  const huyDuoc = (d: CoId<Don>) => d.TrangThai === 'Moi' || (laAdmin && ketXe(d))
+  const huyDuoc = (d: CoId<Don>) => (d.TrangThai === 'Moi' && coHuy) || (laAdmin && ketXe(d))
   const dangChon = hien.filter((d) => chon.has(d.id) && huyDuoc(d))
   const choChon = hien.filter(huyDuoc)
   const chonHet = choChon.length > 0 && choChon.every((d) => chon.has(d.id))
@@ -995,7 +996,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     ? <span className="nhan-tt tt-KhongGiao">Quá hạn · {TEN_TRANG_THAI_DON[d.TrangThai]}</span>
     : <span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span>
   const chiTiet = (d: DongDS) => <ChiTietDon d={d} daTra={daTra[d.id]} giao={giao[d.id]} sp={spMap} kh={d.kh}
-    sua={() => { setChep(false); setForm(d); setTin(null) }} huy={huyDuoc(d) ? () => huyDon(d) : undefined} saoChep={() => { setChep(true); setForm(d); setTin(null) }} />
+    sua={coSua ? () => { setChep(false); setForm(d); setTin(null) } : undefined} huy={huyDuoc(d) ? () => huyDon(d) : undefined} saoChep={coTao ? () => { setChep(true); setForm(d); setTin(null) } : undefined} />
   const cotHien = COT_DON.filter((c) => cot.includes(c.ma))
   const ngCanh: NgCanh = { daTra, homNay, sp: spMap, pttt: ptttDon }
   const doiCot = (m: string) => {
@@ -1095,7 +1096,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
             <button className={'nut-vien dh-nho chi-dien-thoai' + (soLocPhu || chiQuaHan ? ' dang-loc' : '')} onClick={() => setMoLoc(true)}>
               Bộ lọc{soLocPhu + (chiQuaHan ? 1 : 0) ? ` (${soLocPhu + (chiQuaHan ? 1 : 0)})` : ''}
             </button>
-            {!cheDoHuy && <button className="nut-vien dh-nho nut-nguy-vien" onClick={batHuy} title="Chọn nhiều đơn để huỷ">Huỷ<span className="an-dt"> đơn</span></button>}
+            {!cheDoHuy && (coHuy || laAdmin) && <button className="nut-vien dh-nho nut-nguy-vien" onClick={batHuy} title="Chọn nhiều đơn để huỷ">Huỷ<span className="an-dt"> đơn</span></button>}
             <button className="nut-vien dh-nho chi-may-tinh-flex" onClick={xuatDs} disabled={!hien.length}>Xuất file</button>
             <div className="dh-cot">
               <button className="nut-vien dh-nho" aria-expanded={moCot} aria-haspopup="true" onClick={() => setMoCot(!moCot)} title="Chọn dữ liệu hiển thị">☷<span className="an-dt"> Cột</span> ({cot.length})</button>
@@ -1116,7 +1117,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
                 </div>
               )}
             </div>
-            <button className="dh-tao" onClick={() => { setChep(false); setForm('moi'); setTin(null); setTinTiep(null) }}>+ Đặt hàng</button>
+            {coTao && <button className="dh-tao" onClick={() => { setChep(false); setForm('moi'); setTin(null); setTinTiep(null) }}>+ Đặt hàng</button>}
           </div>
         </div>
       </section>
@@ -1147,7 +1148,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
         )}
         {moHang && !cheDoHuy && tongSp.size > 0 && <p className="ghi-chu dh2-hang-ds">{[...tongSp].map(([t, n]) => `${t}: ${n}`).join(' · ')}</p>}
         {tin && <p className="tin-tot" role="status">{tin} <button className="nut-chu" onClick={() => setTin(null)} aria-label="Đóng">✕</button></p>}
-        {nhapDo && (
+        {nhapDo && coTao && (
           <div className="dh-nhap-do" role="status">
             <span>📝 Đơn đang nhập dở{nhapDo.kh ? `: ${nhapDo.kh.Ten}` : ''} · {nhapDo.daChon.length} mặt hàng</span>
             <button onClick={() => { setChep(false); setForm('moi'); setTin(null); setTinTiep(null) }}>Tiếp tục</button>

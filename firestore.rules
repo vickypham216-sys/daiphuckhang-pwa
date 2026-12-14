@@ -37,7 +37,7 @@ service cloud.firestore {
     // NguoiDung.Quyen (mảng) → VaiTro/{vai trò}.Quyen (mảng) → bảng mặc định.
     // Admin luôn có. Bảng mặc định dưới đây PHẢI khớp MAC_DINH (test quyenLogic so).
     function macDinhQuyen(vt) {
-      return {'DieuPhoi': ['donhang', 'khach', 'dieuphoi'], 'Sales': ['donhang', 'khach'], 'KeToan': ['kho', 'ketoan', 'nhantien', 'thuno', 'baocao'], 'ThuKho': ['kho', 'nhaphang', 'xuatkho', 'baocao'], 'TaiXe': [], 'PhuXe': []}.get(vt, []);
+      return {'DieuPhoi': ['donhang', 'suadon', 'huydon', 'khach', 'suakhach', 'ngungkhach', 'dieuphoi'], 'Sales': ['donhang', 'suadon', 'huydon', 'khach', 'suakhach', 'ngungkhach'], 'KeToan': ['kho', 'ketoan', 'nhantien', 'thuno', 'baocao'], 'ThuKho': ['kho', 'nhaphang', 'xuatkho', 'baocao'], 'TaiXe': [], 'PhuXe': []}.get(vt, []);
     }
     function dsQuyen() {
       let h = hoSo();
@@ -46,8 +46,16 @@ service cloud.firestore {
            : (exists(duong) && get(duong).data.get('Quyen', null) is list) ? get(duong).data.Quyen
            : macDinhQuyen(h.VaiTro);
     }
+    // Tách quyền 14/12/2026: mảng lưu TRƯỚC ngày tách (không có 'tachquyen') mà có
+    // 'donhang' / 'khach' thì có luôn sửa / huỷ đơn, sửa / ngưng khách (= quyenLogic moRongCu).
+    function coTrong(ma, ds) {
+      return ma in ds
+        || (!('tachquyen' in ds)
+            && ((ma in ['suadon', 'huydon'] && 'donhang' in ds)
+                || (ma in ['suakhach', 'ngungkhach'] && 'khach' in ds)));
+    }
     function coQuyen(ma) {
-      return laAdmin() || (laNhanVien() && ma in dsQuyen());
+      return laAdmin() || (laNhanVien() && coTrong(ma, dsQuyen()));
     }
     function quyenHopLe(q) {
       return q == null || (q is list && q.size() <= 40);
@@ -172,12 +180,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Khách hàng: Admin, Sales, Điều phối thêm/sửa — họ là người gặp khách mới.
+    // Khách hàng: thêm ('khach'), sửa ('suakhach' — không đổi trạng thái),
+    // ngưng / dùng lại ('ngungkhach' — chỉ đổi trạng thái). Tách 14/12/2026.
+    function chiDoiTrangThai() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['TrangThai', 'SuaLuc', 'SuaBoi', 'NhatKyId']);
+    }
     match /KhachHang/{id} {
       allow read: if laNhanVien();
-      allow create, update: if coQuyen('khach')
-        && trangThaiHopLe() && chuoiCo('Ten', 120) && chuoiCo('DiaChi', 300)
-        && (resource == null || coNhatKy('KhachHang', id));
+      allow create: if coQuyen('khach')
+        && trangThaiHopLe() && chuoiCo('Ten', 120) && chuoiCo('DiaChi', 300);
+      allow update: if trangThaiHopLe() && chuoiCo('Ten', 120) && chuoiCo('DiaChi', 300)
+        && ((coQuyen('suakhach') && request.resource.data.get('TrangThai', null) == resource.data.get('TrangThai', null))
+            || (coQuyen('ngungkhach') && chiDoiTrangThai()))
+        && coNhatKy('KhachHang', id);
       allow delete: if false;
     }
 
@@ -218,7 +233,8 @@ service cloud.firestore {
         && donHopLe(request.resource.data)
         && request.resource.data.TrangThai == 'Moi'
         && request.resource.data.TaoBoi == request.auth.uid;
-      allow update: if (nguoiNhanDon()
+      // Sửa (Moi → Moi) cần 'suadon'; huỷ (Moi → Huy) cần 'huydon' (tách 14/12/2026).
+      allow update: if ((request.resource.data.TrangThai == 'Moi' ? coQuyen('suadon') : coQuyen('huydon'))
         && resource.data.TrangThai == 'Moi'
         && request.resource.data.TrangThai in ['Moi', 'Huy']
         && request.resource.data.TaoBoi == resource.data.TaoBoi
