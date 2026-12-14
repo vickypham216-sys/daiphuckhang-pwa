@@ -122,6 +122,13 @@ service cloud.firestore {
     //
     // Admin chỉ sửa được tên, vai trò, số điện thoại; và KHÔNG đổi được vai
     // trò của chính mình (lỡ tay là mất quyền Admin, không ai cứu được).
+    // Mốc "đã xem" của Admin (chuông đơn bị huỷ, 14/12/2026). Mỗi người một doc của mình.
+    match /DaXem/{uid} {
+      allow read: if laAdmin() && request.auth.uid == uid;
+      allow write: if laAdmin() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['HuyDon'])
+        && request.resource.data.HuyDon == request.time;
+    }
     match /NguoiDung/{uid} {
       // Điều phối đọc được để chọn tài xế / phụ xe cho chuyến.
       allow read: if (daDangNhap() && request.auth.uid == uid) || coQuyen('dieuphoi');

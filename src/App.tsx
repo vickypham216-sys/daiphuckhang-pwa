@@ -1,3 +1,4 @@
+import ChuongHuy from './components/ChuongHuy'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Icon, Logo } from './components/BieuTuong'
 import { docChuTo, ghiChuTo, useCoMang } from './lib/mang'
@@ -200,6 +201,7 @@ export default function App() {
           {coMenu && <MenuNgang nhom={nhom} dang={qt} nhomSang={nhomSang} mo={moQT} tongQuan={laTaiXe ? undefined : () => chonTab('trangchu')} />}
           <div className="app-header-phai">
             {laTaiXe && coMenu && <button className={'nut-dau' + (manHien === 'chuyen' ? ' dang' : '')} onClick={() => chonTab('chuyen')}>Chuyến của tôi</button>}
+            {laAdmin && <ChuongHuy uid={phien.uid} />}
             {co('donhang') && (
               <button className="nut-ban-hang" onClick={() => moQT(MOI_MUC.find((m) => m.man === 'donhang')!)}>
                 <Icon ten="donhang" co={18} />Bán hàng
