@@ -8,6 +8,11 @@
 //    → 07/12/2026: VỎ CHUNG (vo.ts), KHÔNG CỌC. Phiếu mới có MỘT dòng vỏ
 //      SanPhamId = VO: thiếu = Σ giao hàng có vỏ − vỏ thu → ghi nợ hết.
 //      Phiếu cũ (một dòng vỏ mỗi sản phẩm, có thể có cọc) vẫn đọc/kiểm được.
+//    → 14/12/2026: CỌC VỎ QUAY LẠI, LUẬT NHƯ MIA WATER (chiaVo dưới đây):
+//      thiếu vỏ → THU CỌC (giá CaiDat/Vo.GiaCocVo), trừ khi tài xế tick
+//      "khách nợ vỏ"; dư vỏ → XOÁ NỢ VỎ TRƯỚC, phần còn lại HOÀN CỌC (trừ tiền).
+//      Vì sao: khách đã đóng cọc từ trước khi có app mang vỏ trả, app lại
+//      cấn vào nợ vỏ khách không hề nợ (nợ âm) thay vì trả lại tiền cọc.
 //  - Thu tiền: tiền mặt, chuyển khoản (QR; kế toán xác nhận), ghi nợ.
 //
 // PhieuGiao là SỔ GỐC, KHÔNG SỬA: tài xế ghi khi giao (kể cả mất sóng), máy
@@ -38,6 +43,10 @@ export interface VoGiao {
   /** Vỏ thiếu thu tiền cọc. */
   CocVo: number
   GiaCocVo: number
+  /** Vỏ thu DƯ dùng xoá nợ vỏ cũ (phiếu từ 14/12/2026; phiếu cũ không có → dư = trả nợ hết). */
+  TraNoVo?: number
+  /** Vỏ thu DƯ hoàn lại tiền cọc cho khách (sau khi đã xoá hết nợ vỏ). */
+  HoanCocVo?: number
 }
 
 export interface ThanhToan {
@@ -47,7 +56,8 @@ export interface ThanhToan {
 }
 
 export const tienHang = (dong: DongGiao[]) => dong.reduce((s, d) => s + d.SoLuong * d.DonGia, 0)
-export const tienCoc = (vo: VoGiao[]) => vo.reduce((s, v) => s + v.CocVo * v.GiaCocVo, 0)
+/** Tiền cọc của phiếu, MANG DẤU: + thu cọc, − hoàn cọc. */
+export const tienCoc = (vo: VoGiao[]) => vo.reduce((s, v) => s + (v.CocVo - (v.HoanCocVo ?? 0)) * v.GiaCocVo, 0)
 export const phaiThu = (dong: DongGiao[], vo: VoGiao[]) => tienHang(dong) + tienCoc(vo)
 export const coGiamGia = (dong: DongGiao[]) => dong.some((d) => d.SoLuong > 0 && d.DonGia < d.GiaDon)
 export const coGiaoThieu = (dong: DongGiao[]) => dong.some((d) => d.SoLuong < d.SoLuongDon)
@@ -56,6 +66,22 @@ export const coGiaoThieu = (dong: DongGiao[]) => dong.some((d) => d.SoLuong < d.
 export const voThieu = (soGiao: number, voThu: number) => Math.max(0, soGiao - voThu)
 
 const nguyen = (n: number) => Number.isInteger(n) && n >= 0
+
+/**
+ * Chia vỏ một lần giao (luật Mia water, Vicky chốt 14/12/2026).
+ *   khách GIỮ THÊM vỏ (giao > thu): tick "khách nợ vỏ" → ghi nợ; không tick → thu cọc.
+ *   khách TRẢ DƯ vỏ (thu > giao): xoá nợ vỏ đang có TRƯỚC (không hoàn tiền), phần
+ *     còn lại hoàn cọc. Ô tick không tác dụng ở chiều này.
+ * Chưa đặt giá cọc (0) → như trước: thiếu ghi nợ, dư trừ hết vào nợ.
+ * `dangNo` = nợ vỏ khách trên sổ lúc giao (âm coi như 0).
+ */
+export function chiaVo(giao: number, thu: number, dangNo: number, khachNoVo: boolean, giaCoc: number) {
+  const coCoc = giaCoc > 0
+  const thieu = Math.max(0, giao - thu), du = Math.max(0, thu - giao)
+  const noThem = !coCoc || khachNoVo ? thieu : 0
+  const traNo = coCoc ? Math.min(du, Math.max(0, dangNo)) : du
+  return { NoVo: noThem, CocVo: thieu - noThem, TraNoVo: traNo, HoanCocVo: du - traNo, GiaCocVo: coCoc ? giaCoc : 0 }
+}
 
 /** Lỗi tiếng Việt hoặc null. `taiCho` = đơn tại chỗ (không có đơn gốc). */
 export function kiemTraPhieuGiao(p: {
@@ -93,10 +119,14 @@ export function kiemTraPhieuGiao(p: {
   const voChung = p.Vo.filter((v) => v.SanPhamId === VO)
   if (voChung.length && p.Vo.length > 1) return 'Phiếu chỉ có một dòng vỏ chung.'
   for (const v of voChung) {
-    if (![v.VoThu, v.NoVo, v.CocVo].every(nguyen)) return 'Số vỏ phải là số nguyên không âm.'
-    if (v.CocVo > 0) return 'Không thu cọc vỏ — vỏ thiếu ghi nợ cho khách.'
-    const thieu = voThieu(soCoVo(p.Dong), v.VoThu)
-    if (v.NoVo !== thieu) return `Thiếu ${thieu} vỏ — phải ghi nợ vỏ ${thieu} (đang ${v.NoVo}).`
+    const moi = v.TraNoVo !== undefined || v.HoanCocVo !== undefined
+    const tra = v.TraNoVo ?? 0, hoan = v.HoanCocVo ?? 0
+    if (![v.VoThu, v.NoVo, v.CocVo, tra, hoan].every(nguyen)) return 'Số vỏ phải là số nguyên không âm.'
+    const thieu = voThieu(soCoVo(p.Dong), v.VoThu), du = Math.max(0, v.VoThu - soCoVo(p.Dong))
+    if (!moi && v.CocVo > 0) return 'Không thu cọc vỏ — vỏ thiếu ghi nợ cho khách.'
+    if (v.NoVo + v.CocVo !== thieu) return `Thiếu ${thieu} vỏ — phải chia hết vào nợ vỏ hoặc thu cọc (đang ${v.NoVo + v.CocVo}).`
+    if (moi && tra + hoan !== du) return `Dư ${du} vỏ — phải chia hết vào trừ nợ vỏ hoặc hoàn cọc (đang ${tra + hoan}).`
+    if ((v.CocVo > 0 || hoan > 0) && !(v.GiaCocVo > 0)) return 'Chưa có giá cọc vỏ — Admin đặt giá cọc trước.'
   }
   for (const v of p.Vo) {
     if (v.SanPhamId === VO) continue
@@ -110,8 +140,14 @@ export function kiemTraPhieuGiao(p: {
   }
 
   const { TienMat, ChuyenKhoan, GhiNo } = p.TT
-  if (![TienMat, ChuyenKhoan, GhiNo].every(nguyen)) return 'Số tiền phải là số nguyên không âm.'
   const can = phaiThu(p.Dong, p.Vo)
+  if (can < 0) {
+    // Hoàn cọc nhiều hơn tiền hàng → công ty TRẢ khách: tiền mặt (âm) hoặc trừ vào nợ tiền (ghi nợ âm).
+    const tra = (TienMat === can && GhiNo === 0) || (GhiNo === can && TienMat === 0)
+    if (ChuyenKhoan !== 0 || !tra) return `Phải trả lại khách ${(-can).toLocaleString('vi-VN')}đ — bằng tiền mặt hoặc trừ vào nợ tiền.`
+    return null
+  }
+  if (![TienMat, ChuyenKhoan, GhiNo].every(nguyen)) return 'Số tiền phải là số nguyên không âm.'
   if (TienMat + ChuyenKhoan + GhiNo !== can)
     return `Tiền mặt + chuyển khoản + ghi nợ phải bằng ${can.toLocaleString('vi-VN')}đ (đang ${(TienMat + ChuyenKhoan + GhiNo).toLocaleString('vi-VN')}đ).`
   return null

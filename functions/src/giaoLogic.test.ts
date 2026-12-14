@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { coGiamGia, kiemTraPhieuGiao, phaiThu, tienCoc, tienHang, voThieu, type DongGiao, type VoGiao } from "./giaoLogic"
+import { chiaVo, coGiamGia, kiemTraPhieuGiao, phaiThu, tienCoc, tienHang, voThieu, type DongGiao, type VoGiao } from "./giaoLogic"
 
 const binh: DongGiao = { SanPhamId: "b", Ten: "Bình 20L", DonVi: "Bình", CoVo: true, SoLuongDon: 10, SoLuong: 10, GiaDon: 25000, DonGia: 25000 }
 const thung: DongGiao = { SanPhamId: "t", Ten: "Thùng", DonVi: "Thùng", CoVo: false, SoLuongDon: 2, SoLuong: 2, GiaDon: 90000, DonGia: 90000 }
@@ -58,5 +58,29 @@ assert.equal(kiemTraPhieuGiao(p({ taiCho: true, Dong: [tc], Vo: [vo({ VoThu: 3 }
 assert.match(kiemTraPhieuGiao(p({ KhachBaoSai: true }))!, /khách nói đã đặt gì/)
 assert.equal(kiemTraPhieuGiao(p({ KhachBaoSai: true, KhachNoiDaDat: "Khách đặt 12 bình" })), null)
 assert.match(kiemTraPhieuGiao(p({ KhachBaoSai: true, KhachNoiDaDat: "x", taiCho: true }))!, /tại chỗ/)
+
+// CỌC NHƯ MIA (14/12/2026). chiaVo(giao, thu, đang nợ, tick nợ, giá cọc)
+assert.deepEqual(chiaVo(10, 2, 0, false, 50000), { NoVo: 0, CocVo: 8, TraNoVo: 0, HoanCocVo: 0, GiaCocVo: 50000 })
+assert.deepEqual(chiaVo(10, 2, 0, true, 50000), { NoVo: 8, CocVo: 0, TraNoVo: 0, HoanCocVo: 0, GiaCocVo: 50000 })
+// Trả dư 5, đang nợ 2 → xoá 2 nợ, hoàn cọc 3; tick không tác dụng
+assert.deepEqual(chiaVo(0, 5, 2, true, 50000), { NoVo: 0, CocVo: 0, TraNoVo: 2, HoanCocVo: 3, GiaCocVo: 50000 })
+assert.deepEqual(chiaVo(0, 5, -4, false, 50000), { NoVo: 0, CocVo: 0, TraNoVo: 0, HoanCocVo: 5, GiaCocVo: 50000 })
+// Chưa có giá cọc → như cũ
+assert.deepEqual(chiaVo(10, 2, 0, false, 0), { NoVo: 8, CocVo: 0, TraNoVo: 0, HoanCocVo: 0, GiaCocVo: 0 })
+assert.deepEqual(chiaVo(0, 5, 0, false, 0), { NoVo: 0, CocVo: 0, TraNoVo: 5, HoanCocVo: 0, GiaCocVo: 0 })
+const vm = (x: Partial<VoGiao>): VoGiao => ({ SanPhamId: "VO", Ten: "Vỏ", VoThu: 10, NoVo: 0, CocVo: 0, GiaCocVo: 50000, TraNoVo: 0, HoanCocVo: 0, ...x })
+// Thiếu 3 thu cọc: 430k + 150k
+assert.equal(kiemTraPhieuGiao(p({ Vo: [vm({ VoThu: 7, CocVo: 3 })], TT: { TienMat: 580000, ChuyenKhoan: 0, GhiNo: 0 } })), null)
+assert.match(kiemTraPhieuGiao(p({ Vo: [vm({ VoThu: 7, CocVo: 3, GiaCocVo: 0 })] }))!, /giá cọc/)
+// Dư 4 (thu 14): trừ nợ 1, hoàn 3 → 430k − 150k = 280k
+assert.equal(tienCoc([vm({ VoThu: 14, TraNoVo: 1, HoanCocVo: 3 })]), -150000)
+assert.equal(kiemTraPhieuGiao(p({ Vo: [vm({ VoThu: 14, TraNoVo: 1, HoanCocVo: 3 })], TT: { TienMat: 280000, ChuyenKhoan: 0, GhiNo: 0 } })), null)
+assert.match(kiemTraPhieuGiao(p({ Vo: [vm({ VoThu: 14, TraNoVo: 1, HoanCocVo: 2 })], TT: { TienMat: 330000, ChuyenKhoan: 0, GhiNo: 0 } }))!, /Dư 4 vỏ/)
+// Chỉ thu vỏ, không mua gì có vỏ: 2 thùng 180k, trả 6 vỏ hoàn cọc 300k → trả lại khách 120k
+const tra6 = { Dong: [thung], Vo: [vm({ VoThu: 6, HoanCocVo: 6 })] }
+assert.equal(kiemTraPhieuGiao(p({ ...tra6, TT: { TienMat: -120000, ChuyenKhoan: 0, GhiNo: 0 } })), null)
+assert.equal(kiemTraPhieuGiao(p({ ...tra6, TT: { TienMat: 0, ChuyenKhoan: 0, GhiNo: -120000 } })), null)
+assert.match(kiemTraPhieuGiao(p({ ...tra6, TT: { TienMat: -100000, ChuyenKhoan: 0, GhiNo: -20000 } }))!, /trả lại khách 120\.000/)
+assert.match(kiemTraPhieuGiao(p({ TT: { TienMat: -10, ChuyenKhoan: 0, GhiNo: 430010 } }))!, /không âm/)
 
 console.log("giaoLogic: OK")

@@ -519,6 +519,15 @@ service cloud.firestore {
     function soTien(n) {
       return n is int && n >= 0;
     }
+    // Tiền phiếu giao. PhaiThu < 0 chỉ khi hoàn cọc vỏ nhiều hơn tiền hàng (14/12/2026):
+    // công ty trả lại khách — toàn bộ bằng tiền mặt (TienMat âm) HOẶC trừ vào nợ tiền (GhiNo âm).
+    function ttGiaoHopLe(tt, can) {
+      return can is int && tt.TienMat is int && tt.ChuyenKhoan is int && tt.GhiNo is int
+        && tt.TienMat + tt.ChuyenKhoan + tt.GhiNo == can
+        && ((can >= 0 && tt.TienMat >= 0 && tt.ChuyenKhoan >= 0 && tt.GhiNo >= 0)
+            || (can < 0 && can >= -50000000 && tt.ChuyenKhoan == 0
+                && ((tt.TienMat == can && tt.GhiNo == 0) || (tt.GhiNo == can && tt.TienMat == 0))));
+    }
     match /PhieuGiao/{id} {
       allow read: if laNhanVien();
       allow create: if laNhanVien()
@@ -530,9 +539,7 @@ service cloud.firestore {
         && request.resource.data.XeId == chuyenCua(request.resource.data.ChuyenId).XeId
         && request.resource.data.Dong is list && request.resource.data.Dong.size() > 0 && request.resource.data.Dong.size() <= 30
         && request.resource.data.Vo is list
-        && soTien(request.resource.data.TT.TienMat) && soTien(request.resource.data.TT.ChuyenKhoan) && soTien(request.resource.data.TT.GhiNo)
-        && soTien(request.resource.data.PhaiThu)
-        && request.resource.data.TT.TienMat + request.resource.data.TT.ChuyenKhoan + request.resource.data.TT.GhiNo == request.resource.data.PhaiThu
+        && ttGiaoHopLe(request.resource.data.TT, request.resource.data.PhaiThu)
         && ((request.resource.data.TT.ChuyenKhoan == 0 && request.resource.data.CK == null)
             || (request.resource.data.TT.ChuyenKhoan > 0 && request.resource.data.CK.TrangThai == 'ChoXacNhan'))
         && ((request.resource.data.TaiCho == false && request.resource.data.DonId == id

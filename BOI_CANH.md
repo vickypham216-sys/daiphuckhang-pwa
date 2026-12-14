@@ -1062,3 +1062,15 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - Màn giao: "Phải thu N đ" + ô **Khách thanh toán** (nút "Đủ" điền nhanh đúng số phải thu). Để trống → ghi nợ hết. Có số → hiện 2 nút **Tiền mặt** (mặc định) / **Chuyển khoản**; phần còn thiếu tự ghi nợ, hiện dòng đỏ "Khách nợ: X đ". Nhập lớn hơn số phải thu → chặn. Phải thu 0đ → không hiện ô.
 - Bỏ "Chia" (không còn trả một phần tiền mặt + một phần CK trong cùng phiếu). TT vẫn {TienMat, ChuyenKhoan, GhiNo} như cũ → máy chủ, rules, báo cáo không đổi.
 - Đã thử trên emulator: để trống → GhiNo 375k; trả 100k CK → CK 100k (QR + chờ xác nhận) + nợ 115k; "Đủ" → tiền mặt 50k.
+## 14/12/2026 — Cọc vỏ quay lại, luật như Mia Water
+- Vicky: "thu vỏ và trả cọc làm giống app Mia water. Thu vỏ ít hơn thì tính cọc là bình thường, nhưng trả vỏ thì app không trừ tiền mà cấn trừ vỏ khách nợ (thực tế khách không nợ)". Khách đã đóng cọc từ trước khi có app; trả vỏ về thì app trừ vào "nợ vỏ" (thành nợ âm) thay vì hoàn tiền cọc. ĐỔI quyết định 07/12 "không cọc".
+- Giá cọc: một giá cho vỏ chung, `CaiDat/Vo.GiaCocVo`, Admin đặt ở Kế toán → "Tài khoản CK & cọc vỏ" (menu Tài khoản nhận tiền). **Chưa đặt / 0 = như cũ** (thiếu ghi nợ, dư trừ nợ).
+- `giaoLogic.chiaVo(giao, thu, đangNợ, tickNợ, giáCọc)` (= Mia `soVoTinhCoc`):
+  - thiếu vỏ: mặc định THU CỌC; tài xế tick "Khách nợ vỏ — không thu cọc" thì ghi nợ.
+  - dư vỏ: XOÁ NỢ VỎ trước (tối đa số đang nợ trên sổ, âm coi như 0), phần còn lại HOÀN CỌC → trừ vào tiền phải thu. Ô tick không tác dụng.
+- Phiếu giao: dòng VO thêm `TraNoVo`, `HoanCocVo`; `TienCoc` MANG DẤU (− = hoàn). Phiếu cũ không có hai trường → dư trừ hết vào nợ như trước (`congNoTuPhieu`).
+- Hoàn cọc > tiền hàng → "Trả lại khách N đ": trả tiền mặt (`TT.TienMat` âm, trừ vào tiền tài xế phải nộp) hoặc "Trừ vào nợ tiền" (`TT.GhiNo` âm). Rules `ttGiaoHopLe`: số âm CHỈ khi `PhaiThu < 0`, không CK, toàn bộ một cách.
+- Chốt chuyến: `CongNoKhach.CocVo/TienCoc` cộng có dấu. TienCoc âm = đã hoàn cọc khách đóng trước khi có app (Công nợ: cột "Cọc vỏ đang giữ", số âm tô đỏ).
+- "Đang nợ" tài xế thấy = sổ `CongNoKhach` (chưa tính phiếu khác trong chuyến đang chạy).
+- Đã thử trên emulator (giá 50k): khách nợ 2 trả dư 5 → xoá 2 + hoàn 150k (thu 225k); thiếu 3 → cọc 150k (thu 365k); tại chỗ mua 1 trả 9 → trả lại khách 375k tiền mặt; tick nợ → nợ 2 vỏ. Tiền mặt phải nộp 265k; công nợ sau chốt đúng từng khách.
+- CHƯA: vỏ trả ở văn phòng / phiếu thu nợ của tài xế vẫn chỉ trừ nợ vỏ (chặn thu quá nợ); khách đang có NỢ VỎ ÂM từ trước (do cấn trừ sai) chưa được chuyển thành cọc — cần Vicky duyệt.

@@ -69,7 +69,7 @@ export const NHOM_MENU: NhomMenu[] = [
     { ten: 'Thu tiền', muc: [
       { ten: 'Nhận tiền tài xế', mo: 'Tài xế nộp tiền mặt cuối chuyến', man: 'ketoan', con: 'tien', icon: 'tienmat', q: ['nhantien'] },
       { ten: 'Chuyển khoản', mo: 'Xác nhận khách đã chuyển', man: 'ketoan', con: 'ck', icon: 'chuyenkhoan', q: ['thuno'] },
-      { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng hiện trên mã QR', man: 'ketoan', con: 'tk', icon: 'nganhang', q: ['admin'] },
+      { ten: 'Tài khoản nhận tiền', mo: 'Ngân hàng trên mã QR · giá cọc vỏ', man: 'ketoan', con: 'tk', icon: 'nganhang', q: ['admin'] },
     ] },
   ] },
   { ten: 'Báo cáo', cot: [

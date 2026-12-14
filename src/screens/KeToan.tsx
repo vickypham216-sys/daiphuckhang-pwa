@@ -165,14 +165,14 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
       {loi && <p className="loi">{loi}</p>}
       {ds && coNo.length === 0 && <p className="ghi-chu">Chưa có khách nào nợ.</p>}
       <table className="bang-ton">
-        <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th>{coCoc && <th>Cọc (cũ)</th>}</tr></thead>
+        <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th>{coCoc && <th>Cọc vỏ đang giữ</th>}</tr></thead>
         <tbody>
           {coNo.map((c) => (
             <tr key={c.id} className={co('thuno') ? 'bam-duoc' : ''} onClick={() => { if (co('thuno')) { setThu(c.id); setTin(null) } }}>
               <td>{c.TenKhach}</td>
               <td>{dinhDangSo(c.NoTien)}</td>
               <td>{tongVo(c.NoVo) ? dinhDangSo(tongVo(c.NoVo)) : '—'}</td>
-              {coCoc && <td>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>}
+              {coCoc && <td className={(c.TienCoc ?? 0) < 0 ? 'so-am' : ''} title={(c.TienCoc ?? 0) < 0 ? 'Âm = đã hoàn cọc khách đóng từ trước khi dùng app' : undefined}>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>}
             </tr>
           ))}
         </tbody>
@@ -261,6 +261,37 @@ function TaiKhoanCK() {
   )
 }
 
+/** Giá cọc một vỏ (vỏ chung) — CaiDat/Vo.GiaCocVo. 0 / chưa đặt = không thu cọc (thiếu vỏ ghi nợ như cũ). */
+function GiaCocVo() {
+  const cd = useNgheMot<{ GiaCocVo?: number }>(() => doc(db, 'CaiDat', 'Vo'), [])
+  const [go, setGo] = useState<string | null>(null)
+  const [tin, setTin] = useState<string | null>(null)
+  const [loi, setLoi] = useState<string | null>(null)
+  const hien = go ?? (cd?.GiaCocVo ? String(cd.GiaCocVo) : '')
+  async function luu() {
+    setLoi(null); setTin(null)
+    const gia = Number((go ?? '').replace(/\D/g, '') || 0)
+    if (gia > 1000000) return setLoi('Giá cọc quá lớn.')
+    try {
+      await suaKemNhatKy('CaiDat', 'Vo', 'set', { GiaCocVo: gia },
+        { hanhDong: 'sua', moTa: 'Đổi giá cọc vỏ', ten: 'Giá cọc vỏ', truoc: cd ?? null })
+      setGo(null); setTin(gia ? `Đã lưu: ${dinhDangSo(gia)}đ / vỏ.` : 'Đã tắt cọc vỏ — thiếu vỏ ghi nợ cho khách.')
+    } catch (e) { setLoi(String(e)) }
+  }
+  return (
+    <section className="the the-rong">
+      <h2>Cọc vỏ</h2>
+      <p className="ghi-chu">Giao hàng: khách giữ thêm vỏ → <b>thu cọc</b> (trừ khi tài xế tick "khách nợ vỏ"); khách trả dư vỏ → <b>xoá nợ vỏ trước</b>, phần còn lại <b>hoàn cọc</b> (trừ vào tiền phải thu). Để 0 = không dùng cọc.</p>
+      <label>Giá cọc 1 vỏ (đ)
+        <input inputMode="numeric" value={hien ? dinhDangSo(Number(hien.replace(/\D/g, '') || 0)) : ''} placeholder="VD: 50.000" onChange={(e) => setGo(e.target.value.replace(/\D/g, ''))} />
+      </label>
+      {loi && <p className="loi">{loi}</p>}
+      {tin && <p className="tin-tot">{tin}</p>}
+      {go !== null && <button onClick={luu}>Lưu giá cọc</button>}
+    </section>
+  )
+}
+
 type MucKT = 'tien' | 'ck' | 'no' | 'soat' | 'tk' | 'cp' | 'dmcp' | 'soquy' | 'noncc' | 'ttvo'
 
 export default function KeToan({ uid, tenToi, mucBanDau, chiMuc }: { uid: string; tenToi: string; mucBanDau?: string; chiMuc?: boolean }) {
@@ -275,7 +306,7 @@ export default function KeToan({ uid, tenToi, mucBanDau, chiMuc }: { uid: string
     ['soquy', 'Sổ quỹ', co('ketoan') || co('kiemquy')],
     ['noncc', 'Nợ NCC', co('ketoan') || co('trancc')],
     ['ttvo', 'Tất toán vỏ', co('tattoanvo')],
-    ['tk', 'Tài khoản nhận CK', laAdmin],
+    ['tk', 'Tài khoản CK & cọc vỏ', laAdmin],
   ]
   const duoc = (m: string) => m === 'dmcp' ? co('ketoan') || co('dmcp') : nut.some(([x, , c]) => x === m && c)
   const [muc, setMuc] = useState<MucKT>(() => (mucBanDau && duoc(mucBanDau) ? mucBanDau : nut.find(([, , c]) => c)?.[0] ?? 'tien') as MucKT)
@@ -292,7 +323,7 @@ export default function KeToan({ uid, tenToi, mucBanDau, chiMuc }: { uid: string
       {muc === 'no' && duoc(muc) && <CongNoKhach uid={uid} tenToi={tenToi} />}
       {muc === 'soat' && duoc(muc) && <SoatNgay />}
       {muc === 'cp' && duoc(muc) && <ChiPhi uid={uid} tenToi={tenToi} />}
-      {muc === 'tk' && laAdmin && <TaiKhoanCK />}
+      {muc === 'tk' && laAdmin && <><TaiKhoanCK /><GiaCocVo /></>}
       {muc === 'dmcp' && duoc(muc) && <DanhMucChiPhi uid={uid} />}
       {muc === 'noncc' && duoc(muc) && <CongNoNCC uid={uid} tenToi={tenToi} />}
       {muc === 'soquy' && duoc(muc) && <SoQuy uid={uid} tenToi={tenToi} />}
