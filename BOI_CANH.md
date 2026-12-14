@@ -1032,3 +1032,12 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - <1024px: 2 dải chip "Tình trạng" và "Mặt hàng" → 2 ô chọn thả xuống cạnh nhau (Tình trạng có số đếm), chung thẻ với ô tìm (`.tk-loc-gon`); có dòng cảnh báo đỏ khi có hàng tồn âm / đơn chờ vượt tồn. Máy tính (≥1024px) giữ thanh lọc trái.
 - <640px: 3 ô số (Trong kho, Trên xe, Vỏ rỗng) xếp 1 hàng 3 cột, chữ gọn; nút Xuất Excel nhỏ; gợi ý rút ngắn "bấm dòng (hoặc ô Vỏ rỗng) để điều chỉnh tồn".
 - Kết quả: bảng hàng hiện ngay trong màn đầu (trước phải cuộn qua 2 dải chip + 3 ô số lớn).
+
+## 14/12/2026 — Nháp đơn + thêm sản phẩm ngay trong form đơn
+- Vicky: đang lên đơn, thiếu mã hàng, sang mục Hàng hoá là mất hết đơn đang nhập.
+- `lib/nhapDon.ts`: form đơn MỚI (không sửa / không chép) tự lưu nháp vào localStorage theo uid mỗi lần đổi (khách, ngày, hàng, SL, giá, ghi chú, PTTT, xe). Mở "+ Đặt hàng" lại → khôi phục, có thanh vàng "↺ Đang tiếp tục đơn nhập dở … · Bỏ nháp, làm mới". Ngày giao nháp đã qua → về ngày mai.
+- Danh sách Đặt hàng: thanh "📝 Đơn đang nhập dở: <khách> · N mặt hàng [Tiếp tục]".
+- Nút "Lưu tạm" (và ✕) = đóng form, giữ nháp. "Huỷ" = bỏ nháp (hỏi xác nhận nếu có nội dung). Tạo đơn xong xoá nháp.
+- Nháp chỉ nằm trên máy đó (không đồng bộ điện thoại ↔ máy tính).
+- `ThemSpNhanh`: người có quyền `sanpham` thêm sản phẩm mới ngay trong ô tìm hàng ("+ Thêm sản phẩm mới “…”" hoặc link dưới ô tìm) → popup FormBanGhi(SAN_PHAM) → lưu xong tự thêm vào đơn.
+- Không làm "mở cửa sổ mới": app không có đường dẫn riêng từng mục; nháp tự lưu giải quyết đúng vấn đề mất dữ liệu.
