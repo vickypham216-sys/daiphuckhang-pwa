@@ -46,7 +46,7 @@ export const NHOM_MENU: NhomMenu[] = [
   { ten: 'Khách hàng', cot: [
     { ten: 'Khách hàng', muc: [
       { ten: 'Danh sách khách hàng', mo: 'Tên, SĐT, địa chỉ giao, ghi chú', man: 'khach', icon: 'khach', q: ['khach', 'suakhach', 'ngungkhach'] },
-      { ten: 'Báo cáo khách', mo: 'Khách lâu không mua, khách đang nợ', man: 'baocao', con: 'khach', icon: 'khachbc', q: ['baocao'] },
+      { ten: 'Khách lâu không mua / đang nợ', mo: 'Báo cáo khách: cần gọi lại, cần thu nợ', man: 'baocao', con: 'khach', icon: 'khachbc', q: ['baocao'] },
     ] },
     { ten: 'Công nợ', muc: [
       { ten: 'Công nợ khách', mo: 'Nợ tiền, nợ vỏ, thu nợ, nhập đầu kỳ', man: 'ketoan', con: 'no', icon: 'congno', q: ['ketoan', 'thuno', 'dauky'] },
@@ -75,7 +75,7 @@ export const NHOM_MENU: NhomMenu[] = [
   { ten: 'Báo cáo', cot: [
     { ten: 'Báo cáo', muc: [
       { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', man: 'baocao', con: 'dt', icon: 'doanhthu', q: ['baocao'] },
-      { ten: 'Khách hàng', mo: 'Khách lâu không mua, khách đang nợ', man: 'baocao', con: 'khach', icon: 'khachbc', q: ['baocao'] },
+      { ten: 'Khách lâu không mua / đang nợ', mo: 'Báo cáo khách: cần gọi lại, cần thu nợ', man: 'baocao', con: 'khach', icon: 'khachbc', q: ['baocao'] },
       { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn, cân vỏ, hao hụt', man: 'baocao', con: 'kho', icon: 'baocao', q: ['baocao'] },
     ] },
   ] },
