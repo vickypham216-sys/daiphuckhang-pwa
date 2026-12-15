@@ -1082,3 +1082,7 @@ Vicky gửi ảnh màn Khách hàng KiotViet. Màn "Danh sách khách hàng" th�
 - Nợ hiện tại = CongNoKhach.NoTien; vai trò không đọc được CongNoKhach → ẩn các cột/lọc nợ.
 - Số ngày nợ (`src/lib/dsKhach.ts`, test `scripts/kiemTraDsKhach.ts`): trả nợ cũ trước → đi lùi từ hoá đơn ghi nợ mới nhất (bỏ chuyến chưa chốt, tính cả CK "không thấy") tới khi đủ NoTien; ngày hoá đơn đó = nợ từ ngày. Không đủ (nợ đầu kỳ) → "trước …".
 - Tổng bán / số lần / giao dịch cuối: cộng PhieuGiao trong khoảng chọn (mặc định 3 tháng, có "Toàn thời gian"). Đọc dài = tốn lượt đọc Firestore; nếu cần tổng bán trọn đời thường xuyên, nên cộng dồn vào CongNoKhach lúc chốt chuyến.
+
+## Giao diện máy tính kiểu KiotViet (15/12/2026)
+Vicky: "layout web giống KiotViet". Khối cuối `src/index.css` (chỉ `data-giaodien="admin"`, màn ≥ 900px — điện thoại & tài xế không đổi): chữ gốc 14px, thanh xanh #0070f4 cao 50px, nội dung tràn ngang (bỏ khung 1440px), nền #eef0f4, thẻ trắng góc 6px, nút/ô 34px, nút viền trắng chữ đậm, cột lọc trái mỗi nhóm một thẻ, bảng tiêu đề xanh nhạt không viết hoa, dòng xen kẽ, dòng mở chi tiết viền xanh.
+Báo cáo › Khách hàng (`BaoCaoKhach.tsx`) chuyển sang bố cục lọc trái + BangCot (chọn cột, Excel, dòng tổng, tìm mã/tên/SĐT) — Vicky nhầm màn này với danh sách khách.
