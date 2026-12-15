@@ -12,6 +12,7 @@ import { hienNgay, ngayVN } from '../lib/donHang'
 import { TEN_KY, kyBaoCao, type MaKy } from '../lib/baoCao'
 import { taiXlsx } from '../lib/xuatExcel'
 import { kiemTraChiPhi, tongChiPhi, type ChiPhi as CP, type NhomCP } from '../lib/chiPhi'
+import KhungLoc, { NhomLoc, ORadio } from '../components/KhungLoc'
 import { napNhomCoSan, useDanhMucChiPhi } from '../lib/dungChiPhi'
 
 type Ban = CoId<CP & { TenNguoiTao?: string; TaoLuc?: Timestamp }>
@@ -41,7 +42,24 @@ export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string })
   }
 
   return (
-    <div className="man man-rong">
+    <KhungLoc nhan="Bộ lọc chi phí" xemNhan={`Xem ${ds.length} khoản`}
+      loc={<>
+        <NhomLoc ten="Thời gian">{KY.map((k) => <ORadio key={k} nhom="cp-ky" gt={k} dang={ma} dat={setMa}>{TEN_KY[k]}</ORadio>)}</NhomLoc>
+        <NhomLoc ten="Nhóm chi phí">
+          <ORadio nhom="cp-nhom" gt="tatca" dang={nhom} dat={setNhom}>Tất cả</ORadio>
+          {oNhom.map((n) => <ORadio key={n.MaNhom} nhom="cp-nhom" gt={n.MaNhom} dang={nhom} dat={setNhom}>{n.Ten}{n.TrangThai !== 'Active' && ' (ngưng)'}</ORadio>)}
+        </NhomLoc>
+      </>}
+      dau={(nutLoc) => (
+        <div className="dh2-hang">
+          <h2 className="dh2-tieu">Chi phí {TEN_KY[ma].toLowerCase()}</h2>
+          <div className="dh2-nut">
+            {nutLoc}
+            {laAdmin && !form && dm.ds && dm.ds.length > 0 && <button className="dh-nho" onClick={() => { setForm('moi'); setTin(null) }}>+ Ghi chi phí</button>}
+            <button className="nut-vien dh-nho" disabled={ds.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
+          </div>
+        </div>
+      )}>
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       {dm.ds && dm.ds.length === 0 && (
         <section className="the the-rong">
@@ -49,15 +67,10 @@ export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string })
           {laAdmin && <button onClick={() => napNhomCoSan(new Set(), uid).then(() => setTin('Đã nạp 4 nhóm có sẵn.'), (e) => setTin((e as Error).message))}>Nạp 4 nhóm có sẵn</button>}
         </section>
       )}
-      {laAdmin && !form && dm.ds && dm.ds.length > 0 && <button onClick={() => { setForm('moi'); setTin(null) }}>+ Ghi chi phí</button>}
       {form && <FormChiPhi cu={form === 'moi' ? null : form} uid={uid} tenToi={tenToi} dm={dm.ds ?? []}
         xong={(m) => { setForm(null); setTin(m) }} huy={() => setForm(null)} />}
 
       <section className="the the-rong">
-        <h2>Chi phí {TEN_KY[ma].toLowerCase()}</h2>
-        <div className="dai-chip" role="tablist">
-          {KY.map((k) => <button key={k} role="tab" aria-selected={ma === k} className={ma === k ? 'chip dang-chon' : 'chip'} onClick={() => setMa(k)}>{TEN_KY[k]}</button>)}
-        </div>
         <div className="tk-o cp-o">
           <div className="o-so-mot"><span>Tổng chi</span><strong>{raw ? dinhDangSo(t.tong) + 'đ' : '—'}</strong></div>
           {oNhom.map((n) => (
@@ -69,13 +82,10 @@ export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string })
         {Object.keys(t.xe).length > 0 && (
           <p className="ghi-chu">Chi phí xe theo từng xe: {Object.entries(t.xe).sort((a, b) => b[1] - a[1]).map(([x, n]) => `${x} ${dinhDangSo(n)}đ`).join(' · ')}</p>
         )}
-        <div className="tk-dem">
-          <span className="ghi-chu"><b>{ds.length}</b> khoản{nhom !== 'tatca' && ` · ${tenNhom(nhom)}`}{nhom !== 'tatca' && <> · <button className="nut-lien" onClick={() => setNhom('tatca')}>bỏ lọc</button></>}</span>
-          <button className="nut-vien" disabled={ds.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
-        </div>
       </section>
 
-      <section className="the the-rong">
+      <section className="the the-rong dh2-bang">
+        <div className="dh2-tom"><span><b>{ds.length}</b> khoản · {dinhDangSo(ds.reduce((s, c) => s + c.SoTien, 0))}đ{nhom !== 'tatca' && ` · ${tenNhom(nhom)}`}{nhom !== 'tatca' && <> · <button className="nut-lien" onClick={() => setNhom('tatca')}>bỏ lọc</button></>}</span></div>
         {loi && <p className="loi">{loi}</p>}
         {!raw ? <p>Đang tải…</p> : (
           <table className="bang-ton tk-bang">
@@ -95,7 +105,7 @@ export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string })
         )}
         {laAdmin && ds.length > 0 && <p className="ghi-chu">Bấm một dòng để sửa hoặc xoá.</p>}
       </section>
-    </div>
+    </KhungLoc>
   )
 }
 

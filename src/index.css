@@ -231,6 +231,13 @@ textarea { resize: vertical; }
 .bang-nhap-dau { font-size: 0.8rem; color: var(--chu-phu); }
 .bang-nhap-dong small { display: block; color: var(--chu-phu); font-size: 0.78rem; }
 .bang-nhap-dong input { padding: 10px 6px; text-align: right; min-width: 0; }
+/* Chọn thương hiệu khi nhập hàng (15/12/2026) */
+.nhap-th { display: grid; gap: 4px; margin: 4px 0 8px; }
+.nhap-th-nhan { font-size: 0.85rem; color: var(--chu-phu); }
+.nhap-th .chip small { opacity: .7; margin-left: 2px; }
+@media (min-width: 900px) { .nhap-th .dai-chip { flex-wrap: wrap; overflow: visible; } }
+.bang-nhap-nhom { font-weight: 600; color: var(--chinh); border-bottom: 1px solid var(--vien); padding: 8px 0 2px; }
+.bang-nhap-dong.khac-th { opacity: .75; }
 .bang-ton { width: 100%; border-collapse: collapse; }
 .bang-ton th { text-align: left; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--chu-phu); font-weight: 600; padding: 8px 6px; background: var(--nhat); border-bottom: 1px solid var(--vien); }
 .bang-ton td { padding: 10px 4px; border-bottom: 1px solid var(--vien); }
@@ -1494,3 +1501,6 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 }
 .bang-cot td.c-nghi { text-align: right; }
 .dm-mo { padding: 12px 16px 6px; display: grid; gap: 10px; }
+.dh2-tieu { margin: 0; font-size: 1.1rem; flex: 1 1 auto; min-width: 0; }
+@media (max-width: 899px) { .dh2.kl .dh2-nut { flex-wrap: wrap; } .dh2.kl .dh2-nut > * { flex: 1 1 auto; } }
+@media (min-width: 900px) { .bang-nhap, .nhap-th { max-width: 860px; } }

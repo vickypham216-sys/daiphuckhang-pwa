@@ -1104,3 +1104,9 @@ Vicky: "rà lại layout, ux/ui các trang nếu dùng laptop thì lấy layout 
 - DanhMuc thêm prop `bangKV` (Sản phẩm & giá, Nhà cung cấp, Xe): lọc trái (trạng thái), tìm, "+ Thêm", bảng chọn cột (khoá `cot:dm:<bộ sưu tập>`) + Excel, bấm dòng mở form sửa/ngưng ngay dưới dòng. Điện thoại vẫn danh sách thẻ + nút "Bộ lọc".
 - Nhân viên: lọc trái (vai trò, hiện tài khoản ngưng), tìm tên/SĐT/đăng nhập, "+ Nhân viên" mở form.
 Chưa làm (đợt sau): Sổ quỹ / Chi phí / Nhập hàng / Xuất huỷ / Công nợ chuyển sang lọc trái + bảng; Điều phối, Xuất kho giữ dạng thẻ chuyến.
+
+## 15/12/2026 — Nhập hàng chọn theo thương hiệu + cụm Kế toán kiểu KiotViet
+- Sản phẩm có trường mới **Thương hiệu** (`ThuongHieu`, không bắt buộc, chuẩn hoá Title Case). Trống → app đoán theo tên (`src/lib/thuongHieu.ts`: khớp nguyên từ với thương hiệu đã khai ở sản phẩm khác + danh sách gợi ý Lavie/Viva/Aquafina/Biwase/Dasani/Vĩnh Hảo/Satori/Ion Life; không khớp → "Khác"). Test: `scripts/kiemTraThuongHieu.ts`.
+- Form Nhập hàng (Kho.tsx FormNhap): hàng chip thương hiệu (số SP; dấu • = đã nhập số ở thương hiệu đó). "Tất cả" → nhóm theo thương hiệu có tiêu đề. Chọn một thương hiệu → chỉ hiện SP của nó, **dòng đã nhập số ở thương hiệu khác vẫn hiện (mờ)** để không lưu sót/nhầm.
+- `src/components/KhungLoc.tsx`: khung lọc trái + thanh trên (dùng chung). Áp cho Sổ quỹ (Thời gian/Quỹ/Loại chứng từ), Chi phí (Thời gian/Nhóm), Công nợ khách (Loại nợ + tìm + Excel mới), Công nợ NCC (Tình trạng + tìm). Logic tính không đổi.
+- Không đổi rules, không chuyển dữ liệu.
