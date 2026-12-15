@@ -94,13 +94,16 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
 
   // ── Tiền ───────────────────────────────────────────────────────────
   const can = phaiThu(dong, vo)
-  const [cachTra, setCachTra] = useState<'tm' | 'ck' | 'no' | 'chia'>('tm')
-  const [chia, setChia] = useState<{ tm: string; ck: string; no: string }>({ tm: '', ck: '', no: '' })
-  const TT =
-    cachTra === 'tm' ? { TienMat: can, ChuyenKhoan: 0, GhiNo: 0 }
-    : cachTra === 'ck' ? { TienMat: 0, ChuyenKhoan: can, GhiNo: 0 }
-    : cachTra === 'no' ? { TienMat: 0, ChuyenKhoan: 0, GhiNo: can }
-    : { TienMat: so(chia.tm), ChuyenKhoan: so(chia.ck), GhiNo: so(chia.no) }
+  // Vicky 15/12/2026: một ô "Khách thanh toán". Để trống = khách nợ hết; nhập
+  // số thì chọn Tiền mặt / Chuyển khoản; phần còn thiếu tự ghi nợ.
+  const [traGo, setTraGo] = useState('')
+  const [hinhThuc, setHinhThuc] = useState<'tm' | 'ck'>('tm')
+  const daTra = Math.max(0, so(traGo))
+  const TT = {
+    TienMat: hinhThuc === 'tm' ? daTra : 0,
+    ChuyenKhoan: hinhThuc === 'ck' ? daTra : 0,
+    GhiNo: can - daTra,
+  }
   const tenKhach = don?.TenKhach ?? kh?.Ten ?? ''
   const noiDungCK = noiDungChuyenKhoan(tenKhach, (don?.id ?? 'TC').slice(0, 6))
 
@@ -118,6 +121,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       LyDoGiaoThieu: lyDoThieu.trim() || null, LyDoGiamGia: lyDoGiam.trim() || null,
       KhachBaoSai: khachBaoSai, KhachNoiDaDat: khachNoi.trim() || null,
     })
+    if (daTra > can) return setLoi(`Khách thanh toán ${dinhDangSo(daTra)}đ — nhiều hơn số phải thu ${dinhDangSo(can)}đ.`)
     if (l) return setLoi(l)
     if (TT.GhiNo > 0 && taiCho && !kh?.id) return setLoi('Khách lẻ không ghi nợ được — chọn khách có trong danh sách.')
 
@@ -233,23 +237,29 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
 
       {!khongGiao && (
         <div className="khoi-tien">
-          <h3>Thu tiền: {dinhDangSo(can)}đ{tienCoc(vo) > 0 && <small> (gồm cọc {dinhDangSo(tienCoc(vo))}đ)</small>}</h3>
-          <div className="hang-nut nho">
-            {(['tm', 'ck', 'no', 'chia'] as const).map((k) => (
-              <button key={k} type="button" className={cachTra === k ? '' : 'nut-vien'} onClick={() => setCachTra(k)}>
-                {{ tm: 'Tiền mặt', ck: 'Chuyển khoản', no: 'Ghi nợ', chia: 'Chia' }[k]}
-              </button>
-            ))}
-          </div>
-          {cachTra === 'chia' && (
-            <div className="bang-chia">
-              {(['tm', 'ck', 'no'] as const).map((k) => (
-                <label key={k}>{{ tm: 'Tiền mặt', ck: 'Chuyển khoản', no: 'Ghi nợ' }[k]}
-                  <input inputMode="numeric" value={chia[k] ? dinhDangSo(so(chia[k])) : ''} onChange={(e) => setChia({ ...chia, [k]: e.target.value.replace(/\D/g, '') })} />
-                </label>
-              ))}
-              <p className="ghi-chu">Còn thiếu: {dinhDangSo(can - TT.TienMat - TT.ChuyenKhoan - TT.GhiNo)}đ</p>
-            </div>
+          <h3>Phải thu: {dinhDangSo(can)}đ{tienCoc(vo) > 0 && <small> (gồm cọc {dinhDangSo(tienCoc(vo))}đ)</small>}</h3>
+          {can > 0 && (
+            <>
+              <label className="o-tra">Khách thanh toán
+                <span className="o-tra-hang">
+                  <input inputMode="numeric" aria-label="Khách thanh toán" placeholder="Để trống = khách nợ"
+                    value={traGo ? dinhDangSo(so(traGo)) : ''} onChange={(e) => setTraGo(e.target.value.replace(/\D/g, ''))} />
+                  {daTra !== can && <button type="button" className="nut-vien" onClick={() => setTraGo(String(can))}>Đủ</button>}
+                </span>
+              </label>
+              {daTra > 0 && (
+                <div className="hang-nut nho" role="radiogroup" aria-label="Hình thức thanh toán">
+                  {(['tm', 'ck'] as const).map((k) => (
+                    <button key={k} type="button" role="radio" aria-checked={hinhThuc === k} className={hinhThuc === k ? '' : 'nut-vien'} onClick={() => setHinhThuc(k)}>
+                      {k === 'tm' ? 'Tiền mặt' : 'Chuyển khoản'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {daTra > can ? <p className="loi">Nhiều hơn số phải thu {dinhDangSo(can)}đ.</p>
+                : daTra < can ? <p className="tra-no">Khách nợ: <b>{dinhDangSo(can - daTra)}đ</b>{daTra > 0 ? ` (đã trả ${dinhDangSo(daTra)}đ)` : ''}</p>
+                : <p className="tra-du">✓ Thu đủ bằng {hinhThuc === 'tm' ? 'tiền mặt' : 'chuyển khoản'}</p>}
+            </>
           )}
           {TT.ChuyenKhoan > 0 && <MaQR tk={tk} soTien={TT.ChuyenKhoan} noiDung={noiDungCK} />}
           {TT.ChuyenKhoan > 0 && <p className="ghi-chu">Kế toán sẽ đối chiếu sao kê và xác nhận khoản chuyển này.</p>}

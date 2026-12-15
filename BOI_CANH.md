@@ -1056,3 +1056,9 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - Đếm đơn `TrangThai == 'Huy'` do NGƯỜI KHÁC huỷ (`SuaBoi != uid`) trong 7 ngày, `SuaLuc` sau mốc đã xem. Bấm chuông → danh sách (mã, khách, tiền, ai huỷ, lúc nào, ngày giao, lý do), đơn mới tô đỏ; "Đánh dấu đã xem" ghi `DaXem/{uid}.HuyDon = serverTimestamp` (đồng bộ mọi máy của Admin đó).
 - Rules: `DaXem/{uid}` chỉ Admin đọc/ghi doc của chính mình, chỉ trường `HuyDon = request.time`.
 - Chưa có: báo khi app đang đóng (push / Zalo).
+
+## 15/12/2026 — Giao hàng: một ô "Khách thanh toán"
+- Vicky: giao diện thu tiền quá nhiều nút (Tiền mặt / Chuyển khoản / Ghi nợ / Chia). Không nhập = khách nợ; nhập thì chọn chuyển khoản hoặc tiền mặt.
+- Màn giao: "Phải thu N đ" + ô **Khách thanh toán** (nút "Đủ" điền nhanh đúng số phải thu). Để trống → ghi nợ hết. Có số → hiện 2 nút **Tiền mặt** (mặc định) / **Chuyển khoản**; phần còn thiếu tự ghi nợ, hiện dòng đỏ "Khách nợ: X đ". Nhập lớn hơn số phải thu → chặn. Phải thu 0đ → không hiện ô.
+- Bỏ "Chia" (không còn trả một phần tiền mặt + một phần CK trong cùng phiếu). TT vẫn {TienMat, ChuyenKhoan, GhiNo} như cũ → máy chủ, rules, báo cáo không đổi.
+- Đã thử trên emulator: để trống → GhiNo 375k; trả 100k CK → CK 100k (QR + chờ xác nhận) + nợ 115k; "Đủ" → tiền mặt 50k.
