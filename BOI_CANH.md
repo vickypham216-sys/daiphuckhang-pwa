@@ -1094,3 +1094,6 @@ Vicky đồng ý: mục Báo cáo › "Khách hàng" và Khách hàng › "Báo 
 Vicky: bỏ "Không giao được (khách vắng, từ chối…)" và "Khách báo đơn bị ghi sai".
 - Không giao được: không còn ô tick — đơn đặt mà mọi dòng giao = 0 thì tự là KhongGiao (hỏi lý do, nút "Lưu: không giao được"). Bỏ hẳn sẽ làm tài xế không đóng được đơn khách vắng.
 - Khách báo sai: bỏ khỏi form (KhachBaoSai luôn false). Phiếu cũ vẫn hiện cảnh báo / thống kê ở Hoá đơn.
+
+## Bỏ nút "+ Đơn tại chỗ" của tài xế (15/12/2026)
+Vicky: tài xế không bán tại chỗ. Màn Chuyến của tôi bỏ nút "+ Đơn tại chỗ" và tiêu đề "Đơn tại chỗ (0)"; chỉ còn "+ Thu nợ". Phiếu tại chỗ cũ (nếu có) vẫn liệt kê. Logic tại chỗ (GiaoHang taiCho, rules, giaoLogic) giữ nguyên — chỉ ẩn lối vào.
