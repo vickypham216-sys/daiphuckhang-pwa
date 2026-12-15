@@ -271,13 +271,13 @@ export default function App() {
         ) : manHien === 'nhatky' ? (
           <NhatKyThayDoi />
         ) : manHien === 'xe' ? (
-          <DanhMuc key="xe" ch={XE} uid={phien.uid} duocSua={co('xe')} />
+          <DanhMuc key="xe" ch={XE} uid={phien.uid} duocSua={co('xe')} bangKV />
         ) : manHien === 'sanpham' ? (
-          <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={co('sanpham')} />
+          <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={co('sanpham')} bangKV />
         ) : manHien === 'hanghoa' ? (
           <HangHoa />
         ) : manHien === 'ncc' ? (
-          <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={co('ncc')} />
+          <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={co('ncc')} bangKV />
         ) : manHien === 'khach' ? (
           <DanhMuc key="kh" ch={KHACH_HANG} uid={phien.uid} duocSua={co('khach')} duocSuaGhi={co('suakhach')} duocNgung={co('ngungkhach')} chiTiet={(x, sua) => <ChiTietKhach key={x.id} kh={x} sua={sua} />}
             bang={(a) => <BangKhach ds={a.ds} loi={a.loi} nutThem={a.nutThem} chiTiet={a.moDong} />} />
