@@ -1366,3 +1366,15 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .tra-du { margin: 6px 0 0; color: var(--chinh); font-weight: 600; }
 .vo-ket { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--vang-nen); color: var(--vang-chu); }
 .tra-khach { color: var(--vang-chu); }
+
+/* Khách hàng kiểu KiotViet (15/12/2026) */
+.kh-khoang { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; margin-bottom: 8px; font-size: 0.8rem; color: var(--chu-phu); }
+.kh-khoang > span { grid-column: 1 / -1; }
+.kh-khoang input { min-width: 0; }
+.kh2 .bang-cot td { white-space: nowrap; }
+.kh2 .bang-cot td.c-ghiChu, .kh2 .bang-cot td.c-diaChi { white-space: normal; min-width: 160px; max-width: 280px; }
+.kh2 .bang-cot tr.dong-mo-rong > td { white-space: normal; }
+.kh-mo { padding: 10px 4px 4px; text-align: left; }
+.dh2-the .kh-mo { background: var(--the); border: 1px solid var(--vien); border-top: 0; border-radius: 0 0 10px 10px; padding: 10px; }
+.man-rong-tin { max-width: 1400px; margin: 8px auto 0; }
+.kh2 .chi-may-tinh-flex { gap: 8px; align-items: center; }

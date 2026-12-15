@@ -10,6 +10,7 @@ import PhanQuyen from './screens/PhanQuyen'
 import { CungCapQuyen, useTinhQuyen } from './lib/quyen'
 import ChiTietKhach from './screens/ChiTietKhach'
 import DanhMuc from './screens/DanhMuc'
+import BangKhach from './screens/BangKhach'
 import DonHang from './screens/DonHang'
 import DieuPhoi from './screens/DieuPhoi'
 import Kho from './screens/Kho'
@@ -278,7 +279,8 @@ export default function App() {
         ) : manHien === 'ncc' ? (
           <DanhMuc key="ncc" ch={NHA_CUNG_CAP} uid={phien.uid} duocSua={co('ncc')} />
         ) : manHien === 'khach' ? (
-          <DanhMuc key="kh" ch={KHACH_HANG} uid={phien.uid} duocSua={co('khach')} duocSuaGhi={co('suakhach')} duocNgung={co('ngungkhach')} chiTiet={(x, sua) => <ChiTietKhach key={x.id} kh={x} sua={sua} />} />
+          <DanhMuc key="kh" ch={KHACH_HANG} uid={phien.uid} duocSua={co('khach')} duocSuaGhi={co('suakhach')} duocNgung={co('ngungkhach')} chiTiet={(x, sua) => <ChiTietKhach key={x.id} kh={x} sua={sua} />}
+            bang={(a) => <BangKhach ds={a.ds} loi={a.loi} nutThem={a.nutThem} chiTiet={a.moDong} />} />
         ) : (
           <TongQuan di={di} />
         )}

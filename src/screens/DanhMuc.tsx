@@ -217,7 +217,7 @@ export async function taoKhach(du: Record<string, unknown>, tatCa: BanGhi[], uid
   }
 }
 
-export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNgung = duocSua, chiTiet }: {
+export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNgung = duocSua, chiTiet, bang }: {
   ch: CauHinhDanhMuc; uid: string
   /** Thêm mới (và nạp bản ghi có sẵn). */
   duocSua: boolean
@@ -227,6 +227,8 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
   duocNgung?: boolean
   /** Có = bấm dòng mở màn chi tiết (ai cũng xem); `sua` = form sửa + nút ngưng (chỉ người được sửa). */
   chiTiet?: (x: BanGhi & { id: string }, sua: ReactNode | undefined) => ReactNode
+  /** Thay danh sách bằng bảng riêng (Khách hàng kiểu KiotViet, 15/12/2026). */
+  bang?: (a: { ds: BanGhi[] | null; loi: string | null; nutThem: ReactNode; moDong: (x: BanGhi & { id: string }) => ReactNode }) => ReactNode
 }) {
   const [ds, setDs] = useState<BanGhi[] | null>(null)
   const [loiTai, setLoiTai] = useState<string | null>(null)
@@ -318,6 +320,27 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
       )}
     </>
   )
+
+  if (bang)
+    return (
+      <>
+        {tin && <p className="tin-tot man-rong-tin" role="status">{tin}</p>}
+        {moThem && (
+          <div className="man man-rong">
+            <section className="the the-rong">
+              <h2>Thêm {ch.tenMot}</h2>
+              <FormBanGhi ch={ch} dau={ch.macDinh ?? {}} tatCa={tatCa} luu={them} huy={() => setMoThem(false)} nutLuu="Thêm" />
+            </section>
+          </div>
+        )}
+        {bang({
+          ds,
+          loi: loiTai,
+          nutThem: duocSua && !moThem ? <button className="dh-nho" onClick={() => { setMoThem(true); setTin(null) }}>+ {ch.tenMot[0].toUpperCase() + ch.tenMot.slice(1)}</button> : null,
+          moDong: (x) => (chiTiet ? chiTiet(x, coPhanSua ? phanSua(x) : undefined) : coPhanSua ? phanSua(x) : null),
+        })}
+      </>
+    )
 
   return (
     <div className={'man' + (chiTiet ? ' man-rong' : '')}>

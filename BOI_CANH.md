@@ -1074,3 +1074,11 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - "Đang nợ" tài xế thấy = sổ `CongNoKhach` (chưa tính phiếu khác trong chuyến đang chạy).
 - Đã thử trên emulator (giá 50k): khách nợ 2 trả dư 5 → xoá 2 + hoàn 150k (thu 225k); thiếu 3 → cọc 150k (thu 365k); tại chỗ mua 1 trả 9 → trả lại khách 375k tiền mặt; tick nợ → nợ 2 vỏ. Tiền mặt phải nộp 265k; công nợ sau chốt đúng từng khách.
 - CHƯA: vỏ trả ở văn phòng / phiếu thu nợ của tài xế vẫn chỉ trừ nợ vỏ (chặn thu quá nợ); khách đang có NỢ VỎ ÂM từ trước (do cấn trừ sai) chưa được chuyển thành cọc — cần Vicky duyệt.
+
+## Khách hàng kiểu KiotViet (15/12/2026)
+Vicky gửi ảnh màn Khách hàng KiotViet. Màn "Danh sách khách hàng" thành bảng (`src/screens/BangKhach.tsx`, nối qua prop `bang` của DanhMuc — thêm / sửa / ngưng và quyền khach/suakhach/ngungkhach giữ nguyên):
+- Cột mặc định: Mã KH, Tên, Điện thoại, Ghi chú, Nợ hiện tại, Số ngày nợ, Tổng bán; dòng tổng; chọn cột (khoá `cot:khachhang`), xuất Excel. Bấm dòng mở ChiTietKhach ngay dưới dòng.
+- Lọc trái: trạng thái, nhóm, khu vực, loại (Cá nhân/Công ty theo LoaiNguoiMua), giới tính, sinh nhật (hôm nay/7/30 ngày tới), người tạo (chỉ Admin/Điều phối đọc được NguoiDung), ngày tạo, thời gian tính tổng bán, tổng bán từ–tới, giao dịch cuối, nợ hiện tại từ–tới, số ngày nợ từ–tới. Điện thoại: thẻ + nút "Bộ lọc".
+- Nợ hiện tại = CongNoKhach.NoTien; vai trò không đọc được CongNoKhach → ẩn các cột/lọc nợ.
+- Số ngày nợ (`src/lib/dsKhach.ts`, test `scripts/kiemTraDsKhach.ts`): trả nợ cũ trước → đi lùi từ hoá đơn ghi nợ mới nhất (bỏ chuyến chưa chốt, tính cả CK "không thấy") tới khi đủ NoTien; ngày hoá đơn đó = nợ từ ngày. Không đủ (nợ đầu kỳ) → "trước …".
+- Tổng bán / số lần / giao dịch cuối: cộng PhieuGiao trong khoảng chọn (mặc định 3 tháng, có "Toàn thời gian"). Đọc dài = tốn lượt đọc Firestore; nếu cần tổng bán trọn đời thường xuyên, nên cộng dồn vào CongNoKhach lúc chốt chuyến.
