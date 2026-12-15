@@ -564,6 +564,22 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    // Chữ ký khách khi giao (15/12/2026): ghi CÙNG batch với phiếu giao, bởi
+    // chính người tạo phiếu; ảnh PNG data URL ≤ 150 000 ký tự. Không sửa / xoá.
+    match /ChuKy/{id} {
+      allow read: if laNhanVien();
+      allow create: if laNhanVien()
+        && request.resource.data.keys().hasOnly(['Anh', 'TaoBoi', 'Luc'])
+        && request.resource.data.TaoBoi == request.auth.uid
+        && request.resource.data.Luc == request.time
+        && request.resource.data.Anh is string
+        && request.resource.data.Anh.size() <= 150000
+        && request.resource.data.Anh.matches('data:image/png;base64,[A-Za-z0-9+/=]+')
+        && existsAfter(/databases/$(database)/documents/PhieuGiao/$(id))
+        && getAfter(/databases/$(database)/documents/PhieuGiao/$(id)).data.TaoBoi == request.auth.uid
+        && getAfter(/databases/$(database)/documents/PhieuGiao/$(id)).data.get('KyNhan', false) == true;
+      allow update, delete: if false;
+    }
     // Đơn có trong chuyến → "Đã giao" / "Không giao được", CÙNG LÚC với phiếu
     // giao (một batch): phiếu phải có thật sau lần ghi này.
     function ghiDaGiao(id) {

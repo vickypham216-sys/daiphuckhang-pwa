@@ -27,6 +27,9 @@ export interface HoaDon {
   /** Tài xế ghi: khách báo đơn bị ghi sai so với khách đã đặt. */
   KhachBaoSai?: boolean
   KhachNoiDaDat?: string | null
+  /** Ký nhận (15/12/2026): có ảnh ở ChuKy/{id}; không ký thì có lý do. */
+  KyNhan?: boolean
+  LyDoKhongKy?: string | null
 }
 
 /** Mã ngắn dễ đọc. Đơn đặt và hoá đơn của nó dùng chung id → chung đuôi. */

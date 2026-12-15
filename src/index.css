@@ -1514,3 +1514,9 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .hd-gc-o { display: grid; gap: 6px; }
 .hd-gc-o textarea { width: 100%; min-height: 56px; }
 .hd-gc-o button { justify-self: start; width: auto; }
+/* Ký nhận khi giao (15/12/2026) */
+.ky-ten canvas { width: 100%; max-width: 480px; aspect-ratio: 600 / 220; border: 1.5px dashed var(--vien); border-radius: 8px; background: #fff; touch-action: none; display: block; }
+.ky-ten-chan { display: flex; justify-content: space-between; align-items: center; max-width: 480px; margin-top: 4px; }
+.ky-ten-chan button { width: auto; }
+.khoi-ky { display: grid; gap: 8px; }
+.hd-chu-ky { max-width: 260px; border: 1px solid var(--vien); border-radius: 6px; background: #fff; display: block; }

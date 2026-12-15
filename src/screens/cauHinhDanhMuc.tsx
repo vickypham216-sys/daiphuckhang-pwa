@@ -96,6 +96,8 @@ export const KHACH_HANG: CauHinhDanhMuc = {
     { ma: 'Email', nhan: 'Email', kieu: 'email' },
     { ma: 'Facebook', nhan: 'Facebook', kieu: 'chu' },
     { ma: 'GhiChu', nhan: 'Ghi chú cho tài xế', kieu: 'dai', goiY: 'Giờ giao, gửi bảo vệ, tầng mấy…' },
+    // Ký nhận (15/12/2026): mặc định không bắt buộc; tick → tài xế phải lấy chữ ký mới lưu được.
+    { ma: 'BatBuocKy', nhan: 'Bắt buộc khách ký nhận khi giao', kieu: 'co' },
     // Tab "Thông tin xuất hoá đơn" (KiotViet, 10/12/2026) — xem lib/xuatHD.ts.
     { ma: 'LoaiNguoiMua', nhan: 'Người mua là', kieu: 'chon', tab: TAB_HD,
       luaChon: [{ giaTri: '', nhan: '— Chưa khai —' }, ...(Object.keys(TEN_LOAI_NGUOI_MUA) as LoaiNguoiMua[]).map((k) => ({ giaTri: k, nhan: TEN_LOAI_NGUOI_MUA[k] }))] },
