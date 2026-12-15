@@ -56,6 +56,9 @@ export interface ThanhToan {
 }
 
 export const tienHang = (dong: DongGiao[]) => dong.reduce((s, d) => s + d.SoLuong * d.DonGia, 0)
+/** Giá cọc 1 vỏ khi Admin chưa đặt CaiDat/Vo (Vicky chốt 50.000đ, 15/12/2026). Đặt 0 = tắt cọc. */
+export const GIA_COC_MAC_DINH = 50000
+
 /** Tiền cọc của phiếu, MANG DẤU: + thu cọc, − hoàn cọc. */
 export const tienCoc = (vo: VoGiao[]) => vo.reduce((s, v) => s + (v.CocVo - (v.HoanCocVo ?? 0)) * v.GiaCocVo, 0)
 export const phaiThu = (dong: DongGiao[], vo: VoGiao[]) => tienHang(dong) + tienCoc(vo)

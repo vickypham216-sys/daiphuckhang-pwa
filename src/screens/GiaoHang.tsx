@@ -15,6 +15,7 @@ import type { CoId } from '../lib/nghe'
 import MaQR from '../components/MaQR'
 import { boDau, type BanGhi } from './DanhMuc'
 import {
+  GIA_COC_MAC_DINH,
   chiaVo,
   coGiamGia,
   coGiaoThieu,
@@ -89,7 +90,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const [voThuGo, setVoThuGo] = useState<string | undefined>(undefined)
   const [khachNoVo, setKhachNoVo] = useState(false)
   const caiDatVo = useNgheMot<{ GiaCocVo?: number }>(() => doc(db, 'CaiDat', 'Vo'), [])
-  const giaCoc = Number(caiDatVo?.GiaCocVo ?? 0)
+  // Chưa có CaiDat/Vo → giá mặc định; Admin đặt 0 = tắt cọc.
+  const giaCoc = caiDatVo === undefined ? 0 : Number(caiDatVo?.GiaCocVo ?? GIA_COC_MAC_DINH)
   const khId = don?.KhachHangId ?? kh?.id ?? null
   const cn = useNgheMot<{ NoVo?: TheoSp }>(() => (khId ? doc(db, 'CongNoKhach', khId) : null), [khId])
   const dangNo = tongVo(cn?.NoVo)
@@ -260,7 +262,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
               )}
             </>
           )}
-          {!(giaCoc > 0) && caiDatVo !== undefined && <p className="ghi-chu">Admin chưa đặt giá cọc vỏ: thiếu ghi nợ, dư trừ vào nợ vỏ.</p>}
+          {!(giaCoc > 0) && caiDatVo !== undefined && <p className="ghi-chu">Cọc vỏ đang tắt (Admin đặt giá 0): thiếu ghi nợ, dư trừ vào nợ vỏ.</p>}
         </div>
       )}
 

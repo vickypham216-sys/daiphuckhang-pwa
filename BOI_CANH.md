@@ -1064,7 +1064,7 @@ Yêu cầu (ảnh form "Thanh toán" KiotViet): khi thu tiền khách phải th�
 - Đã thử trên emulator: để trống → GhiNo 375k; trả 100k CK → CK 100k (QR + chờ xác nhận) + nợ 115k; "Đủ" → tiền mặt 50k.
 ## 14/12/2026 — Cọc vỏ quay lại, luật như Mia Water
 - Vicky: "thu vỏ và trả cọc làm giống app Mia water. Thu vỏ ít hơn thì tính cọc là bình thường, nhưng trả vỏ thì app không trừ tiền mà cấn trừ vỏ khách nợ (thực tế khách không nợ)". Khách đã đóng cọc từ trước khi có app; trả vỏ về thì app trừ vào "nợ vỏ" (thành nợ âm) thay vì hoàn tiền cọc. ĐỔI quyết định 07/12 "không cọc".
-- Giá cọc: một giá cho vỏ chung, `CaiDat/Vo.GiaCocVo`, Admin đặt ở Kế toán → "Tài khoản CK & cọc vỏ" (menu Tài khoản nhận tiền). **Chưa đặt / 0 = như cũ** (thiếu ghi nợ, dư trừ nợ).
+- Giá cọc: Vicky chốt **50.000đ/vỏ** (15/12/2026) = `GIA_COC_MAC_DINH` khi chưa có `CaiDat/Vo`. Admin đổi ở Kế toán → "Tài khoản CK & cọc vỏ" (menu Tài khoản nhận tiền); **đặt 0 = tắt cọc** (thiếu ghi nợ, dư trừ nợ như cũ).
 - `giaoLogic.chiaVo(giao, thu, đangNợ, tickNợ, giáCọc)` (= Mia `soVoTinhCoc`):
   - thiếu vỏ: mặc định THU CỌC; tài xế tick "Khách nợ vỏ — không thu cọc" thì ghi nợ.
   - dư vỏ: XOÁ NỢ VỎ trước (tối đa số đang nợ trên sổ, âm coi như 0), phần còn lại HOÀN CỌC → trừ vào tiền phải thu. Ô tick không tác dụng.

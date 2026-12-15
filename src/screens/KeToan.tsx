@@ -14,6 +14,7 @@ import TatToanVo from './TatToanVo'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
+import { GIA_COC_MAC_DINH } from '../../functions/src/giaoLogic'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import { taiKhoanHopLe, boDau as boDauQR, type TaiKhoanNhan } from '../lib/vietQR'
 import type { Chuyen } from '../lib/dieuPhoi'
@@ -267,7 +268,7 @@ function GiaCocVo() {
   const [go, setGo] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
-  const hien = go ?? (cd?.GiaCocVo ? String(cd.GiaCocVo) : '')
+  const hien = go ?? (cd === undefined ? '' : String(cd?.GiaCocVo ?? GIA_COC_MAC_DINH))
   async function luu() {
     setLoi(null); setTin(null)
     const gia = Number((go ?? '').replace(/\D/g, '') || 0)
@@ -281,7 +282,7 @@ function GiaCocVo() {
   return (
     <section className="the the-rong">
       <h2>Cọc vỏ</h2>
-      <p className="ghi-chu">Giao hàng: khách giữ thêm vỏ → <b>thu cọc</b> (trừ khi tài xế tick "khách nợ vỏ"); khách trả dư vỏ → <b>xoá nợ vỏ trước</b>, phần còn lại <b>hoàn cọc</b> (trừ vào tiền phải thu). Để 0 = không dùng cọc.</p>
+      <p className="ghi-chu">Giao hàng: khách giữ thêm vỏ → <b>thu cọc</b> (trừ khi tài xế tick "khách nợ vỏ"); khách trả dư vỏ → <b>xoá nợ vỏ trước</b>, phần còn lại <b>hoàn cọc</b> (trừ vào tiền phải thu). Mặc định 50.000đ. Để 0 = không dùng cọc.</p>
       <label>Giá cọc 1 vỏ (đ)
         <input inputMode="numeric" value={hien ? dinhDangSo(Number(hien.replace(/\D/g, '') || 0)) : ''} placeholder="VD: 50.000" onChange={(e) => setGo(e.target.value.replace(/\D/g, ''))} />
       </label>
