@@ -1089,3 +1089,8 @@ Báo cáo › Khách hàng (`BaoCaoKhach.tsx`) chuyển sang bố cục lọc tr
 
 ## Đổi tên mục báo cáo khách (15/12/2026)
 Vicky đồng ý: mục Báo cáo › "Khách hàng" và Khách hàng › "Báo cáo khách" (cùng màn baocao/khach) đổi tên thành "Khách lâu không mua / đang nợ" — tránh nhầm với Danh sách khách hàng. Tên mục không lưu ở đâu (không localStorage/URL) nên không ảnh hưởng lối tắt.
+
+## Bỏ 2 ô tick ở form Giao (15/12/2026)
+Vicky: bỏ "Không giao được (khách vắng, từ chối…)" và "Khách báo đơn bị ghi sai".
+- Không giao được: không còn ô tick — đơn đặt mà mọi dòng giao = 0 thì tự là KhongGiao (hỏi lý do, nút "Lưu: không giao được"). Bỏ hẳn sẽ làm tài xế không đóng được đơn khách vắng.
+- Khách báo sai: bỏ khỏi form (KhachBaoSai luôn false). Phiếu cũ vẫn hiện cảnh báo / thống kê ở Hoá đơn.

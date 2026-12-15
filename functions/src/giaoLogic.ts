@@ -109,7 +109,7 @@ export function kiemTraPhieuGiao(p: {
     if (p.Dong.some((d) => d.SoLuong > 0)) return 'Đã đánh dấu "không giao được" thì số giao phải bằng 0.'
     if (!p.LyDoGiaoThieu?.trim()) return 'Cần ghi lý do không giao được.'
   } else {
-    if (p.Dong.every((d) => d.SoLuong === 0)) return 'Chưa giao sản phẩm nào. Nếu khách không nhận, chọn "Không giao được".'
+    if (p.Dong.every((d) => d.SoLuong === 0)) return 'Chưa giao sản phẩm nào. Khách không nhận thì để số giao bằng 0 và ghi lý do "Không giao được".'
     if (p.taiCho && p.Dong.some((d) => d.SoLuong === 0)) return 'Đơn tại chỗ: bỏ dòng có số lượng 0.'
   }
   if (!p.taiCho && coGiaoThieu(p.Dong) && !p.LyDoGiaoThieu?.trim()) return 'Giao ít hơn đơn — cần ghi lý do.'

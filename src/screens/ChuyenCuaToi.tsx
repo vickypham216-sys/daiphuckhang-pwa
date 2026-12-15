@@ -217,7 +217,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
 
       {dangGiao && !moGiao && (
         conDonChuaGiao > 0
-          ? <p className="ghi-chu">Còn {conDonChuaGiao} khách chưa ghi giao. Khách không nhận thì vẫn bấm "Giao" → "Không giao được".</p>
+          ? <p className="ghi-chu">Còn {conDonChuaGiao} khách chưa ghi giao. Khách không nhận thì vẫn bấm "Giao", để số giao bằng 0 và ghi lý do.</p>
           : <button className="nut-to" onClick={veKho}>🏁 Xong giao, về kho</button>
       )}
       {c.TrangThai === 'VeKho' && <p className="tin-tot">Đã về kho — chờ thủ kho đếm. Nộp {dinhDangSo(tong.tm)}đ tiền mặt cho kế toán.</p>}
