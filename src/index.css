@@ -1504,3 +1504,7 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .dh2-tieu { margin: 0; font-size: 1.1rem; flex: 1 1 auto; min-width: 0; }
 @media (max-width: 899px) { .dh2.kl .dh2-nut { flex-wrap: wrap; } .dh2.kl .dh2-nut > * { flex: 1 1 auto; } }
 @media (min-width: 900px) { .bang-nhap, .nhap-th { max-width: 860px; } }
+/* Hoá đơn: chi tiết đơn đặt mở chồng lên ngăn hoá đơn; dòng vỏ ngay dưới hàng hoá (15/12/2026) */
+.hd-don-nen { z-index: 51; }
+.hd-vo { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--vien); font-size: .9rem; }
+.hd-don-nen .dh2-ngan-dau > .nut-vien { white-space: nowrap; flex: none; width: auto; }
