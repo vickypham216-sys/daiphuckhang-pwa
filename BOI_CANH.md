@@ -1110,3 +1110,7 @@ Chưa làm (đợt sau): Sổ quỹ / Chi phí / Nhập hàng / Xuất huỷ / C
 - Form Nhập hàng (Kho.tsx FormNhap): hàng chip thương hiệu (số SP; dấu • = đã nhập số ở thương hiệu đó). "Tất cả" → nhóm theo thương hiệu có tiêu đề. Chọn một thương hiệu → chỉ hiện SP của nó, **dòng đã nhập số ở thương hiệu khác vẫn hiện (mờ)** để không lưu sót/nhầm.
 - `src/components/KhungLoc.tsx`: khung lọc trái + thanh trên (dùng chung). Áp cho Sổ quỹ (Thời gian/Quỹ/Loại chứng từ), Chi phí (Thời gian/Nhóm), Công nợ khách (Loại nợ + tìm + Excel mới), Công nợ NCC (Tình trạng + tìm). Logic tính không đổi.
 - Không đổi rules, không chuyển dữ liệu.
+
+## 15/12/2026 — Hoá đơn: ô "Mã đặt hàng" mở chi tiết đơn; dòng vỏ dưới sản phẩm
+- Chi tiết hoá đơn (HoaDon.tsx ChiTiet) có dòng **Mã đặt hàng** (link, như KiotViet). Bấm → ngăn chi tiết đơn đặt (ChiTietDonDat) chồng lên: trạng thái, khách/SĐT, người lên đơn, kênh bán, xe, thanh toán dự kiến, bảng hàng đặt, tổng, lịch sử sửa. Nút "‹ HDxxxx" / Esc quay về hoá đơn. Bán tại chỗ: "— bán tại chỗ".
+- Dòng "Vỏ: thu…, cọc…" chuyển lên ngay dưới bảng sản phẩm (.hd-vo).
