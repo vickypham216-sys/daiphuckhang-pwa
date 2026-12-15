@@ -13,6 +13,8 @@ import type { Chuyen } from '../lib/dieuPhoi'
 import { noiDungChuyenKhoan, type TaiKhoanNhan } from '../lib/vietQR'
 import type { CoId } from '../lib/nghe'
 import MaQR from '../components/MaQR'
+import KyTen from '../components/KyTen'
+import { LY_DO_KHONG_KY, kiemTraKy } from '../lib/kyNhan'
 import { boDau, type BanGhi } from './DanhMuc'
 import {
   GIA_COC_MAC_DINH,
@@ -120,6 +122,11 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const tenKhach = don?.TenKhach ?? kh?.Ten ?? ''
   const noiDungCK = noiDungChuyenKhoan(tenKhach, (don?.id ?? 'TC').slice(0, 6))
 
+  // ── Ký nhận (15/12/2026) ───────────────────────────────────────────
+  const [chuKy, setChuKy] = useState<string | null>(null)
+  const [lyDoKhongKy, setLyDoKhongKy] = useState('')
+  const batBuocKy = !!khId && khach.find((k) => k.id === khId)?.BatBuocKy === true
+
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
 
@@ -137,6 +144,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     if (can >= 0 && daTra > can) return setLoi(`Khách thanh toán ${dinhDangSo(daTra)}đ — nhiều hơn số phải thu ${dinhDangSo(can)}đ.`)
     if (l) return setLoi(l)
     if (TT.GhiNo !== 0 && taiCho && !kh?.id) return setLoi('Khách lẻ không ghi nợ được — chọn khách có trong danh sách.')
+    const lk = kiemTraKy({ khongGiao, batBuoc: batBuocKy, anh: chuKy, lyDo: lyDoKhongKy })
+    if (lk) return setLoi(lk)
 
     setBan(true)
     const b = writeBatch(db)
@@ -152,8 +161,11 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       CoGiamGia: coGiamGia(dong), LyDoGiamGia: coGiamGia(dong) ? lyDoGiam.trim() : null,
       CoGiaoThieu: !taiCho && coGiaoThieu(dong), LyDoGiaoThieu: !taiCho && (coGiaoThieu(dong) || khongGiao) ? lyDoThieu.trim() : null,
       CK: TT.ChuyenKhoan > 0 ? { TrangThai: 'ChoXacNhan', NoiDung: noiDungCK } : null,
+      KyNhan: !khongGiao && !!chuKy, LyDoKhongKy: !khongGiao && !chuKy ? lyDoKhongKy.trim() : null,
       TaoBoi: uid, TenNguoiTao: tenToi, TaoLuc: serverTimestamp(), GioMay: Date.now(),
     })
+    // Ảnh chữ ký để riêng (ChuKy/{id phiếu}) — danh sách hoá đơn không phải tải ảnh.
+    if (!khongGiao && chuKy) b.set(doc(db, 'ChuKy', ref.id), { Anh: chuKy, TaoBoi: uid, Luc: serverTimestamp() })
     if (don)
       b.update(doc(db, 'DonHang', don.id), {
         TrangThai: khongGiao ? 'KhongGiao' : 'DaGiao', PhieuGiaoId: don.id, SuaLuc: serverTimestamp(), SuaBoi: uid,
@@ -289,6 +301,22 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
           {TT.ChuyenKhoan > 0 && <MaQR tk={tk} soTien={TT.ChuyenKhoan} noiDung={noiDungCK} />}
           {TT.ChuyenKhoan > 0 && <p className="ghi-chu">Kế toán sẽ đối chiếu sao kê và xác nhận khoản chuyển này.</p>}
           </>}
+        </div>
+      )}
+
+      {!khongGiao && (
+        <div className="khoi-ky">
+          <h3>Khách ký nhận{batBuocKy ? ' *' : ''}</h3>
+          <KyTen doi={(a) => { setChuKy(a); if (a) { setLyDoKhongKy(''); setLoi(null) } }} />
+          {!chuKy && !batBuocKy && (
+            <label>Không ký được — lý do
+              <select value={lyDoKhongKy} onChange={(e) => setLyDoKhongKy(e.target.value)}>
+                <option value="">— Chọn lý do —</option>
+                {LY_DO_KHONG_KY.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </label>
+          )}
+          {batBuocKy && !chuKy && <p className="ghi-chu">Khách này bắt buộc ký nhận (cài trong hồ sơ khách).</p>}
         </div>
       )}
 

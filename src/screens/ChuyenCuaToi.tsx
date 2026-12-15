@@ -19,6 +19,8 @@ import FormGiao from './GiaoHang'
 import FormThuNo from './ThuNo'
 import type { PhieuThuSo } from '../../functions/src/thuNoLogic'
 import type { DongGiao, ThanhToan } from '../../functions/src/giaoLogic'
+import NutAnhHoaDon from '../components/NutAnhHoaDon'
+import { maHoaDon, type HoaDon } from '../lib/hoaDon'
 
 interface PhieuGiao {
   DonId: string | null
@@ -174,6 +176,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
                     {pg.KhongGiao ? '✖ Không giao được' : `✔ Đã giao · thu ${dinhDangSo(pg.PhaiThu)}đ`}{pg.chuaGui && ' · ⏳ chưa gửi'}
                   </small>
                 )}
+                {pg && !pg.KhongGiao && <span className="hang-nut nho"><NutAnhHoaDon id={pg.id} h={pg as unknown as HoaDon} ma={maHoaDon(d.id, d.MaDon)} nho /></span>}
               </span>
               {moDuoc && !pg && d.TrangThai !== 'Huy' && moGiao !== d.id && (
                 <button className="nut-giao" disabled={ban} onClick={() => mo(d.id)}>{ban ? '…' : 'Giao'}</button>

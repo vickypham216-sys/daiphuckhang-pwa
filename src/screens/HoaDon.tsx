@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { addDoc, collection, doc, documentId, getDocs, query, serverTimestamp, where, type Timestamp } from 'firebase/firestore'
 import { useQuyen } from '../lib/quyen'
+import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
@@ -174,6 +175,19 @@ function ChiTietDonDat({ id }: { id: string }) {
   )
 }
 
+/** Ký nhận + gửi ảnh hoá đơn (15/12/2026). */
+function KyNhanHD({ h, ma }: { h: CoId<HD>; ma: string }) {
+  const ky = useNgheMot<{ Anh: string }>(() => (h.KyNhan ? doc(db, 'ChuKy', h.id) : null), [h.id, h.KyNhan])
+  return (
+    <div className="hd-khoi">
+      <h3>Khách ký nhận</h3>
+      {h.KyNhan ? (ky ? <img className="hd-chu-ky" src={ky.Anh} alt="Chữ ký khách" /> : <p className="ghi-chu">{ky === null ? 'Chưa thấy ảnh chữ ký (máy tài xế chưa gửi lên?).' : 'Đang tải chữ ký…'}</p>)
+        : <p className="ghi-chu">{h.LyDoKhongKy ? `Không ký — ${h.LyDoKhongKy}` : 'Hoá đơn trước khi có ký nhận.'}</p>}
+      <div className="hang-nut"><NutAnhHoaDon id={h.id} h={h} ma={ma} nho /></div>
+    </div>
+  )
+}
+
 /** Ghi chú hoá đơn (15/12/2026): nhân viên văn phòng ghi thêm; chỉ thêm, không sửa / xoá. */
 function GhiChuHD({ id, uid, tenToi }: { id: string; uid: string; tenToi: string }) {
   const coGhi = useQuyen().co('baocao')
@@ -302,6 +316,8 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi }: { h: CoId<HD>; kh?: BanGhi;
         {h.TT.ChuyenKhoan > 0 && (<><dt>Chuyển khoản<small>{TEN_CK[h.CK?.TrangThai ?? ''] ?? ''}</small></dt><dd>{dinhDangSo(h.TT.ChuyenKhoan)}</dd></>)}
         {tt.ghiNo > 0 && (<><dt>Ghi nợ</dt><dd>{dinhDangSo(tt.ghiNo)}</dd></>)}
       </dl>
+
+      {!h.KhongGiao && <KyNhanHD h={h} ma={maHoaDon(h.id, don?.MaDon)} />}
 
       <GhiChuHD id={h.id} uid={uid} tenToi={tenToi} />
 
