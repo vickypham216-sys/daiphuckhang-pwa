@@ -1357,3 +1357,10 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .ch-ds li.ch-moi { border-color: #f3c6c2; background: #fff6f5; }
 .ch-ds small { color: var(--chu-phu); }
 .ch-nhan { margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #d93025; color: #fff; font-size: 11px; }
+
+/* Giao hàng: một ô "Khách thanh toán" (15/12/2026) */
+.o-tra-hang { display: flex; gap: 8px; }
+.o-tra-hang input { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; }
+.o-tra-hang button { flex: none; width: auto; padding: 0 16px; }
+.tra-no { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--loi-nen); color: var(--loi); }
+.tra-du { margin: 6px 0 0; color: var(--chinh); font-weight: 600; }
