@@ -1114,3 +1114,8 @@ Chưa làm (đợt sau): Sổ quỹ / Chi phí / Nhập hàng / Xuất huỷ / C
 ## 15/12/2026 — Hoá đơn: ô "Mã đặt hàng" mở chi tiết đơn; dòng vỏ dưới sản phẩm
 - Chi tiết hoá đơn (HoaDon.tsx ChiTiet) có dòng **Mã đặt hàng** (link, như KiotViet). Bấm → ngăn chi tiết đơn đặt (ChiTietDonDat) chồng lên: trạng thái, khách/SĐT, người lên đơn, kênh bán, xe, thanh toán dự kiến, bảng hàng đặt, tổng, lịch sử sửa. Nút "‹ HDxxxx" / Esc quay về hoá đơn. Bán tại chỗ: "— bán tại chỗ".
 - Dòng "Vỏ: thu…, cọc…" chuyển lên ngay dưới bảng sản phẩm (.hd-vo).
+
+## 15/12/2026 — Ghi chú hoá đơn
+- Chi tiết hoá đơn có khối **Ghi chú**: người có quyền `baocao` (xem Hoá đơn) thêm ghi chú; hiện theo thứ tự thời gian kèm tên + giờ. Chỉ thêm, không sửa/xoá (giữ dấu vết).
+- Lưu ở `PhieuGiao/{id}/GhiChu/{auto}`: NoiDung (1–500 ký tự), TaoBoi = uid, TenNguoiTao, Luc = request.time; phiếu giao phải tồn tại. Rules mới chỉ cho collection con này; PhieuGiao vẫn khoá update/delete.
+- Đã thử emulator: tài xế bị chặn; kế toán/admin ghi được; giả uid, thêm trường lạ, phiếu không tồn tại, sửa → bị chặn.

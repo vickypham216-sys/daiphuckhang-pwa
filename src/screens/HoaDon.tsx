@@ -2,7 +2,8 @@
 // đơn đặt gốc để so: nhân viên lên đơn có đúng, tài xế giao có đúng đơn không.
 // Bố cục kiểu KiotViet (10/12/2026): lọc bên trái, bảng có dòng tổng, mặc định tháng này.
 import { useEffect, useMemo, useState } from 'react'
-import { collection, doc, documentId, getDocs, query, where, type Timestamp } from 'firebase/firestore'
+import { addDoc, collection, doc, documentId, getDocs, query, serverTimestamp, where, type Timestamp } from 'firebase/firestore'
+import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
@@ -173,7 +174,49 @@ function ChiTietDonDat({ id }: { id: string }) {
   )
 }
 
-function ChiTiet({ h, kh, don, moDon }: { h: CoId<HD>; kh?: BanGhi; don?: CoId<DonHang>; moDon: (id: string) => void }) {
+/** Ghi chú hoá đơn (15/12/2026): nhân viên văn phòng ghi thêm; chỉ thêm, không sửa / xoá. */
+function GhiChuHD({ id, uid, tenToi }: { id: string; uid: string; tenToi: string }) {
+  const coGhi = useQuyen().co('baocao')
+  const { ds, loi } = useNghe<{ NoiDung: string; TenNguoiTao: string; Luc?: Timestamp }>(() => collection(db, 'PhieuGiao', id, 'GhiChu'), [id])
+  const [nd, setNd] = useState('')
+  const [ban, setBan] = useState(false)
+  const [loiGhi, setLoiGhi] = useState<string | null>(null)
+  const ds2 = (ds ?? []).slice().sort((a, b) => (a.Luc?.toMillis() ?? Infinity) - (b.Luc?.toMillis() ?? Infinity))
+  async function ghi() {
+    const t = nd.trim()
+    if (!t) return
+    setBan(true); setLoiGhi(null)
+    try {
+      await addDoc(collection(db, 'PhieuGiao', id, 'GhiChu'), { NoiDung: t.slice(0, 500), TaoBoi: uid, TenNguoiTao: tenToi, Luc: serverTimestamp() })
+      setNd('')
+    } catch (e) { setLoiGhi((e as Error).message) }
+    setBan(false)
+  }
+  return (
+    <div className="hd-khoi hd-ghichu">
+      <h3>Ghi chú</h3>
+      {loi && <p className="loi">{loi}</p>}
+      {ds && ds2.length === 0 && <p className="ghi-chu">Chưa có ghi chú.</p>}
+      {ds2.length > 0 && (
+        <ul className="hd-gc-ds">
+          {ds2.map((g) => (
+            <li key={g.id}><p>{g.NoiDung}</p><small className="ghi-chu">{g.TenNguoiTao} · {lucTs(g.Luc)}</small></li>
+          ))}
+        </ul>
+      )}
+      {coGhi && (
+        <div className="hd-gc-o">
+          <textarea value={nd} maxLength={500} rows={2} placeholder="VD: khách hẹn chuyển khoản thứ 6; đã gọi xác nhận…" aria-label="Ghi chú hoá đơn"
+            onChange={(e) => setNd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ghi() }} />
+          <button className="dh-nho" onClick={ghi} disabled={ban || !nd.trim()}>{ban ? 'Đang lưu…' : 'Lưu ghi chú'}</button>
+        </div>
+      )}
+      {loiGhi && <p className="loi" role="alert">{loiGhi}</p>}
+    </div>
+  )
+}
+
+function ChiTiet({ h, kh, don, moDon, uid, tenToi }: { h: CoId<HD>; kh?: BanGhi; don?: CoId<DonHang>; moDon: (id: string) => void; uid: string; tenToi: string }) {
   const xuat = kh ? tomTatXuatHD(kh as XuatHD) : null
   const s = soSanh(h)
   const tt = thanhToanHD(h, s.tienHang)
@@ -260,6 +303,8 @@ function ChiTiet({ h, kh, don, moDon }: { h: CoId<HD>; kh?: BanGhi; don?: CoId<D
         {tt.ghiNo > 0 && (<><dt>Ghi nợ</dt><dd>{dinhDangSo(tt.ghiNo)}</dd></>)}
       </dl>
 
+      <GhiChuHD id={h.id} uid={uid} tenToi={tenToi} />
+
       {h.TaiCho || !h.DonId ? (
         <p className="ghi-chu">Bán tại chỗ: tài xế tạo trên đường, không có đơn đặt trước.</p>
       ) : (
@@ -269,7 +314,7 @@ function ChiTiet({ h, kh, don, moDon }: { h: CoId<HD>; kh?: BanGhi; don?: CoId<D
   )
 }
 
-export default function HoaDon() {
+export default function HoaDon({ uid, tenToi }: { uid: string; tenToi: string }) {
   const [ma, setMa] = useState<MaKy | 'tuy'>('thangnay')
   const [tuyChon, setTuyChon] = useState(() => kyBaoCao('7ngay'))
   const [ttChon, setTtChon] = useState<TrangThaiHD[]>(TT_HD)
@@ -512,7 +557,7 @@ export default function HoaDon() {
                 <h2>{dangMo.ma} · {dangMo.h.TenKhach}</h2>
                 <button className="hop-dong" onClick={() => setMo(null)} aria-label="Đóng">✕</button>
               </div>
-              <div className="hd2-ngan-than"><ChiTiet h={dangMo.h} kh={dangMo.kh} don={dangMo.don} moDon={setXemDon} /></div>
+              <div className="hd2-ngan-than"><ChiTiet h={dangMo.h} kh={dangMo.kh} don={dangMo.don} moDon={setXemDon} uid={uid} tenToi={tenToi} /></div>
             </aside>
           </div>
         )}
