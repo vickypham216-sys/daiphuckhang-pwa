@@ -1378,3 +1378,101 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .dh2-the .kh-mo { background: var(--the); border: 1px solid var(--vien); border-top: 0; border-radius: 0 0 10px 10px; padding: 10px; }
 .man-rong-tin { max-width: 1400px; margin: 8px auto 0; }
 .kh2 .chi-may-tinh-flex { gap: 8px; align-items: center; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   GIAO DIỆN MÁY TÍNH KIỂU KIOTVIET (15/12/2026, Vicky): chỉ bộ quản lý,
+   màn ≥ 900px. Nền xám nhạt, thanh xanh gọn, thẻ trắng góc 6px, nút/ô
+   34px, chữ 14px, bảng dày (tiêu đề xanh nhạt, không viết hoa), tràn
+   hết chiều ngang. Điện thoại & tài xế giữ nguyên.
+   ══════════════════════════════════════════════════════════════════════ */
+@media (min-width: 900px) {
+  :root[data-giaodien="admin"] {
+    font-size: 14px;
+    --kv-xanh: #0070f4;
+    --kv-xanh-dam: #005fd0;
+    --chinh: var(--kv-xanh);
+    --dam: #0b2b5c;
+    --header: var(--kv-xanh);
+    --header-2: var(--kv-xanh);
+    --nen: #eef0f4;
+    --the: #ffffff;
+    --vien: #dde1e7;
+    --vien-nhat: #eceff3;
+    --nhat: #e9f2fe;
+    --chu: #1f2633;
+    --chu-phu: #697386;
+    --bo-the: 6px;
+    --bo-nut: 6px;
+    --bo-o: 6px;
+    --bo-nhan: 4px;
+    --bong: 0 1px 3px rgba(16, 24, 40, 0.06);
+  }
+  :root[data-giaodien="admin"][data-chuto="1"] { font-size: 16px; }
+  :root[data-giaodien="admin"] body { font-size: 1rem; }
+
+  /* Thanh đầu: một dải xanh 50px, tràn hết ngang. */
+  :root[data-giaodien="admin"] .app-header { padding: 0 20px; background: var(--kv-xanh); box-shadow: 0 1px 0 rgba(0,0,0,.08); }
+  :root[data-giaodien="admin"] .app-header-row { min-height: 50px; }
+  :root[data-giaodien="admin"] .app-title { font-size: 16px; }
+  :root[data-giaodien="admin"] .app-subtitle { font-size: 12px; color: #d6e6ff; }
+  :root[data-giaodien="admin"] .app-thuong-hieu svg { width: 28px; height: 28px; }
+  :root[data-giaodien="admin"] .mn-nhom { min-height: 50px; padding: 0 14px; font-size: 14px; font-weight: 500; color: #fff; border-bottom: 0; }
+  :root[data-giaodien="admin"] .mn-nhom:hover, :root[data-giaodien="admin"] .mn-nhom.mo { background: var(--kv-xanh-dam); }
+  :root[data-giaodien="admin"] .mn-nhom.sang { background: var(--kv-xanh-dam); font-weight: 600; }
+  :root[data-giaodien="admin"] .mn-tha { border-radius: 0 0 6px 6px; box-shadow: 0 8px 24px rgba(16,24,40,.16); border: 1px solid var(--vien); padding: 6px; }
+  :root[data-giaodien="admin"] .mn-muc { border-radius: 4px; padding: 8px 10px; font-size: 14px; font-weight: 500; }
+  :root[data-giaodien="admin"] .mn-cot-ten { font-size: 11px; }
+  :root[data-giaodien="admin"] .nut-dau { min-height: 34px; border-radius: 6px; }
+  :root[data-giaodien="admin"] .nut-ban-hang { min-height: 34px; border-radius: 6px; padding: 4px 14px; }
+
+  /* Nội dung tràn ngang như KiotViet. */
+  :root[data-giaodien="admin"] .noi-dung, :root[data-giaodien="admin"] .noi-dung.co-tabbar { padding: 12px 20px 32px; }
+  :root[data-giaodien="admin"] .thanh-tieu-de { padding: 14px 20px 0; }
+  :root[data-giaodien="admin"] .thanh-tieu-de .man-con-tieu-de { font-size: 20px; font-weight: 700; color: var(--chu); }
+  :root[data-giaodien="admin"] .man-rong { max-width: none; }
+  :root[data-giaodien="admin"] .man { gap: 12px; }
+
+  /* Thẻ, nút, ô nhập. */
+  :root[data-giaodien="admin"] .the { padding: 14px 16px; border-color: var(--vien); }
+  :root[data-giaodien="admin"] .the h2 { font-size: 16px; }
+  :root[data-giaodien="admin"] button { min-height: 34px; padding: 6px 14px; font-weight: 600; font-size: 14px; }
+  :root[data-giaodien="admin"] button:not(:disabled):active { transform: none; }
+  :root[data-giaodien="admin"] .nut-vien { background: #fff; color: var(--chu); border: 1px solid var(--vien); font-weight: 500; }
+  :root[data-giaodien="admin"] .nut-vien:hover { border-color: var(--chinh); color: var(--chinh); filter: none; }
+  :root[data-giaodien="admin"] .nut-chu { min-height: 0; padding: 2px 4px; }
+  :root[data-giaodien="admin"] input:not([type=checkbox]):not([type=radio]), :root[data-giaodien="admin"] select, :root[data-giaodien="admin"] textarea {
+    min-height: 34px; padding: 6px 10px; font-size: 14px; border-radius: 6px; border-color: #d0d5dd; }
+  :root[data-giaodien="admin"] .chip { min-height: 32px; padding: 5px 12px; font-size: 13.5px; }
+
+  /* Cột lọc trái: mỗi nhóm một thẻ trắng riêng. */
+  :root[data-giaodien="admin"] .dh2 { grid-template-columns: 240px minmax(0, 1fr); gap: 16px; }
+  :root[data-giaodien="admin"] .dh2-trai { background: transparent; border: 0; box-shadow: none; padding: 0; display: grid; gap: 10px; align-content: start; }
+  :root[data-giaodien="admin"] .dh2-nhom { background: var(--the); border: 1px solid var(--vien); border-radius: 6px; box-shadow: var(--bong); padding: 10px 12px; margin: 0; }
+  :root[data-giaodien="admin"] .dh2-nhom + .dh2-nhom { border-top: 1px solid var(--vien); }
+  :root[data-giaodien="admin"] .dh2-nhom > summary { font-size: 14px; font-weight: 700; color: var(--chu); text-transform: none; letter-spacing: 0; padding: 0 0 8px; }
+  :root[data-giaodien="admin"] .dh2-nhom .dh-loc-o, :root[data-giaodien="admin"] .kh-khoang { font-size: 13px; }
+  :root[data-giaodien="admin"] .dh2-dau { padding: 10px 12px; }
+  :root[data-giaodien="admin"] .dh2-tim input { min-height: 36px; }
+  :root[data-giaodien="admin"] .dh2-bang { padding: 0; overflow: hidden; }
+  :root[data-giaodien="admin"] .dh2-tom { padding: 10px 14px; margin: 0; border-bottom: 1px solid var(--vien); font-size: 13.5px; }
+  :root[data-giaodien="admin"] .dh2-bang > .loi, :root[data-giaodien="admin"] .dh2-bang > p, :root[data-giaodien="admin"] .dh2-bang .hh-chu-thich { padding: 8px 14px; }
+  :root[data-giaodien="admin"] .hh-loc .the { padding: 10px 12px; }
+  :root[data-giaodien="admin"] .hh-loc h3 { font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--chu); }
+
+  /* Bảng kiểu KiotViet. */
+  :root[data-giaodien="admin"] .bang-bc { font-size: 14px; }
+  :root[data-giaodien="admin"] .bang-bc th { background: #e6effc; color: #1f2633; font-size: 13.5px; font-weight: 700; text-transform: none; letter-spacing: 0;
+    padding: 10px 10px; border-bottom: 1px solid #d3dff2; }
+  :root[data-giaodien="admin"] .bang-bc td { padding: 9px 10px; border-bottom: 1px solid var(--vien-nhat); vertical-align: middle; }
+  :root[data-giaodien="admin"] .bang-cot tr.dong-tong td { background: #fff; font-weight: 700; border-bottom: 1px solid var(--vien); }
+  :root[data-giaodien="admin"] .bang-cot tbody tr:nth-child(even):not(.dong-tong):not(.dong-mo-rong) { background: #fafbfc; }
+  :root[data-giaodien="admin"] .bang-cot tr.dong-bam:hover { background: #eef5ff; }
+  :root[data-giaodien="admin"] .bang-cot tr.dang-mo { background: #e3eefe !important; }
+  :root[data-giaodien="admin"] .bang-cot tr.dang-mo td { border-bottom-color: transparent; font-weight: 600; }
+  :root[data-giaodien="admin"] .bang-cot tr.dong-mo-rong > td { background: #fff; padding: 0 0 10px; border-bottom: 2px solid var(--chinh); box-shadow: inset 2px 0 0 var(--chinh), inset -2px 0 0 var(--chinh); }
+  :root[data-giaodien="admin"] .dh2-cuon, :root[data-giaodien="admin"] .bang-cuon { border-radius: 0; }
+  :root[data-giaodien="admin"] .bang-ton th { text-transform: none; letter-spacing: 0; font-size: 13.5px; }
+  :root[data-giaodien="admin"] .hh-chon { min-height: 28px; padding: 2px 0; font-size: 13.5px; }
+  :root[data-giaodien="admin"] .hh-loc { gap: 10px; }
+}
+.bang-cot td.c-nghi { text-align: right; }
