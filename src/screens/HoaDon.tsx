@@ -194,7 +194,7 @@ function ChiTiet({ h, kh }: { h: CoId<HD>; kh?: BanGhi }) {
       <dl className="hd-tien">
         {s.tienDat != null && s.tienDat !== s.tienHang && (<><dt>Tiền theo đơn đặt</dt><dd>{dinhDangSo(s.tienDat)}</dd></>)}
         <dt>Tổng tiền hàng</dt><dd>{dinhDangSo(s.tienHang)}</dd>
-        {(h.TienCoc ?? 0) > 0 && (<><dt>Tiền cọc vỏ</dt><dd>{dinhDangSo(h.TienCoc!)}</dd></>)}
+        {(h.TienCoc ?? 0) !== 0 && (<><dt>{h.TienCoc! > 0 ? 'Tiền cọc vỏ' : 'Hoàn cọc vỏ'}</dt><dd>{dinhDangSo(h.TienCoc!)}</dd></>)}
         <dt>Khách cần trả</dt><dd><strong>{dinhDangSo(tt.canTra)}</strong></dd>
         {h.TT.TienMat > 0 && (<><dt>Tiền mặt</dt><dd>{dinhDangSo(h.TT.TienMat)}</dd></>)}
         {h.TT.ChuyenKhoan > 0 && (<><dt>Chuyển khoản<small>{TEN_CK[h.CK?.TrangThai ?? ''] ?? ''}</small></dt><dd>{dinhDangSo(h.TT.ChuyenKhoan)}</dd></>)}
@@ -203,7 +203,7 @@ function ChiTiet({ h, kh }: { h: CoId<HD>; kh?: BanGhi }) {
 
       {(h.Vo ?? []).length > 0 && (
         <p className="ghi-chu">
-          Vỏ: {h.Vo.map((v) => [v.SanPhamId === 'VO' ? `thu ${v.VoThu}` : `${v.Ten} thu ${v.VoThu}`, v.NoVo ? `nợ ${v.NoVo}` : '', v.CocVo ? `cọc ${v.CocVo}` : ''].filter(Boolean).join(', ')).join(' · ')}
+          Vỏ: {h.Vo.map((v) => [v.SanPhamId === 'VO' ? `thu ${v.VoThu}` : `${v.Ten} thu ${v.VoThu}`, v.NoVo ? `nợ ${v.NoVo}` : '', v.CocVo ? `cọc ${v.CocVo}` : '', (v as { TraNoVo?: number }).TraNoVo ? `trừ nợ ${(v as { TraNoVo?: number }).TraNoVo}` : '', (v as { HoanCocVo?: number }).HoanCocVo ? `hoàn cọc ${(v as { HoanCocVo?: number }).HoanCocVo}` : ''].filter(Boolean).join(', ')).join(' · ')}
         </p>
       )}
 

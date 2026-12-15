@@ -5,6 +5,7 @@
 // Quy tắc nghiệp vụ: functions/src/giaoLogic.ts (dùng chung với máy chủ).
 import { useMemo, useState } from 'react'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { useNgheMot } from '../lib/nghe'
 import { db } from '../lib/firebase'
 import { dinhDangSo, docSo } from '../lib/so'
 import type { DonHang } from '../lib/donHang'
@@ -14,16 +15,17 @@ import type { CoId } from '../lib/nghe'
 import MaQR from '../components/MaQR'
 import { boDau, type BanGhi } from './DanhMuc'
 import {
+  GIA_COC_MAC_DINH,
+  chiaVo,
   coGiamGia,
   coGiaoThieu,
   kiemTraPhieuGiao,
   phaiThu,
   tienCoc,
-  voThieu,
   type DongGiao,
   type VoGiao,
 } from '../../functions/src/giaoLogic'
-import { TEN_VO, VO, soCoVo } from '../../functions/src/vo'
+import { TEN_VO, VO, soCoVo, tongVo, type TheoSp } from '../../functions/src/vo'
 
 const so = (s: string | undefined) => {
   const n = docSo(s ?? '')
@@ -82,14 +84,23 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     .map((d) => ({ ...d, SoLuong: khongGiao ? 0 : so(sl[d.SanPhamId]), DonGia: gia[d.SanPhamId] !== undefined ? so(gia[d.SanPhamId]) : d.GiaDon }))
     .filter((d) => !taiCho || d.SoLuong > 0)
 
-  // ── Vỏ (chung mọi loại bình, không cọc — vo.ts) ───────────────────
-  // Một ô "vỏ rỗng thu về" cho cả lần giao; thiếu → khách nợ vỏ, dư → trừ nợ cũ.
+  // ── Vỏ (vỏ chung — vo.ts; cọc như Mia — giaoLogic chiaVo) ─────────
+  // Một ô "vỏ rỗng thu về" cho cả lần giao. Thiếu → thu cọc (hoặc tick "khách
+  // nợ vỏ"); dư → xoá nợ vỏ cũ trước, phần còn lại hoàn cọc.
   const [voThuGo, setVoThuGo] = useState<string | undefined>(undefined)
+  const [khachNoVo, setKhachNoVo] = useState(false)
+  const caiDatVo = useNgheMot<{ GiaCocVo?: number }>(() => doc(db, 'CaiDat', 'Vo'), [])
+  // Chưa có CaiDat/Vo → giá mặc định; Admin đặt 0 = tắt cọc.
+  const giaCoc = caiDatVo === undefined ? 0 : Number(caiDatVo?.GiaCocVo ?? GIA_COC_MAC_DINH)
+  const khId = don?.KhachHangId ?? kh?.id ?? null
+  const cn = useNgheMot<{ NoVo?: TheoSp }>(() => (khId ? doc(db, 'CongNoKhach', khId) : null), [khId])
+  const dangNo = tongVo(cn?.NoVo)
   const giaoCoVo = soCoVo(dong)
   const voThuSo = voThuGo !== undefined ? so(voThuGo) : giaoCoVo
   const coDongVo = dong.some((d) => d.CoVo)
+  const chia1 = chiaVo(giaoCoVo, voThuSo, dangNo, khachNoVo, giaCoc)
   const vo: VoGiao[] = coDongVo || voThuSo > 0
-    ? [{ SanPhamId: VO, Ten: TEN_VO, VoThu: voThuSo, NoVo: voThieu(giaoCoVo, voThuSo), CocVo: 0, GiaCocVo: 0 }]
+    ? [{ SanPhamId: VO, Ten: TEN_VO, VoThu: voThuSo, ...chia1 }]
     : []
 
   // ── Tiền ───────────────────────────────────────────────────────────
@@ -98,12 +109,12 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   // số thì chọn Tiền mặt / Chuyển khoản; phần còn thiếu tự ghi nợ.
   const [traGo, setTraGo] = useState('')
   const [hinhThuc, setHinhThuc] = useState<'tm' | 'ck'>('tm')
+  // can < 0: hoàn cọc nhiều hơn tiền hàng → trả lại khách tiền mặt, hoặc trừ vào nợ tiền.
+  const [traLai, setTraLai] = useState<'tm' | 'no'>('tm')
   const daTra = Math.max(0, so(traGo))
-  const TT = {
-    TienMat: hinhThuc === 'tm' ? daTra : 0,
-    ChuyenKhoan: hinhThuc === 'ck' ? daTra : 0,
-    GhiNo: can - daTra,
-  }
+  const TT =
+    can < 0 ? (traLai === 'no' ? { TienMat: 0, ChuyenKhoan: 0, GhiNo: can } : { TienMat: can, ChuyenKhoan: 0, GhiNo: 0 })
+    : { TienMat: hinhThuc === 'tm' ? daTra : 0, ChuyenKhoan: hinhThuc === 'ck' ? daTra : 0, GhiNo: can - daTra }
   const tenKhach = don?.TenKhach ?? kh?.Ten ?? ''
   const noiDungCK = noiDungChuyenKhoan(tenKhach, (don?.id ?? 'TC').slice(0, 6))
 
@@ -121,9 +132,9 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       LyDoGiaoThieu: lyDoThieu.trim() || null, LyDoGiamGia: lyDoGiam.trim() || null,
       KhachBaoSai: khachBaoSai, KhachNoiDaDat: khachNoi.trim() || null,
     })
-    if (daTra > can) return setLoi(`Khách thanh toán ${dinhDangSo(daTra)}đ — nhiều hơn số phải thu ${dinhDangSo(can)}đ.`)
+    if (can >= 0 && daTra > can) return setLoi(`Khách thanh toán ${dinhDangSo(daTra)}đ — nhiều hơn số phải thu ${dinhDangSo(can)}đ.`)
     if (l) return setLoi(l)
-    if (TT.GhiNo > 0 && taiCho && !kh?.id) return setLoi('Khách lẻ không ghi nợ được — chọn khách có trong danh sách.')
+    if (TT.GhiNo !== 0 && taiCho && !kh?.id) return setLoi('Khách lẻ không ghi nợ được — chọn khách có trong danh sách.')
 
     setBan(true)
     const b = writeBatch(db)
@@ -151,7 +162,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     xong(khongGiao ? `Đã ghi: không giao được cho ${tenKhach}.` : `Đã ghi giao ${tenKhach}.`)
   }
 
-  const coVo = coDongVo
+  const coVo = coDongVo || voThuSo > 0 || !taiCho
+  const tc = tienCoc(vo)
   return (
     <div className="form-giao">
       <h3>{taiCho ? 'Đơn tại chỗ' : `Giao: ${don!.TenKhach}`}</h3>
@@ -230,14 +242,43 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
             <input inputMode="numeric" aria-label="Vỏ thu" value={voThuGo ?? String(giaoCoVo)}
               onChange={(e) => setVoThuGo(e.target.value.replace(/\D/g, ''))} />
           </label>
-          {voThuSo > giaoCoVo && <p className="ghi-chu">Thu dư {voThuSo - giaoCoVo} vỏ — trừ vào nợ vỏ cũ của khách.</p>}
-          {voThuSo < giaoCoVo && <p className="ghi-chu">Thiếu {giaoCoVo - voThuSo} vỏ → <strong>ghi nợ vỏ</strong> cho khách.</p>}
+          {khId && <p className="ghi-chu">Khách đang nợ {dangNo > 0 ? <b>{dangNo} vỏ</b> : 'không vỏ nào'} (theo sổ, chưa tính chuyến đang chạy).</p>}
+          {voThuSo > giaoCoVo && (
+            <p className="vo-ket">Thu dư {voThuSo - giaoCoVo} vỏ →{' '}
+              {[chia1.TraNoVo > 0 && <>xoá nợ <b>{chia1.TraNoVo}</b> vỏ</>, chia1.HoanCocVo > 0 && <>hoàn cọc <b>{chia1.HoanCocVo}</b> vỏ = <b>{dinhDangSo(chia1.HoanCocVo * giaCoc)}đ</b> (trừ vào tiền thu)</>]
+                .filter(Boolean).map((x, i) => <span key={i}>{i ? ' · ' : ''}{x}</span>)}
+            </p>
+          )}
+          {voThuSo < giaoCoVo && (
+            <>
+              <p className="vo-ket">Thiếu {giaoCoVo - voThuSo} vỏ →{' '}
+                {chia1.CocVo > 0 ? <>thu cọc <b>{dinhDangSo(chia1.CocVo * giaCoc)}đ</b> ({chia1.CocVo} × {dinhDangSo(giaCoc)}đ)</> : <><b>ghi nợ vỏ</b> cho khách</>}
+              </p>
+              {giaCoc > 0 && (
+                <label className="o-tick">
+                  <input type="checkbox" checked={khachNoVo} onChange={(e) => setKhachNoVo(e.target.checked)} />
+                  Khách nợ vỏ — không thu cọc
+                </label>
+              )}
+            </>
+          )}
+          {!(giaCoc > 0) && caiDatVo !== undefined && <p className="ghi-chu">Cọc vỏ đang tắt (Admin đặt giá 0): thiếu ghi nợ, dư trừ vào nợ vỏ.</p>}
         </div>
       )}
 
       {!khongGiao && (
         <div className="khoi-tien">
-          <h3>Phải thu: {dinhDangSo(can)}đ{tienCoc(vo) > 0 && <small> (gồm cọc {dinhDangSo(tienCoc(vo))}đ)</small>}</h3>
+          {can < 0 ? (
+            <>
+              <h3 className="tra-khach">Trả lại khách: {dinhDangSo(-can)}đ</h3>
+              <p className="ghi-chu">Tiền hàng {dinhDangSo(can - tc)}đ − hoàn cọc {dinhDangSo(-tc)}đ.</p>
+              <div className="hang-nut nho">
+                <button type="button" className={traLai === 'tm' ? '' : 'nut-vien'} onClick={() => setTraLai('tm')}>Trả tiền mặt</button>
+                {khId && <button type="button" className={traLai === 'no' ? '' : 'nut-vien'} onClick={() => setTraLai('no')}>Trừ vào nợ tiền</button>}
+              </div>
+            </>
+          ) : <>
+          <h3>Phải thu: {dinhDangSo(can)}đ{tc > 0 && <small> (gồm cọc {dinhDangSo(tc)}đ)</small>}{tc < 0 && <small> (đã trừ hoàn cọc {dinhDangSo(-tc)}đ)</small>}</h3>
           {can > 0 && (
             <>
               <label className="o-tra">Khách thanh toán
@@ -263,6 +304,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
           )}
           {TT.ChuyenKhoan > 0 && <MaQR tk={tk} soTien={TT.ChuyenKhoan} noiDung={noiDungCK} />}
           {TT.ChuyenKhoan > 0 && <p className="ghi-chu">Kế toán sẽ đối chiếu sao kê và xác nhận khoản chuyển này.</p>}
+          </>}
         </div>
       )}
 

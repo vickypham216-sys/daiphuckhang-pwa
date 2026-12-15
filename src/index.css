@@ -1364,3 +1364,5 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .o-tra-hang button { flex: none; width: auto; padding: 0 16px; }
 .tra-no { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--loi-nen); color: var(--loi); }
 .tra-du { margin: 6px 0 0; color: var(--chinh); font-weight: 600; }
+.vo-ket { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--vang-nen); color: var(--vang-chu); }
+.tra-khach { color: var(--vang-chu); }

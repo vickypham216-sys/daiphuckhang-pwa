@@ -16,7 +16,7 @@ export interface PhieuTinh {
   KhachHangId: string | null
   TenKhach: string
   Dong: { SanPhamId: string; SoLuong: number; CoVo?: boolean }[]
-  Vo: { SanPhamId: string; VoThu: number; NoVo: number; CocVo: number; GiaCocVo: number }[]
+  Vo: { SanPhamId: string; VoThu: number; NoVo: number; CocVo: number; GiaCocVo: number; TraNoVo?: number; HoanCocVo?: number }[]
   TT: { TienMat: number; ChuyenKhoan: number; GhiNo: number }
 }
 
@@ -67,12 +67,15 @@ export function congNoTuPhieu(phieu: PhieuTinh[], soGiao: (p: PhieuTinh, spId: s
     const c = (kq[p.KhachHangId] ??= { TenKhach: p.TenKhach, NoTien: 0, NoVo: {}, CocVo: {}, TienCoc: 0 })
     c.NoTien += p.TT.GhiNo
     for (const v of p.Vo) {
-      const du = Math.max(0, v.VoThu - soGiao(p, v.SanPhamId)) // trả vỏ cũ
+      // Vỏ dư: phiếu từ 14/12/2026 ghi rõ phần trừ nợ (TraNoVo) và phần hoàn cọc;
+      // phiếu cũ không có → dư trừ hết vào nợ.
+      const du = v.TraNoVo ?? Math.max(0, v.VoThu - soGiao(p, v.SanPhamId))
       const no = v.NoVo - du
       if (no !== 0) c.NoVo = voMap(tongVo(c.NoVo) + no)
-      if (v.CocVo > 0) {
-        c.CocVo = voMap(tongVo(c.CocVo) + v.CocVo)
-        c.TienCoc += v.CocVo * v.GiaCocVo
+      const coc = v.CocVo - (v.HoanCocVo ?? 0) // + thu cọc, − hoàn cọc
+      if (coc !== 0) {
+        c.CocVo = voMap(tongVo(c.CocVo) + coc)
+        c.TienCoc += coc * v.GiaCocVo
       }
     }
   }

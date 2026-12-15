@@ -31,6 +31,12 @@ assert.deepEqual(congNoTuPhieu([moi]).k3.NoVo, { VO: 2 })
 // Thu dư (10 vỏ cho 8 bình) → trả bớt nợ cũ 2.
 assert.deepEqual(congNoTuPhieu([{ ...moi, Vo: [{ SanPhamId: "VO", VoThu: 10, NoVo: 0, CocVo: 0, GiaCocVo: 0 }] }]).k3.NoVo, { VO: -2 })
 
+// Cọc như Mia: thu dư 10 cho 8 bình, trừ nợ 1, hoàn cọc 1 → nợ −1, cọc −1 (−50k); thiếu thu cọc 2 → +2 (+100k)
+assert.deepEqual(congNoTuPhieu([{ ...moi, Vo: [{ SanPhamId: "VO", VoThu: 10, NoVo: 0, CocVo: 0, GiaCocVo: 50000, TraNoVo: 1, HoanCocVo: 1 }] }]).k3,
+  { TenKhach: "A", NoTien: 0, NoVo: { VO: -1 }, CocVo: { VO: -1 }, TienCoc: -50000 })
+assert.deepEqual(congNoTuPhieu([{ ...moi, Vo: [{ SanPhamId: "VO", VoThu: 6, NoVo: 0, CocVo: 2, GiaCocVo: 50000, TraNoVo: 0, HoanCocVo: 0 }] }]).k3,
+  { TenKhach: "A", NoTien: 0, NoVo: {}, CocVo: { VO: 2 }, TienCoc: 100000 })
+
 assert.equal(batBuocDem(false, ["a"], ["a"]), true)
 assert.equal(batBuocDem(true, ["a", "b"], ["b", "a"]), false)
 assert.equal(batBuocDem(true, ["a", "b"], ["a", "c"]), true)
