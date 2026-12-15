@@ -549,6 +549,20 @@ service cloud.firestore {
       // lại nợ khách, app không ghi công nợ được.
       allow update: if false;
       allow delete: if false;
+      // Ghi chú hoá đơn (15/12/2026): người xem được Hoá đơn (quyền baocao) ghi
+      // thêm; chỉ thêm, không sửa / xoá — giữ dấu ai ghi gì, lúc nào.
+      match /GhiChu/{gc} {
+        allow read: if laNhanVien();
+        allow create: if coQuyen('baocao')
+          && request.resource.data.keys().hasOnly(['NoiDung', 'TaoBoi', 'TenNguoiTao', 'Luc'])
+          && request.resource.data.NoiDung is string
+          && request.resource.data.NoiDung.size() > 0 && request.resource.data.NoiDung.size() <= 500
+          && request.resource.data.TaoBoi == request.auth.uid
+          && request.resource.data.TenNguoiTao is string && request.resource.data.TenNguoiTao.size() <= 100
+          && request.resource.data.Luc == request.time
+          && exists(/databases/$(database)/documents/PhieuGiao/$(id));
+        allow update, delete: if false;
+      }
     }
     // Đơn có trong chuyến → "Đã giao" / "Không giao được", CÙNG LÚC với phiếu
     // giao (một batch): phiếu phải có thật sau lần ghi này.

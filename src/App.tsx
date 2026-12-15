@@ -253,7 +253,7 @@ export default function App() {
       {qt && duocMuc(qt) && <div className="thanh-tieu-de"><h1 className="man-con-tieu-de">{qt.ten}</h1></div>}
       <main className={'noi-dung' + (coMenu ? ' co-tabbar' : '')} onClick={() => moTk && setMoTk(false)}>
         {manHien === 'baocao' ? (
-          <BaoCao key={'bc' + lanDi} mucBanDau={mucDi} chiMuc={chiMuc} />
+          <BaoCao key={'bc' + lanDi} mucBanDau={mucDi} chiMuc={chiMuc} uid={phien.uid} tenToi={phien.hoSo.HoTen} />
         ) : manHien === 'ketoan' ? (
           <KeToan key={'kt' + lanDi} uid={phien.uid} tenToi={phien.hoSo.HoTen} mucBanDau={mucDi} chiMuc={chiMuc} />
         ) : manHien === 'chuyen' ? (
