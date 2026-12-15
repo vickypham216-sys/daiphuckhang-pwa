@@ -74,10 +74,12 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
         })
   const [sl, setSl] = useState<Record<string, string>>(() => Object.fromEntries(dongGoc.map((d) => [d.SanPhamId, taiCho ? '' : String(d.SoLuong)])))
   const [gia, setGia] = useState<Record<string, string>>({})
-  const [khongGiao, setKhongGiao] = useState(false)
+  // Bỏ ô tick "Không giao được" (Vicky 15/12/2026): đơn đặt mà số giao đều 0 = không giao được.
+  const khongGiao = !taiCho && dongGoc.length > 0 && dongGoc.every((d) => so(sl[d.SanPhamId]) === 0)
   const [lyDoThieu, setLyDoThieu] = useState('')
-  const [khachBaoSai, setKhachBaoSai] = useState(false)
-  const [khachNoi, setKhachNoi] = useState('')
+  // Bỏ ô "Khách báo đơn ghi sai" (Vicky 15/12/2026) — phiếu cũ vẫn hiện cảnh báo ở Hoá đơn.
+  const khachBaoSai = false
+  const khachNoi = ''
   const [lyDoGiam, setLyDoGiam] = useState('')
 
   const dong: DongGiao[] = dongGoc
@@ -191,15 +193,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
           </div>
         ))}
 
-      {!taiCho && (
-        <label className="o-tick">
-          <input type="checkbox" checked={khongGiao} onChange={(e) => setKhongGiao(e.target.checked)} />
-          Không giao được (khách vắng, từ chối…)
-        </label>
-      )}
-
-      {!khongGiao && (
-        <div className="bang-giao">
+      <div className="bang-giao">
           <div className="bang-giao-dau"><span>Sản phẩm</span><span>Giao</span><span>Đơn giá</span></div>
           {dongGoc.map((d) => {
             const x = so(sl[d.SanPhamId])
@@ -208,7 +202,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
               <div key={d.SanPhamId} className="bang-giao-dong">
                 <span>
                   {d.Ten}
-                  <small>{taiCho ? (tuDo && (conTrenXe[d.SanPhamId] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[d.SanPhamId] ?? 0}`) : `đơn ${d.SoLuongDon}`}{x < d.SoLuongDon && !taiCho ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : ''}</small>
+                  <small>{taiCho ? (tuDo && (conTrenXe[d.SanPhamId] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[d.SanPhamId] ?? 0}`) : `đơn ${d.SoLuongDon}`}{x < d.SoLuongDon && !taiCho && !khongGiao ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : ''}</small>
                 </span>
                 <input inputMode="numeric" aria-label={`Giao ${d.Ten}`} placeholder="0" value={sl[d.SanPhamId] ?? ''}
                   onChange={(e) => setSl({ ...sl, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
@@ -217,19 +211,9 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
               </div>
             )
           })}
-        </div>
-      )}
+      </div>
       {(khongGiao || (!taiCho && coGiaoThieu(dong))) && (
-        <label>Lý do {khongGiao ? 'không giao được' : 'giao thiếu'} *<input value={lyDoThieu} onChange={(e) => setLyDoThieu(e.target.value)} /></label>
-      )}
-      {!taiCho && (
-        <label className="o-tick">
-          <input type="checkbox" checked={khachBaoSai} onChange={(e) => setKhachBaoSai(e.target.checked)} />
-          Khách báo đơn bị ghi sai (khác với khách đã đặt)
-        </label>
-      )}
-      {!taiCho && khachBaoSai && (
-        <label>Khách nói đã đặt gì? *<input value={khachNoi} onChange={(e) => setKhachNoi(e.target.value)} placeholder="VD: 12 bình Lavie" /></label>
+        <label>{khongGiao ? 'Không giao được (số giao đều 0) — lý do' : 'Lý do giao thiếu'} *<input placeholder={khongGiao ? 'Khách vắng, từ chối…' : undefined} value={lyDoThieu} onChange={(e) => setLyDoThieu(e.target.value)} /></label>
       )}
       {coGiamGia(dong) && (
         <label>Lý do giảm giá *<input value={lyDoGiam} onChange={(e) => setLyDoGiam(e.target.value)} placeholder="Admin xem lại mỗi tối" /></label>
