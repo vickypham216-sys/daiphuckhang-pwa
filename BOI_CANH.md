@@ -1124,3 +1124,8 @@ Chưa làm (đợt sau): Sổ quỹ / Chi phí / Nhập hàng / Xuất huỷ / C
 - Form Giao (GiaoHang.tsx): khung **Khách ký nhận** (components/KyTen.tsx, ký bằng ngón tay, PNG nền trắng). Mặc định không bắt buộc, nhưng không ký thì phải chọn lý do (lib/kyNhan.ts LY_DO_KHONG_KY). Khách có `BatBuocKy` (ô tick trong hồ sơ khách) → phải ký mới lưu được. Không giao được → không cần ký. Test: scripts/kiemTraKyNhan.ts.
 - PhieuGiao thêm `KyNhan` (bool), `LyDoKhongKy`. Ảnh để riêng `ChuKy/{id phiếu}` {Anh, TaoBoi, Luc}, ghi CÙNG batch (chạy được khi mất sóng). Rules ChuKy: chỉ tạo, đúng 3 trường, PNG data URL ≤150 000 ký tự, người tạo = người tạo phiếu, phiếu có KyNhan=true; không sửa/xoá. Đã thử: tài xế khác / admin / ghi đè / phiếu không ký / sửa / xoá đều bị chặn.
 - Ảnh hoá đơn (lib/anhHoaDon.ts, canvas): tên công ty, mã HĐ, khách, hàng, vỏ, tiền, chữ ký (hoặc lý do không ký). Nút **📤 Gửi / lưu hoá đơn** (components/NutAnhHoaDon.tsx): điện thoại → bảng chia sẻ (Zalo…), máy tính → tải PNG. Có ở danh sách đã giao của tài xế và chi tiết Hoá đơn (kèm hiện chữ ký).
+
+## 15/12/2026 — Lên đơn được lùi ngày
+- Form đặt hàng: thêm chip "Hôm qua"; ô ngày cho chọn ngày đã qua, tối đa 31 ngày (LUI_NGAY_TOI_DA trong lib/donHang.ts — chặn gõ nhầm năm). Đơn lùi ngày hiện cảnh báo vàng.
+- Ngày hoá đơn = ngày của chuyến giao (rules PhieuGiao bắt Ngay == Chuyen.Ngay). Điều phối đã chọn được ngày bất kỳ → chọn ngày cũ, lập chuyến, gán đơn → hoá đơn ra đúng ngày cũ. Không sửa ngày của hoá đơn đã lưu (hoá đơn khoá).
+- Rules không đổi (DonHang vốn không chặn ngày cũ).

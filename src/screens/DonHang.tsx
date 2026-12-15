@@ -11,6 +11,7 @@ import {
   TEN_TRANG_THAI_DON,
   hienNgay,
   kiemTraDon,
+  LUI_NGAY_TOI_DA,
   ngayVN,
   tomTatDong,
   tongTien,
@@ -436,7 +437,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
   }
   const noVo = Object.values(no?.NoVo ?? {}).reduce((t, n) => t + n, 0)
   const tongSl = dong.reduce((t, d) => t + d.SoLuong, 0)
-  const ngayNhanh: [string, string][] = [[ngayVN(0), 'Hôm nay'], [ngayVN(1), 'Ngày mai'], [ngayVN(2), 'Ngày kia']]
+  const ngayNhanh: [string, string][] = [[ngayVN(-1), 'Hôm qua'], [ngayVN(0), 'Hôm nay'], [ngayVN(1), 'Ngày mai'], [ngayVN(2), 'Ngày kia']]
 
   return (
     <section className="the the-rong fd">
@@ -554,11 +555,12 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
             <span className="fd-nhan">Ngày giao *</span>
             <div className="dai-chip">
               {ngayNhanh.map(([n, t]) => (
-                <button key={n} type="button" className={ngay === n ? 'chip dang-chon' : 'chip'} onClick={() => setNgay(n)} disabled={n < homNay}>{t}</button>
+                <button key={n} type="button" className={ngay === n ? 'chip dang-chon' : 'chip'} onClick={() => setNgay(n)}>{t}</button>
               ))}
             </div>
-            <input type="date" aria-label="Ngày giao" value={ngay} min={homNay} onChange={(e) => e.target.value && setNgay(e.target.value)} />
+            <input type="date" aria-label="Ngày giao" value={ngay} min={ngayVN(-LUI_NGAY_TOI_DA)} onChange={(e) => e.target.value && setNgay(e.target.value)} />
             {!ngayNhanh.some(([n]) => n === ngay) && <small className="ghi-chu">{hienNgay(ngay)}</small>}
+            {ngay < homNay && <small className="canh-bao-chu">⚠ Đơn lùi ngày ({hienNgay(ngay)}): hoá đơn tính vào ngày của chuyến giao — Điều phối gán vào chuyến ngày {hienNgay(ngay)} để doanh thu đúng ngày.</small>}
 
             {xe.length > 0 && (
               <label>

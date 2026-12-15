@@ -20,7 +20,10 @@ const hn = '2026-11-20'
 assert.equal(kiemTraDon({ KhachHangId: 'k', NgayGiao: '2026-11-21', Dong: [binh] }, hn), null)
 assert.equal(kiemTraDon({ KhachHangId: 'k', NgayGiao: hn, Dong: [binh] }, hn), null)
 assert.match(kiemTraDon({ KhachHangId: '', NgayGiao: hn, Dong: [binh] }, hn)!, /khách/)
-assert.match(kiemTraDon({ KhachHangId: 'k', NgayGiao: '2026-11-19', Dong: [binh] }, hn)!, /đã qua/)
+assert.equal(kiemTraDon({ KhachHangId: 'k', NgayGiao: '2026-11-19', Dong: [binh] }, hn), null) // lùi 1 ngày được
+assert.equal(kiemTraDon({ KhachHangId: 'k', NgayGiao: '2026-10-20', Dong: [binh] }, hn), null) // lùi 31 ngày được
+assert.match(kiemTraDon({ KhachHangId: 'k', NgayGiao: '2026-10-19', Dong: [binh] }, hn)!, /quá 31 ngày/)
+assert.match(kiemTraDon({ KhachHangId: 'k', NgayGiao: '2025-11-20', Dong: [binh] }, hn)!, /quá 31 ngày/)
 assert.match(kiemTraDon({ KhachHangId: 'k', NgayGiao: hn, Dong: [] }, hn)!, /Chưa có sản phẩm/)
 assert.match(kiemTraDon({ KhachHangId: 'k', NgayGiao: hn, Dong: [{ ...binh, SoLuong: 1.5 }] }, hn)!, /số nguyên/)
 assert.match(kiemTraDon({ KhachHangId: 'k', NgayGiao: hn, Dong: [{ ...binh, SoLuong: 50000 }] }, hn)!, /quá lớn/)
