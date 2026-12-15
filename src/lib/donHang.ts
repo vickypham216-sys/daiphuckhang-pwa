@@ -79,11 +79,16 @@ export const tongTien = (dong: DongDon[]) => dong.reduce((s, d) => s + tienDong(
 /** "Bình 20L × 5, Thùng 500ml × 2" */
 export const tomTatDong = (dong: DongDon[]) => dong.map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ')
 
+export const LUI_NGAY_TOI_DA = 31
+/** Số ngày từ `ngay` tới `homNay` (YYYY-MM-DD). */
+export const soNgayLui = (ngay: string, homNay: string) => Math.round((Date.parse(homNay + 'T00:00:00Z') - Date.parse(ngay + 'T00:00:00Z')) / 86_400_000)
+
 /** Lỗi tiếng Việt, hoặc null khi đơn hợp lệ để lưu. */
 export function kiemTraDon(d: Pick<DonHang, 'KhachHangId' | 'NgayGiao' | 'Dong'>, homNay: string): string | null {
   if (!d.KhachHangId) return 'Chưa chọn khách.'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.NgayGiao)) return 'Ngày giao không hợp lệ.'
-  if (d.NgayGiao < homNay) return 'Ngày giao đã qua.'
+  // Cho lùi ngày (Vicky 15/12/2026: nhập đơn bổ sung cho ngày đã qua), tối đa LUI_NGAY_TOI_DA ngày — chặn gõ nhầm năm.
+  if (d.NgayGiao < homNay && soNgayLui(d.NgayGiao, homNay) > LUI_NGAY_TOI_DA) return `Ngày giao đã qua quá ${LUI_NGAY_TOI_DA} ngày — kiểm tra lại ngày.`
   if (d.Dong.length === 0) return 'Chưa có sản phẩm nào (số lượng phải lớn hơn 0).'
   for (const x of d.Dong) {
     if (!Number.isInteger(x.SoLuong) || x.SoLuong <= 0) return `${x.Ten}: số lượng phải là số nguyên lớn hơn 0.`
