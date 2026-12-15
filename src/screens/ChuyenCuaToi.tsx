@@ -186,7 +186,8 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
         })}
       </ol>
 
-      {(taiCho.length > 0 || moDuoc) && <h3>Đơn tại chỗ ({taiCho.length})</h3>}
+      {/* Tài xế không bán tại chỗ (Vicky 15/12/2026): bỏ nút; phiếu tại chỗ cũ (nếu có) vẫn hiện. */}
+      {taiCho.length > 0 && <h3>Đơn tại chỗ ({taiCho.length})</h3>}
       {taiCho.map((p) => (
         <p key={p.id} className="ghi-chu">
           ✔ {p.TenKhach}: {p.Dong.map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ')} · {dinhDangSo(p.PhaiThu)}đ{p.chuaGui && ' · ⏳ chưa gửi'}
@@ -208,7 +209,6 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
       ))}
       {moDuoc && !moGiao && (
         <div className="hang-nut">
-          <button className="nut-vien" disabled={ban} onClick={() => mo('taicho')}>+ Đơn tại chỗ</button>
           <button className="nut-vien" disabled={ban} onClick={() => mo('thuno')}>+ Thu nợ</button>
         </div>
       )}
