@@ -12,6 +12,7 @@ import { hienNgay, ngayVN } from '../lib/donHang'
 import { TEN_KY, kyBaoCao, type MaKy } from '../lib/baoCao'
 import { taiXlsx } from '../lib/xuatExcel'
 import { useDanhMucChiPhi } from '../lib/dungChiPhi'
+import KhungLoc, { NhomLoc, ORadio } from '../components/KhungLoc'
 import { TEN_LOAI, TEN_QUY, dungSoQuy, soDuHienTai, soQuyTheoKy, tinhKiemQuy, type DauKy, type NguonSoQuy, type Quy } from '../lib/soQuy'
 
 type Ky = MaKy | 'tatca'
@@ -59,12 +60,26 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
     taiXlsx(`So quy ${k.tu} ${k.den}`, 'Sổ quỹ', ['Ngày', 'Loại', 'Diễn giải', 'Quỹ', 'Thu', 'Chi', 'Tồn quỹ'],
       dong.map((d) => [d.Ngay, TEN_LOAI[d.Loai], d.DienGiai, TEN_QUY[d.Quy], d.SoTien > 0 ? d.SoTien : '', d.SoTien < 0 ? -d.SoTien : '', d.TonSau]))
   }
-  const chip = <T extends string>(gt: T, dang: T, dat: (v: T) => void, nhan: string) => (
-    <button key={gt} role="tab" aria-selected={dang === gt} className={dang === gt ? 'chip dang-chon' : 'chip'} onClick={() => dat(gt)}>{nhan}</button>
+  const r = <T extends string>(nhom: string, gt: T, dang: T, dat: (v: T) => void, nhan: string) => (
+    <ORadio key={gt} nhom={nhom} gt={gt} dang={dang} dat={dat}>{nhan}</ORadio>
   )
 
   return (
-    <div className="man man-rong">
+    <KhungLoc nhan="Bộ lọc sổ quỹ" xemNhan={`Xem ${dong.length} dòng`}
+      loc={<>
+        <NhomLoc ten="Thời gian">{KY.map((x) => r('sq-ky', x, ky, setKy, tenKy(x)))}</NhomLoc>
+        <NhomLoc ten="Quỹ">{r('sq-quy', 'tatca' as Quy | 'tatca', quy, setQuy, 'Tổng quỹ')}{r('sq-quy', 'TienMat' as Quy | 'tatca', quy, setQuy, 'Tiền mặt')}{r('sq-quy', 'ChuyenKhoan' as Quy | 'tatca', quy, setQuy, 'Chuyển khoản')}</NhomLoc>
+        <NhomLoc ten="Loại chứng từ">{r('sq-chieu', 'tatca' as typeof chieu, chieu, setChieu, 'Tất cả')}{r('sq-chieu', 'thu' as typeof chieu, chieu, setChieu, 'Phiếu thu')}{r('sq-chieu', 'chi' as typeof chieu, chieu, setChieu, 'Phiếu chi')}</NhomLoc>
+      </>}
+      dau={(nutLoc) => (
+        <div className="dh2-hang">
+          <h2 className="dh2-tieu">Sổ quỹ · {tenKy(ky).toLowerCase()}</h2>
+          <div className="dh2-nut">
+            {nutLoc}
+            <button className="nut-vien dh-nho" disabled={dong.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
+          </div>
+        </div>
+      )}>
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       {loi && <p className="loi">{loi}</p>}
       {dkDoc === null && (
@@ -72,11 +87,6 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
       )}
 
       <section className="the the-rong">
-        <h2>Sổ quỹ · {tenKy(ky).toLowerCase()}</h2>
-        <div className="dai-chip" role="tablist" aria-label="Kỳ">{KY.map((x) => chip(x, ky, setKy, tenKy(x)))}</div>
-        <div className="dai-chip" role="tablist" aria-label="Quỹ">
-          {chip('tatca', quy, setQuy, 'Tổng quỹ')}{chip('TienMat', quy, setQuy, 'Tiền mặt')}{chip('ChuyenKhoan', quy, setQuy, 'Chuyển khoản')}
-        </div>
         <div className="tk-o sq-bon">
           <div className="o-so-mot"><span>Quỹ đầu kỳ</span><strong>{du ? tien(sk.dauKy) : '—'}</strong></div>
           <div className="o-so-mot"><span>Tổng thu</span><strong className="sq-thu">{du ? '+' + tien(sk.thu) : '—'}</strong></div>
@@ -87,13 +97,7 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
           {du && <> Hiện có: <b>{tien(hienCo.TienMat)}</b> tiền mặt · <b>{tien(hienCo.ChuyenKhoan)}</b> chuyển khoản.</>}</p>
       </section>
 
-      <section className="the the-rong">
-        <div className="tk-dem">
-          <div className="dai-chip" role="tablist" aria-label="Thu / chi">
-            {chip('tatca', chieu, setChieu, 'Tất cả')}{chip('thu', chieu, setChieu, 'Phiếu thu')}{chip('chi', chieu, setChieu, 'Phiếu chi')}
-          </div>
-          <button className="nut-vien" disabled={dong.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
-        </div>
+      <section className="the the-rong dh2-bang">
         {!du ? <p>Đang tải…</p> : (
           <table className="bang-ton tk-bang sq-bang">
             <thead><tr><th>Ngày</th><th style={{ textAlign: 'left' }}>Diễn giải</th><th>Thu / chi</th><th>Tồn quỹ</th></tr></thead>
@@ -126,7 +130,7 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
           {moDauKy && dkDoc !== undefined && <FormDauKy cu={dkDoc} uid={uid} xong={(t) => { setTin(t); setMoDauKy(false) }} />}
         </section>
       )}
-    </div>
+    </KhungLoc>
   )
 }
 

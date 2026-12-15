@@ -3,6 +3,7 @@ import type { BanGhi, CauHinhDanhMuc } from './DanhMuc'
 import { dinhDangSo } from '../lib/so'
 import { chuanHoaSdt } from '../../functions/src/nhanVienLogic'
 import { KENH_MAC_DINH } from '../lib/dsDon'
+import { chuanThuongHieu } from '../lib/thuongHieu'
 import { kiemTraXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from '../lib/xuatHD'
 
 /** "51c 12345", "51C-123.45" → "51C-123.45"; "51C 1234" → "51C-1234". Để so trùng. */
@@ -56,6 +57,8 @@ export const SAN_PHAM: CauHinhDanhMuc = {
   truong: [
     { ma: 'MaHang', nhan: 'Mã hàng', kieu: 'chu', goiY: 'VHW20, vb… (không bắt buộc)' },
     { ma: 'Ten', nhan: 'Tên sản phẩm', kieu: 'chu', batBuoc: true, goiY: 'Bình 20L, Thùng 24 chai 500ml…' },
+    // Nhập hàng lọc theo thương hiệu (15/12/2026). Trống → app đoán theo tên.
+    { ma: 'ThuongHieu', nhan: 'Thương hiệu', kieu: 'chu', goiY: 'Lavie, Viva, Aquafina… (trống: đoán theo tên)' },
     { ma: 'DonVi', nhan: 'Đơn vị bán', kieu: 'chon', batBuoc: true, luaChon: DON_VI },
     { ma: 'GiaBan', nhan: 'Giá bán mặc định (đ)', kieu: 'tien', batBuoc: true },
     // Vỏ chung mọi loại bình, không cọc (vo.ts, 07/12/2026).
@@ -67,8 +70,10 @@ export const SAN_PHAM: CauHinhDanhMuc = {
     [`${dinhDangSo(d.GiaBan as number)}đ / ${String(d.DonVi ?? '').toLowerCase()}`, d.CoVo ? 'có vỏ' : null]
       .filter(Boolean)
       .join(' · '),
-  kiemTra: (d, tatCa) =>
-    tatCa.some((x) => String(x.Ten ?? '').toLowerCase() === String(d.Ten).toLowerCase()) ? `Đã có sản phẩm tên "${String(d.Ten)}".` : null,
+  kiemTra: (d, tatCa) => {
+    d.ThuongHieu = chuanThuongHieu(d.ThuongHieu)
+    return tatCa.some((x) => String(x.Ten ?? '').toLowerCase() === String(d.Ten).toLowerCase()) ? `Đã có sản phẩm tên "${String(d.Ten)}".` : null
+  },
 }
 
 const TAB_HD = 'Thông tin xuất hoá đơn'

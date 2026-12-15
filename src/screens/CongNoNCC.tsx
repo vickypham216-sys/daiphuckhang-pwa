@@ -12,6 +12,7 @@ import { hienNgay, ngayVN } from '../lib/donHang'
 import { taiXlsx } from '../lib/xuatExcel'
 import { daTraLucNhap, kiemTraTraNCC, tinhCongNoNCC, type DongNoNCC, type PhieuNhapTien, type PhieuQuyVo, type PhieuTraNCC } from '../lib/congNoNCC'
 import { goi, loiMayChu } from '../lib/goiMayChu'
+import KhungLoc, { NhomLoc, ORadio } from '../components/KhungLoc'
 import { tinhQuyVo } from '../../functions/src/quyVoNccLogic'
 
 type Quy = CoId<PhieuQuyVo & { SoVo: number; SoVoNCC?: number; Lech?: number; DonGia: number; GhiChu: string | null; TenNguoiTao?: string }>
@@ -29,6 +30,8 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
   const thu = useNghe<Tra>(() => collection(db, 'ThuNCC'), [])
   const [mo, setMo] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
+  const [loc, setLoc] = useState<'tatca' | 'notien' | 'novo' | 'het'>('tatca')
+  const [tim, setTim] = useState('')
 
   const loi = ncc.loi ?? nhap.loi ?? tra.loi ?? dk.loi ?? noVo.loi ?? quy.loi ?? thu.loi
   const du = ncc.ds && nhap.ds && tra.ds && dk.ds && noVo.ds && quy.ds && thu.ds
@@ -38,7 +41,10 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
     Object.fromEntries((dk.ds ?? []).map((d) => [d.id, d.NoDauKy])), quy.ds!, thu.ds!) : []
   // Ẩn NCC đã ngưng mà không còn nợ gì.
   const ngung = new Set((ncc.ds ?? []).filter((n) => n.TrangThai === 'Inactive').map((n) => n.id))
-  const hien = ds.filter((d) => !ngung.has(d.NCCId) || d.ConNo !== 0 || (vo[d.NCCId] ?? 0) !== 0)
+  const coSo = ds.filter((d) => !ngung.has(d.NCCId) || d.ConNo !== 0 || (vo[d.NCCId] ?? 0) !== 0)
+  const q = tim.trim().toLowerCase()
+  const hien = coSo.filter((d) => (!q || d.Ten.toLowerCase().includes(q))
+    && (loc === 'tatca' || (loc === 'notien' ? d.ConNo > 0 : loc === 'novo' ? (vo[d.NCCId] ?? 0) !== 0 : d.ConNo <= 0 && (vo[d.NCCId] ?? 0) === 0)))
   const tongNo = hien.reduce((s, d) => s + Math.max(0, d.ConNo), 0)
   const thieuGia = hien.reduce((s, d) => s + d.ThieuGia, 0)
 
@@ -47,24 +53,38 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
       hien.map((d) => [d.Ten, d.DauKy, d.TienHang, d.TienVo, d.DaTra, d.DaThu, d.ConNo, vo[d.NCCId] ?? 0, d.ThieuGia]))
   }
 
+  const r = (gt: typeof loc, nhan: string) => <ORadio nhom="cnncc-loc" gt={gt} dang={loc} dat={setLoc}>{nhan}</ORadio>
   return (
-    <div className="man man-rong">
+    <KhungLoc nhan="Bộ lọc công nợ NCC" xemNhan={`Xem ${hien.length} nhà cung cấp`}
+      loc={<NhomLoc ten="Tình trạng">{r('tatca', 'Tất cả')}{r('notien', 'Đang nợ tiền')}{r('novo', 'Còn nợ / dư vỏ')}{r('het', 'Đã hết nợ')}</NhomLoc>}
+      dau={(nutLoc) => (
+        <div className="dh2-hang">
+          <label className="dh2-tim">
+            <span className="an-chu">Tìm nhà cung cấp</span>
+            <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm nhà cung cấp" />
+          </label>
+          <div className="dh2-nut">
+            {nutLoc}
+            <button className="nut-vien dh-nho" disabled={hien.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
+          </div>
+        </div>
+      )}>
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       {loi && <p className="loi">{loi}</p>}
       <section className="the the-rong">
-        <h2>Công nợ nhà cung cấp</h2>
         <div className="tk-o">
           <div className="o-so-mot"><span>Đang nợ NCC</span><strong>{du ? tien(tongNo) : '—'}</strong></div>
-          <div className="o-so-mot"><span>Nợ vỏ NCC</span><strong>{du ? dinhDangSo(Object.values(vo).reduce((a, b) => a + b, 0)) + ' vỏ' : '—'}</strong></div>
+          <div className="o-so-mot"><span>Nợ vỏ NCC</span><strong>{du ? dinhDangSo(hien.reduce((a, d) => a + (vo[d.NCCId] ?? 0), 0)) + ' vỏ' : '—'}</strong></div>
         </div>
         <details className="hd-gon"><summary>ⓘ Cách tính công nợ NCC</summary><p className="ghi-chu">Còn nợ = nợ đầu kỳ + tiền hàng các phiếu nhập + tiền vỏ đã quy đổi − đã trả (lúc nhập + trả sau). Âm = mình trả dư. Nợ vỏ dương = mình thiếu vỏ NCC; âm = trả dư vỏ.{laAdmin && ' Bấm một nhà cung cấp để ghi trả tiền hoặc khai nợ đầu kỳ.'}</p></details>
         {thieuGia > 0 && <p className="canh-bao">⚠ {thieuGia} phiếu nhập chưa có giá — tiền hàng của các phiếu đó chưa tính vào nợ (nợ đang thấp hơn thật). Sửa phiếu, điền giá nhập.</p>}
-        <div className="tk-dem"><span /><button className="nut-vien" disabled={hien.length === 0} onClick={xuat}>⤓ Xuất Excel</button></div>
+      </section>
+      <section className="the the-rong dh2-bang">
         {!du ? <p>Đang tải…</p> : (
           <table className="bang-ton tk-bang">
             <thead><tr><th style={{ textAlign: 'left' }}>Nhà cung cấp</th><th>Còn nợ</th><th>Nợ vỏ</th></tr></thead>
             <tbody>
-              {hien.length === 0 && <tr><td colSpan={3} className="ghi-chu">Chưa có nhà cung cấp.</td></tr>}
+              {hien.length === 0 && <tr><td colSpan={3} className="ghi-chu">{coSo.length ? 'Không có nhà cung cấp khớp bộ lọc.' : 'Chưa có nhà cung cấp.'}</td></tr>}
               {hien.map((d) => [
                 <tr key={d.NCCId} className={'bam-duoc' + (mo === d.NCCId ? ' dang-mo' : '')} onClick={() => setMo(mo === d.NCCId ? null : d.NCCId)}>
                   <td style={{ textAlign: 'left' }}><strong>{d.Ten}</strong>
@@ -83,7 +103,7 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
           </table>
         )}
       </section>
-    </div>
+    </KhungLoc>
   )
 }
 

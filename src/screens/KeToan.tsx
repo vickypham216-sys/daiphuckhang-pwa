@@ -26,6 +26,8 @@ import { goi, loiMayChu } from '../lib/goiMayChu'
 import type { BanGhi } from './DanhMuc'
 import type { DongGiao, ThanhToan } from '../../functions/src/giaoLogic'
 import { tongVo } from '../../functions/src/vo'
+import KhungLoc, { NhomLoc, ORadio } from '../components/KhungLoc'
+import { taiXlsx } from '../lib/xuatExcel'
 
 interface PhieuGiao {
   Ngay: string; BienSo: string; SoChuyen: number; TenKhach: string; TaiCho: boolean; Dong: DongGiao[]; TT: ThanhToan; PhaiThu: number
@@ -142,7 +144,12 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
   const { ds: spDu } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
   const { ds, loi } = useNghe<CongNo>(() => collection(db, 'CongNoKhach'), [])
   // Vỏ chung (vo.ts): nợ vỏ là một số. Cột cọc chỉ hiện khi còn khách có cọc từ trước.
-  const coNo = (ds ?? []).filter((c) => c.NoTien !== 0 || tongVo(c.NoVo) !== 0 || (c.TienCoc ?? 0) !== 0)
+  const [loc, setLoc] = useState<'tatca' | 'tien' | 'vo' | 'giuvo' | 'tratruoc'>('tatca')
+  const [tim, setTim] = useState('')
+  const tatCaNo = (ds ?? []).filter((c) => c.NoTien !== 0 || tongVo(c.NoVo) !== 0 || (c.TienCoc ?? 0) !== 0)
+  const q = tim.trim().toLowerCase()
+  const coNo = tatCaNo.filter((c) => (!q || String(c.TenKhach ?? '').toLowerCase().includes(q))
+    && (loc === 'tatca' || (loc === 'tien' ? c.NoTien > 0 : loc === 'vo' ? tongVo(c.NoVo) > 0 : loc === 'giuvo' ? tongVo(c.NoVo) < 0 : c.NoTien < 0)))
     .sort((a, b) => b.NoTien - a.NoTien)
   const tong = coNo.reduce((s, c) => s + c.NoTien, 0)
   const tongNoVo = coNo.reduce((s, c) => s + tongVo(c.NoVo), 0)
@@ -155,32 +162,47 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
           khachId={thu === 'moi' ? undefined : thu} xong={(t) => { setTin(t); setThu(null) }} huy={() => setThu(null)} />
       </section>
     )
+  const r = (gt: typeof loc, nhan: string) => <ORadio nhom="cnk-loc" gt={gt} dang={loc} dat={setLoc}>{nhan}</ORadio>
   return (
-    <section className="the the-rong">
+    <KhungLoc nhan="Bộ lọc công nợ khách" xemNhan={`Xem ${coNo.length} khách`}
+      loc={<NhomLoc ten="Loại nợ">{r('tatca', 'Tất cả')}{r('tien', 'Đang nợ tiền')}{r('vo', 'Đang nợ vỏ')}{r('giuvo', 'Công ty giữ dư vỏ')}{r('tratruoc', 'Khách trả dư tiền')}</NhomLoc>}
+      dau={(nutLoc) => (
+        <div className="dh2-hang">
+          <label className="dh2-tim">
+            <span className="an-chu">Tìm khách</span>
+            <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm theo tên khách" />
+          </label>
+          <div className="dh2-nut">
+            {nutLoc}
+            {co('thuno') && <button className="dh-nho" onClick={() => { setThu('moi'); setTin(null) }}>+ Thu nợ</button>}
+            {co('dauky') && <button className="nut-vien dh-nho" onClick={() => setMoNhap(true)}>Nhập đầu kỳ</button>}
+            <button className="nut-vien dh-nho" disabled={coNo.length === 0} onClick={() => taiXlsx(`Cong no khach ${ngayVN()}`, 'Công nợ khách', ['Khách', 'Nợ tiền', 'Nợ vỏ', 'Cọc vỏ đang giữ'],
+              coNo.map((c) => [c.TenKhach, c.NoTien, tongVo(c.NoVo), c.TienCoc ?? 0]))}>⤓ Xuất Excel</button>
+          </div>
+        </div>
+      )}>
       {tin && <p className="tin-tot">{tin}</p>}
-      <div className="hang-nut">
-        {co('thuno') && <button onClick={() => { setThu('moi'); setTin(null) }}>+ Thu nợ</button>}
-        {co('dauky') && <button className="nut-vien" onClick={() => setMoNhap(true)}>Nhập đầu kỳ (Excel)</button>}
-      </div>
-      <h2>Công nợ khách ({coNo.length}) · nợ tiền {dinhDangSo(tong)}đ · nợ vỏ {dinhDangSo(tongNoVo)}</h2>
-      {loi && <p className="loi">{loi}</p>}
-      {ds && coNo.length === 0 && <p className="ghi-chu">Chưa có khách nào nợ.</p>}
-      <table className="bang-ton">
-        <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th>{coCoc && <th>Cọc vỏ đang giữ</th>}</tr></thead>
-        <tbody>
-          {coNo.map((c) => (
-            <tr key={c.id} className={co('thuno') ? 'bam-duoc' : ''} onClick={() => { if (co('thuno')) { setThu(c.id); setTin(null) } }}>
-              <td>{c.TenKhach}</td>
-              <td>{dinhDangSo(c.NoTien)}</td>
-              <td>{tongVo(c.NoVo) ? dinhDangSo(tongVo(c.NoVo)) : '—'}</td>
-              {coCoc && <td className={(c.TienCoc ?? 0) < 0 ? 'so-am' : ''} title={(c.TienCoc ?? 0) < 0 ? 'Âm = đã hoàn cọc khách đóng từ trước khi dùng app' : undefined}>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {co('thuno') && coNo.length > 0 && <p className="ghi-chu">Bấm vào một khách để thu nợ.</p>}
-      <details className="hd-gon"><summary>ⓘ Cách tính nợ khách</summary><p className="ghi-chu">Số được cộng khi thủ kho chốt chuyến. Nợ vỏ âm = công ty đang giữ dư vỏ của khách.</p></details>
-    </section>
+      <section className="the the-rong dh2-bang">
+        <div className="dh2-tom"><span><b>{coNo.length}</b> khách · nợ tiền <b>{dinhDangSo(tong)}đ</b> · nợ vỏ <b>{dinhDangSo(tongNoVo)}</b></span></div>
+        {loi && <p className="loi">{loi}</p>}
+        {ds && coNo.length === 0 && <p className="ghi-chu">{tatCaNo.length ? 'Không có khách khớp bộ lọc.' : 'Chưa có khách nào nợ.'}</p>}
+        <table className="bang-ton">
+          <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th>{coCoc && <th>Cọc vỏ đang giữ</th>}</tr></thead>
+          <tbody>
+            {coNo.map((c) => (
+              <tr key={c.id} className={co('thuno') ? 'bam-duoc' : ''} onClick={() => { if (co('thuno')) { setThu(c.id); setTin(null) } }}>
+                <td>{c.TenKhach}</td>
+                <td>{dinhDangSo(c.NoTien)}</td>
+                <td>{tongVo(c.NoVo) ? dinhDangSo(tongVo(c.NoVo)) : '—'}</td>
+                {coCoc && <td className={(c.TienCoc ?? 0) < 0 ? 'so-am' : ''} title={(c.TienCoc ?? 0) < 0 ? 'Âm = đã hoàn cọc khách đóng từ trước khi dùng app' : undefined}>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {co('thuno') && coNo.length > 0 && <p className="ghi-chu">Bấm vào một khách để thu nợ.</p>}
+        <details className="hd-gon"><summary>ⓘ Cách tính nợ khách</summary><p className="ghi-chu">Số được cộng khi thủ kho chốt chuyến. Nợ vỏ âm = công ty đang giữ dư vỏ của khách.</p></details>
+      </section>
+    </KhungLoc>
   )
 }
 

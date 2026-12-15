@@ -2,7 +2,7 @@
 // Vỏ CHUNG (07/12/2026): một số vỏ rỗng cho cả kho, nợ vỏ một số mỗi NCC.
 // Mọi con số do MÁY CHỦ ghi (functions/src/index.ts: nhapHang, datTonKho);
 // màn này chỉ đọc và gửi yêu cầu. Cần mạng.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { collection, onSnapshot, query, where, type Query, type CollectionReference } from 'firebase/firestore'
 import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
@@ -15,6 +15,7 @@ import TonKhoHienTai from './TonKhoHienTai'
 import XuatHuy from './XuatHuy'
 import { tomTatNhap } from '../lib/nhapKho'
 import { TEN_VO, VO } from '../../functions/src/vo'
+import { thuongHieuTheoSp, dsThuongHieu } from '../lib/thuongHieu'
 
 type CoId<T> = T & { id: string }
 interface TonKho { Ten: string; CoVo: boolean; Day: number; VoRong: number }
@@ -62,6 +63,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
   const [nccId, setNccId] = useState(phieu?.NCCId ?? (ncc.length === 1 ? ncc[0].id : ''))
   const [ngay, setNgay] = useState(phieu?.Ngay ?? ngayVN())
   const [sl, setSl] = useState<Record<string, string>>(() => theoSp((d) => String(d.SoLuong)))
+  // Chọn thương hiệu (15/12/2026): chỉ hiện sản phẩm của thương hiệu đó; dòng đã nhập số vẫn hiện.
+  const [thChon, setThChon] = useState('')
+  const thSp = useMemo(() => thuongHieuTheoSp(sanPham), [sanPham])
+  const dsTh = useMemo(() => dsThuongHieu(thSp), [thSp])
   const [gia, setGia] = useState<Record<string, string>>(() => theoSp((d) => chuoiSo(d.DonGia)))
   // Vỏ trả NCC: mặc định = số nhập (đổi 1-1). Đã gõ tay thì giữ số gõ.
   const [vo, setVo] = useState<Record<string, string>>(() => theoSp((d) => String(d.VoTra)))
@@ -186,10 +191,31 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
         Ngày nhập
         <input type="date" value={ngay} max={ngayVN()} onChange={(e) => setNgay(e.target.value)} />
       </label>
+      {dsTh.length > 1 && (
+        <div className="nhap-th">
+          <span className="nhap-th-nhan">Thương hiệu</span>
+          <div className="dai-chip" role="group" aria-label="Chọn thương hiệu">
+            {['', ...dsTh].map((t) => {
+              const dem = sanPham.filter((s) => !t || thSp.get(s.id)?.ten === t).length
+              const daNhap = sanPham.some((s) => (!t || thSp.get(s.id)?.ten === t) && soVao(sl[s.id] ?? '') > 0)
+              return (
+                <button key={t || 'tatca'} type="button" className={'chip' + (thChon === t ? ' dang-chon' : '')} aria-pressed={thChon === t} onClick={() => setThChon(t)}>
+                  {t || 'Tất cả'} <small>{dem}</small>{daNhap && t ? ' •' : ''}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
       <div className="bang-nhap">
         <div className="bang-nhap-dau"><span>Sản phẩm</span><span>Số nhập</span><span>Giá nhập</span><span>Vỏ trả NCC</span></div>
-        {sanPham.map((s) => (
-          <div key={s.id} className="bang-nhap-dong">
+        {[...sanPham]
+          .filter((s) => !thChon || thSp.get(s.id)?.ten === thChon || soVao(sl[s.id] ?? '') > 0)
+          .sort((a, b) => (thChon ? 0 : dsTh.indexOf(thSp.get(a.id)?.ten ?? '') - dsTh.indexOf(thSp.get(b.id)?.ten ?? '')))
+          .map((s, i, arr) => [
+          !thChon && dsTh.length > 1 && thSp.get(s.id)?.ten !== thSp.get(arr[i - 1]?.id ?? '')?.ten
+            ? <div key={'th-' + s.id} className="bang-nhap-nhom">{thSp.get(s.id)?.ten}</div> : null,
+          <div key={s.id} className={'bang-nhap-dong' + (thChon && thSp.get(s.id)?.ten !== thChon ? ' khac-th' : '')}>
             <span>{String(s.Ten)}<small>{String(s.DonVi ?? '').toLowerCase()}{s.CoVo ? ' · có vỏ' : ''}</small></span>
             <input inputMode="numeric" aria-label={`Số nhập ${String(s.Ten)}`} placeholder="0" value={sl[s.id] ?? ''}
               onChange={(e) => setSl({ ...sl, [s.id]: e.target.value.replace(/\D/g, '') })} />
@@ -200,8 +226,8 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
                 value={vo[s.id] ?? (sl[s.id] ?? '')}
                 onChange={(e) => setVo({ ...vo, [s.id]: e.target.value.replace(/\D/g, '') })} />
             ) : <span className="ghi-chu">—</span>}
-          </div>
-        ))}
+          </div>,
+        ])}
       </div>
       <p className="ghi-chu">Vỏ rỗng trong kho: <strong>{dinhDangSo(voKho)}</strong> (vỏ chung mọi loại bình). Vỏ trả NCC tự điền bằng số nhập (đổi 1-1). Trả ít hơn → công ty nợ NCC thêm vỏ; trả nhiều hơn → bớt nợ vỏ.</p>
       {tong > 0 && <p>Tổng tiền hàng: <strong>{dinhDangSo(tong)}đ</strong></p>}
