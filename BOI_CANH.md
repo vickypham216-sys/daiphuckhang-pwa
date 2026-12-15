@@ -1086,3 +1086,6 @@ Vicky gửi ảnh màn Khách hàng KiotViet. Màn "Danh sách khách hàng" th�
 ## Giao diện máy tính kiểu KiotViet (15/12/2026)
 Vicky: "layout web giống KiotViet". Khối cuối `src/index.css` (chỉ `data-giaodien="admin"`, màn ≥ 900px — điện thoại & tài xế không đổi): chữ gốc 14px, thanh xanh #0070f4 cao 50px, nội dung tràn ngang (bỏ khung 1440px), nền #eef0f4, thẻ trắng góc 6px, nút/ô 34px, nút viền trắng chữ đậm, cột lọc trái mỗi nhóm một thẻ, bảng tiêu đề xanh nhạt không viết hoa, dòng xen kẽ, dòng mở chi tiết viền xanh.
 Báo cáo › Khách hàng (`BaoCaoKhach.tsx`) chuyển sang bố cục lọc trái + BangCot (chọn cột, Excel, dòng tổng, tìm mã/tên/SĐT) — Vicky nhầm màn này với danh sách khách.
+
+## Đổi tên mục báo cáo khách (15/12/2026)
+Vicky đồng ý: mục Báo cáo › "Khách hàng" và Khách hàng › "Báo cáo khách" (cùng màn baocao/khach) đổi tên thành "Khách lâu không mua / đang nợ" — tránh nhầm với Danh sách khách hàng. Tên mục không lưu ở đâu (không localStorage/URL) nên không ảnh hưởng lối tắt.
