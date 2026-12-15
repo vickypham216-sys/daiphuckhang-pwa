@@ -1097,3 +1097,10 @@ Vicky: bỏ "Không giao được (khách vắng, từ chối…)" và "Khách b
 
 ## Bỏ nút "+ Đơn tại chỗ" của tài xế (15/12/2026)
 Vicky: tài xế không bán tại chỗ. Màn Chuyến của tôi bỏ nút "+ Đơn tại chỗ" và tiêu đề "Đơn tại chỗ (0)"; chỉ còn "+ Thu nợ". Phiếu tại chỗ cũ (nếu có) vẫn liệt kê. Logic tại chỗ (GiaoHang taiCho, rules, giaoLogic) giữ nguyên — chỉ ẩn lối vào.
+
+## Rà giao diện laptop kiểu KiotViet (15/12/2026)
+Vicky: "rà lại layout, ux/ui các trang nếu dùng laptop thì lấy layout như KiotViet". Chụp 30 trang ở 1366×768, sửa:
+- Bỏ khung `.man` 960px trên laptop (bộ admin) → mọi trang trải ngang. Form nhập (`.form-dm`, `form.the`, nhãn trực tiếp trong thẻ) giữ ≤ 560–860px; nút trong thẻ không kéo hết ngang; `.hang-nut` nút gọn.
+- DanhMuc thêm prop `bangKV` (Sản phẩm & giá, Nhà cung cấp, Xe): lọc trái (trạng thái), tìm, "+ Thêm", bảng chọn cột (khoá `cot:dm:<bộ sưu tập>`) + Excel, bấm dòng mở form sửa/ngưng ngay dưới dòng. Điện thoại vẫn danh sách thẻ + nút "Bộ lọc".
+- Nhân viên: lọc trái (vai trò, hiện tài khoản ngưng), tìm tên/SĐT/đăng nhập, "+ Nhân viên" mở form.
+Chưa làm (đợt sau): Sổ quỹ / Chi phí / Nhập hàng / Xuất huỷ / Công nợ chuyển sang lọc trái + bảng; Điều phối, Xuất kho giữ dạng thẻ chuyến.

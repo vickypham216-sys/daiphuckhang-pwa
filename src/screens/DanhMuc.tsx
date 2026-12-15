@@ -9,6 +9,8 @@ import { laLoiMatMang, taoCoMa } from '../lib/maSo'
 import { db } from '../lib/firebase'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { dinhDangSo, docSo } from '../lib/so'
+import type { DinhNghiaCot } from '../lib/cotBang'
+import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
 
 export type KieuTruong = 'chu' | 'sdt' | 'tien' | 'so' | 'co' | 'chon' | 'dai' | 'ngay' | 'email'
 
@@ -42,6 +44,18 @@ export interface CauHinhDanhMuc {
   coSan?: { id: string; du: BanGhi }[]
   /** Chia form thành tab (vd "Thông tin chung" / "Thông tin xuất hoá đơn"). */
   tabs?: string[]
+}
+
+/** Giá trị một ô cho bảng / Excel (số giữ là số). */
+function giaTriO(t: Truong, v: unknown): string | number | null {
+  if (v == null || v === '') return t.kieu === 'co' ? '' : null
+  switch (t.kieu) {
+    case 'co': return v === true ? 'Có' : ''
+    case 'chon': return t.luaChon?.find((l) => l.giaTri === v)?.nhan ?? String(v)
+    case 'tien': case 'so': return typeof v === 'number' ? v : String(v)
+    case 'ngay': return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v).split('-').reverse().join('/') : String(v)
+    default: return String(v)
+  }
 }
 
 const rong = (v: unknown) => v == null || v === '' || (typeof v === 'number' && Number.isNaN(v))
@@ -217,7 +231,7 @@ export async function taoKhach(du: Record<string, unknown>, tatCa: BanGhi[], uid
   }
 }
 
-export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNgung = duocSua, chiTiet, bang }: {
+export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNgung = duocSua, chiTiet, bang, bangKV }: {
   ch: CauHinhDanhMuc; uid: string
   /** Thêm mới (và nạp bản ghi có sẵn). */
   duocSua: boolean
@@ -229,6 +243,8 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
   chiTiet?: (x: BanGhi & { id: string }, sua: ReactNode | undefined) => ReactNode
   /** Thay danh sách bằng bảng riêng (Khách hàng kiểu KiotViet, 15/12/2026). */
   bang?: (a: { ds: BanGhi[] | null; loi: string | null; nutThem: ReactNode; moDong: (x: BanGhi & { id: string }) => ReactNode }) => ReactNode
+  /** Bố cục KiotViet (15/12/2026): lọc trái + bảng chọn cột / Excel (máy tính), danh sách thẻ (điện thoại). */
+  bangKV?: boolean
 }) {
   const [ds, setDs] = useState<BanGhi[] | null>(null)
   const [loiTai, setLoiTai] = useState<string | null>(null)
@@ -237,6 +253,13 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
   const [dangSua, setDangSua] = useState<string | null>(null)
   const [tim, setTim] = useState('')
   const [hienNgung, setHienNgung] = useState(false)
+  const [locTT, setLocTT] = useState<'dung' | 'ngung' | 'tatca'>('dung')
+  const [moLoc, setMoLoc] = useState(false)
+  const cotDM: DinhNghiaCot<BanGhi>[] = useMemo(() => [
+    ...ch.truong.map((t, i) => ({ ma: t.ma, ten: t.nhan.replace(/\s*\(.*\)\s*$/, ''), nhom: t.tab ?? 'Thông tin', macDinh: !t.tab && i < 6, lay: (x: BanGhi) => giaTriO(t, x[t.ma]) })),
+    { ma: '_tt', ten: 'Trạng thái', nhom: 'Thông tin', macDinh: true, lay: (x: BanGhi) => (x.TrangThai === 'Inactive' ? 'Ngưng dùng' : 'Đang dùng') },
+  ], [ch])
+  const { cot, chon, luu: luuCot } = useCot('dm:' + ch.boSuuTap, cotDM)
 
   useEffect(
     () =>
@@ -263,10 +286,10 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
   const hien = useMemo(() => {
     const q = boDau(tim.trim())
     return tatCa
-      .filter((x) => hienNgung || x.TrangThai !== 'Inactive')
+      .filter((x) => (bangKV ? locTT === 'tatca' || (locTT === 'ngung') === (x.TrangThai === 'Inactive') : hienNgung || x.TrangThai !== 'Inactive'))
       .filter((x) => !q || boDau(ch.tieuDe(x) + ' ' + ch.truong.map((t) => String(x[t.ma] ?? '')).join(' ')).includes(q))
       .sort((a, b) => ch.tieuDe(a).localeCompare(ch.tieuDe(b), 'vi'))
-  }, [tatCa, tim, hienNgung, ch])
+  }, [tatCa, tim, hienNgung, ch, bangKV, locTT])
 
   async function them(du: Record<string, unknown>) {
     if (ch.boSuuTap === 'KhachHang') {
@@ -321,6 +344,98 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
     </>
   )
 
+  const dsThe = (
+        <ul className="ds-nv">
+      {hien.map((x) => (
+        <li key={x.id} className={'dong-nv' + (x.TrangThai === 'Inactive' ? ' da-ngung' : '')}>
+          <button
+            className="dong-nv-dau"
+            onClick={() => (coPhanSua || chiTiet) && setDangSua(dangSua === x.id ? null : x.id!)}
+            aria-expanded={dangSua === x.id}
+          >
+            <span>
+              <strong>{ch.tieuDe(x)}</strong>
+              <small>{ch.phu(x)}</small>
+            </span>
+            {x.TrangThai === 'Inactive' && <span className="nhan-ngung">Ngưng dùng</span>}
+          </button>
+          {dangSua === x.id && (
+            <div className="dong-nv-than">
+              {chiTiet ? chiTiet(x as BanGhi & { id: string }, coPhanSua ? phanSua(x) : undefined) : phanSua(x)}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+
+  if (bangKV) {
+    const ten = ch.tenMot[0].toUpperCase() + ch.tenMot.slice(1)
+    const dem = (t: typeof locTT) => tatCa.filter((x) => t === 'tatca' || (t === 'ngung') === (x.TrangThai === 'Inactive')).length
+    return (
+      <div className="man man-rong dh2">
+        {moLoc && <div className="dh2-loc-nen chi-dien-thoai" onClick={() => setMoLoc(false)} />}
+        <aside className={'dh2-trai' + (moLoc ? ' mo' : '')} aria-label={'Bộ lọc ' + ch.tenMot}>
+          <div className="dh2-trai-dau chi-dien-thoai">
+            <b>Bộ lọc</b>
+            <button className="hop-dong" onClick={() => setMoLoc(false)} aria-label="Đóng">✕</button>
+          </div>
+          <details className="dh2-nhom" open>
+            <summary>Trạng thái</summary>
+            {([['dung', 'Đang dùng'], ['ngung', 'Ngưng dùng'], ['tatca', 'Tất cả']] as const).map(([m, n]) => (
+              <label key={m} className="dh2-o-tt">
+                <input type="radio" name={'tt-' + ch.boSuuTap} checked={locTT === m} onChange={() => setLocTT(m)} />
+                <span>{n}</span><em>{dem(m)}</em>
+              </label>
+            ))}
+          </details>
+          <div className="dh2-trai-cuoi chi-dien-thoai">
+            <button className="dh-nho" onClick={() => setMoLoc(false)}>Xem {hien.length} {ch.tenMot}</button>
+          </div>
+        </aside>
+        <div className="dh2-phai">
+          {tin && <p className="tin-tot" role="status">{tin}</p>}
+          {duocSua && moThem && (
+            <section className="the the-rong dm-them">
+              <h2>Thêm {ch.tenMot}</h2>
+              <FormBanGhi ch={ch} dau={ch.macDinh ?? {}} tatCa={tatCa} luu={them} huy={() => setMoThem(false)} nutLuu="Thêm" />
+            </section>
+          )}
+          <section className="the the-rong dh2-dau">
+            <div className="dh2-hang">
+              <label className="dh2-tim">
+                <span className="an-chu">Tìm {ch.tenMot}</span>
+                <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder={'Tìm ' + ch.tenMot} />
+              </label>
+              <div className="dh2-nut">
+                {duocSua && !moThem && <button className="dh-nho" onClick={() => { setMoThem(true); setTin(null) }}>+ {ten}</button>}
+                <button className={'nut-vien dh-nho chi-dien-thoai' + (locTT !== 'dung' ? ' dang-loc' : '')} onClick={() => setMoLoc(true)}>Bộ lọc</button>
+                <span className="chi-may-tinh-flex kv-nut">
+                  <NutExcel cot={cot} ds={hien} tenFile={ten} tenSheet={ten} />
+                  <NutCot ds={cotDM} chon={chon} luu={luuCot} />
+                </span>
+              </div>
+            </div>
+          </section>
+          <section className="the the-rong dh2-bang">
+            <div className="dh2-tom"><span><b>{hien.length}</b> {ch.tenMot}</span></div>
+            {loiTai && <p className="loi">{loiTai}</p>}
+            {!ds && !loiTai && <p>Đang tải…</p>}
+            {ds && hien.length === 0 && <p className="ghi-chu">{tim ? 'Không tìm thấy.' : `Chưa có ${ch.tenMot} nào.`}</p>}
+            {hien.length > 0 && (
+              <div className="chi-may-tinh">
+                <BangCot cot={cot} ds={hien} khoa={(x) => x.id!} dongMo={dangSua}
+                  chonDong={(x) => (coPhanSua || chiTiet) && setDangSua(dangSua === x.id ? null : x.id!)}
+                  moRong={(x) => <div className="kh-mo dm-mo">{chiTiet ? chiTiet(x as BanGhi & { id: string }, coPhanSua ? phanSua(x) : undefined) : phanSua(x)}</div>} />
+              </div>
+            )}
+            <div className="chi-dien-thoai">{dsThe}</div>
+          </section>
+        </div>
+      </div>
+    )
+  }
+
   if (bang)
     return (
       <>
@@ -365,28 +480,7 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
         {loiTai && <p className="loi">{loiTai}</p>}
         {!ds && !loiTai && <p>Đang tải…</p>}
         {ds && hien.length === 0 && <p className="ghi-chu">{tim ? 'Không tìm thấy.' : `Chưa có ${ch.tenMot} nào.`}</p>}
-        <ul className="ds-nv">
-          {hien.map((x) => (
-            <li key={x.id} className={'dong-nv' + (x.TrangThai === 'Inactive' ? ' da-ngung' : '')}>
-              <button
-                className="dong-nv-dau"
-                onClick={() => (coPhanSua || chiTiet) && setDangSua(dangSua === x.id ? null : x.id!)}
-                aria-expanded={dangSua === x.id}
-              >
-                <span>
-                  <strong>{ch.tieuDe(x)}</strong>
-                  <small>{ch.phu(x)}</small>
-                </span>
-                {x.TrangThai === 'Inactive' && <span className="nhan-ngung">Ngưng dùng</span>}
-              </button>
-              {dangSua === x.id && (
-                <div className="dong-nv-than">
-                  {chiTiet ? chiTiet(x as BanGhi & { id: string }, coPhanSua ? phanSua(x) : undefined) : phanSua(x)}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        {dsThe}
         {soNgung > 0 && (
           <label className="o-tick">
             <input type="checkbox" checked={hienNgung} onChange={(e) => setHienNgung(e.target.checked)} />

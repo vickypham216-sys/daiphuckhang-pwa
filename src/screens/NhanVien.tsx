@@ -208,6 +208,11 @@ export default function NhanVien({ uidToi, emailToi }: { uidToi: string; emailTo
   const [loiTai, setLoiTai] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
   const [hienNgung, setHienNgung] = useState(false)
+  // Bố cục KiotViet (15/12/2026): lọc trái (vai trò, trạng thái), tìm, nút "+ Nhân viên" mở form.
+  const [vaiTro, setVaiTro] = useState<VaiTro | ''>('')
+  const [tim, setTim] = useState('')
+  const [moThem, setMoThem] = useState(false)
+  const [moLoc, setMoLoc] = useState(false)
 
   useEffect(
     () =>
@@ -223,35 +228,67 @@ export default function NhanVien({ uidToi, emailToi }: { uidToi: string; emailTo
     const thuTu = (v: VaiTro) => DS_VAI_TRO.indexOf(v)
     return (ds ?? [])
       .filter((n) => hienNgung || n.TrangThai !== 'Inactive')
+      .filter((n) => !vaiTro || n.VaiTro === vaiTro)
+      .filter((n) => !tim.trim() || `${n.HoTen} ${n.SoDienThoai ?? ''} ${n.DangNhap ?? ''}`.toLowerCase().includes(tim.trim().toLowerCase()))
       .sort((a, b) => thuTu(a.VaiTro) - thuTu(b.VaiTro) || a.HoTen.localeCompare(b.HoTen, 'vi'))
-  }, [ds, hienNgung])
+  }, [ds, hienNgung, vaiTro, tim])
   const soNgung = (ds ?? []).filter((n) => n.TrangThai === 'Inactive').length
 
   return (
-    <div className="man">
-      {tin && (
-        <p className="tin-tot" role="status">
-          {tin}
-        </p>
-      )}
-      <FormThem xong={(ten) => setTin(`Đã tạo tài khoản cho ${ten}.`)} />
-
-      <section className="the the-rong">
-        <h2>Nhân viên ({hien.length})</h2>
-        {loiTai && <p className="loi">{loiTai}</p>}
-        {!ds && !loiTai && <p>Đang tải…</p>}
-        <ul className="ds-nv">
-          {hien.map((nv) => (
-            <DongNhanVien key={nv.uid} nv={nv} laToi={nv.uid === uidToi} emailToi={emailToi} baoTin={setTin} />
+    <div className="man man-rong dh2">
+      {moLoc && <div className="dh2-loc-nen chi-dien-thoai" onClick={() => setMoLoc(false)} />}
+      <aside className={'dh2-trai' + (moLoc ? ' mo' : '')} aria-label="Bộ lọc nhân viên">
+        <div className="dh2-trai-dau chi-dien-thoai">
+          <b>Bộ lọc</b>
+          <button className="hop-dong" onClick={() => setMoLoc(false)} aria-label="Đóng">✕</button>
+        </div>
+        <details className="dh2-nhom" open>
+          <summary>Vai trò</summary>
+          {(['', ...DS_VAI_TRO] as (VaiTro | '')[]).map((v) => (
+            <label key={v || 'tatca'} className="dh2-o-tt">
+              <input type="radio" name="nv-vt" checked={vaiTro === v} onChange={() => setVaiTro(v)} />
+              <span>{v ? TEN_VAI_TRO[v] : 'Tất cả'}</span>
+              <em>{(ds ?? []).filter((n) => (hienNgung || n.TrangThai !== 'Inactive') && (!v || n.VaiTro === v)).length}</em>
+            </label>
           ))}
-        </ul>
-        {soNgung > 0 && (
-          <label className="o-tick">
+        </details>
+        <details className="dh2-nhom" open>
+          <summary>Trạng thái</summary>
+          <label className="dh2-o-tt">
             <input type="checkbox" checked={hienNgung} onChange={(e) => setHienNgung(e.target.checked)} />
-            Hiện cả {soNgung} tài khoản đã ngưng
+            <span>Hiện cả tài khoản đã ngưng</span><em>{soNgung}</em>
           </label>
-        )}
-      </section>
+        </details>
+        <div className="dh2-trai-cuoi chi-dien-thoai">
+          <button className="dh-nho" onClick={() => setMoLoc(false)}>Xem {hien.length} nhân viên</button>
+        </div>
+      </aside>
+      <div className="dh2-phai">
+        {tin && <p className="tin-tot" role="status">{tin}</p>}
+        {moThem && <div className="dm-them"><FormThem xong={(ten) => { setTin(`Đã tạo tài khoản cho ${ten}.`); setMoThem(false) }} /></div>}
+        <section className="the the-rong dh2-dau">
+          <div className="dh2-hang">
+            <label className="dh2-tim">
+              <span className="an-chu">Tìm nhân viên</span>
+              <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Theo tên, số điện thoại, email" />
+            </label>
+            <div className="dh2-nut">
+              <button className="dh-nho" onClick={() => setMoThem(!moThem)}>{moThem ? 'Đóng form' : '+ Nhân viên'}</button>
+              <button className={'nut-vien dh-nho chi-dien-thoai' + (vaiTro || hienNgung ? ' dang-loc' : '')} onClick={() => setMoLoc(true)}>Bộ lọc</button>
+            </div>
+          </div>
+        </section>
+        <section className="the the-rong dh2-bang nv-bang">
+          <div className="dh2-tom"><span><b>{hien.length}</b> nhân viên · bấm một dòng để sửa, đặt lại mật khẩu hoặc ngưng</span></div>
+          {loiTai && <p className="loi">{loiTai}</p>}
+          {!ds && !loiTai && <p>Đang tải…</p>}
+          <ul className="ds-nv">
+            {hien.map((nv) => (
+              <DongNhanVien key={nv.uid} nv={nv} laToi={nv.uid === uidToi} emailToi={emailToi} baoTin={setTin} />
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   )
 }
