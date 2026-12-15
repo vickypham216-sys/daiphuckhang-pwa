@@ -1129,3 +1129,8 @@ Chưa làm (đợt sau): Sổ quỹ / Chi phí / Nhập hàng / Xuất huỷ / C
 - Form đặt hàng: thêm chip "Hôm qua"; ô ngày cho chọn ngày đã qua, tối đa 31 ngày (LUI_NGAY_TOI_DA trong lib/donHang.ts — chặn gõ nhầm năm). Đơn lùi ngày hiện cảnh báo vàng.
 - Ngày hoá đơn = ngày của chuyến giao (rules PhieuGiao bắt Ngay == Chuyen.Ngay). Điều phối đã chọn được ngày bất kỳ → chọn ngày cũ, lập chuyến, gán đơn → hoá đơn ra đúng ngày cũ. Không sửa ngày của hoá đơn đã lưu (hoá đơn khoá).
 - Rules không đổi (DonHang vốn không chặn ngày cũ).
+
+## 15/12/2026 — Cần xử lý: chuyến về kho chưa chốt
+- lib/tongQuan.ts `chuyenChuaChot(veKho, chuyenHomNay, homNay)`: chuyến VeKho của ngày trước = trễ; xe đó có chuyến hôm nay đang LapKeHoach = BỊ CHẶN (máy chủ batDauGiao không cho xe bắt đầu khi còn chuyến chưa chốt). Test trong kiemTraTongQuan.
+- Tổng quan → Cần xử lý (Admin, Thủ kho, Điều phối): thẻ đỏ "xe BỊ CHẶN…" kèm biển số/chuyến/ngày; thẻ vàng "chuyến ngày trước về kho chưa chốt"; thẻ "xe đã về hôm nay, chờ đếm & chốt (chốt trong ngày)". Bấm → Xuất kho & chốt chuyến (Điều phối không có quyền kho → Điều phối).
+- Luật chặn ở máy chủ giữ nguyên.

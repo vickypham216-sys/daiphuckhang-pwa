@@ -1520,3 +1520,5 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .ky-ten-chan button { width: auto; }
 .khoi-ky { display: grid; gap: 8px; }
 .hd-chu-ky { max-width: 260px; border: 1px solid var(--vien); border-radius: 6px; background: #fff; display: block; }
+.viec-chan { border-color: #f04438; background: #fef3f2; }
+.viec-chan strong, .viec-chan > span:nth-child(2) { color: #b42318; }

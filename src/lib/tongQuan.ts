@@ -73,3 +73,18 @@ export function theoThu(ds: PhieuGio[]): { nhan: string; giaTri: number; luot: n
   }
   return o
 }
+
+/**
+ * Chuyến "Về kho" chưa chốt (15/12/2026): chuyến của NGÀY TRƯỚC là trễ; nếu xe
+ * đó có chuyến hôm nay chưa chạy thì xe đang BỊ CHẶN (máy chủ batDauGiao không
+ * cho bắt đầu khi xe còn chuyến chưa chốt).
+ */
+export function chuyenChuaChot<T extends { id: string; XeId: string; BienSo: string; SoChuyen: number; Ngay: string; TrangThai: string }>(veKho: T[], chuyenHomNay: T[], homNay: string) {
+  const choChay = new Set(chuyenHomNay.filter((c) => c.TrangThai === 'LapKeHoach').map((c) => c.XeId))
+  const tre = veKho.filter((c) => c.Ngay < homNay).sort((a, b) => a.Ngay.localeCompare(b.Ngay) || a.BienSo.localeCompare(b.BienSo))
+  return {
+    tre,
+    chan: tre.filter((c) => choChay.has(c.XeId)),
+    homNay: veKho.filter((c) => c.Ngay >= homNay),
+  }
+}

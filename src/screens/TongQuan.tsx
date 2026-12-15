@@ -10,7 +10,7 @@ import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN, type DonHang } from '../lib/donHang'
 import { TEN_TRANG_THAI_CHUYEN, type Chuyen } from '../lib/dieuPhoi'
 import { kyBaoCao, phanTram, theoMoc, tienGon, tongHop, type Dong3, type PhieuBC } from '../lib/baoCao'
-import { cungGioHomQua, cungKyThangTruoc, gioPhieu, theoGio, theoThu, tienDo, truocGio } from '../lib/tongQuan'
+import { chuyenChuaChot, cungGioHomQua, cungKyThangTruoc, gioPhieu, theoGio, theoThu, tienDo, truocGio } from '../lib/tongQuan'
 import BieuDoCot from '../components/BieuDoCot'
 
 export type DiToi = (man: string, muc?: string) => void
@@ -55,11 +55,11 @@ function luc(ms: number | null, bayGio: number): string {
 }
 
 /** Một việc cần xử lý: số + nhãn + bấm tới đâu. Không có gì thì ẩn hẳn (đỡ nhiễu). */
-function Viec({ so, nhan, phu, di, gap }: { so: number; nhan: string; phu?: string; di: () => void; gap?: boolean }) {
+function Viec({ so, nhan, phu, di, gap, chan }: { so: number; nhan: string; phu?: string; di: () => void; gap?: boolean; chan?: boolean }) {
   if (!so) return null
   return (
     <li>
-      <button className={'viec' + (gap ? ' viec-gap' : '')} onClick={di}>
+      <button className={'viec' + (chan ? ' viec-chan' : gap ? ' viec-gap' : '')} onClick={di}>
         <strong>{dinhDangSo(so)}</strong>
         <span>{nhan}{phu && <small>{phu}</small>}</span>
         <span aria-hidden="true">›</span>
@@ -124,16 +124,25 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const lech = (doiSoat ?? []).filter((d) => Object.keys(d.ChenhLech?.Day ?? {}).length || Object.keys(d.ChenhLech?.VoRong ?? {}).length)
   const donCoPhieu = new Set((pg ?? []).map((p) => (p as { DonId?: string | null }).DonId).filter(Boolean) as string[])
 
+  // Chuyến về kho chưa chốt (15/12/2026): ngày trước = trễ; xe có chuyến hôm nay chờ chạy = đang bị chặn.
+  const chot = chuyenChuaChot(veKho ?? [], chuyen ?? [], homNay)
+  const xemChot = xemKho || xemDieuPhoi
+  const diChot = () => (xemKho ? di('kho', 'xuat') : di('dieuphoi'))
+  const tenC = (c: Chuyen) => `${c.BienSo} C${c.SoChuyen} (${hienNgay(c.Ngay)})`
   const viec = [
+    xemChot && <Viec key="chan" so={chot.chan.length} chan nhan="xe BỊ CHẶN: chuyến trước chưa chốt, chuyến hôm nay không chạy được"
+      phu={chot.chan.map(tenC).join(', ') + ' — thủ kho đếm & chốt ngay'} di={diChot} />,
+    xemChot && <Viec key="tre" so={chot.tre.length - chot.chan.length} gap nhan="chuyến ngày trước về kho chưa chốt"
+      phu={chot.tre.filter((c) => !chot.chan.includes(c)).map(tenC).join(', ')} di={diChot} />,
     xemDieuPhoi && <Viec key="gan" so={chuaGan.length} nhan="đơn hôm nay chưa gán xe" di={() => di('dieuphoi')} gap />,
     // Bỏ việc "chuyến chưa xuất kho" (10/12/2026): tài xế bấm Giao là tự xuất theo đơn.
-    xemKho && <Viec key="ve" so={(veKho ?? []).length} nhan="xe đã về, chờ đếm & chốt" phu={(veKho ?? []).map((c) => `${c.BienSo} C${c.SoChuyen}`).join(', ')} di={() => di('kho', 'xuat')} gap />,
+    xemKho && <Viec key="ve" so={chot.homNay.length} nhan="xe đã về hôm nay, chờ đếm & chốt (chốt trong ngày)" phu={chot.homNay.map((c) => `${c.BienSo} C${c.SoChuyen}`).join(', ')} di={() => di('kho', 'xuat')} gap />,
     xemTien && <Viec key="nop" so={(choNop ?? []).length} nhan="chuyến chờ nộp tiền mặt" phu={`${dinhDangSo(tienChoNop)}đ`} di={() => di('ketoan', 'tien')} />,
     xemTien && <Viec key="ck" so={soCk} nhan="khoản chuyển khoản chờ xác nhận" phu={`${dinhDangSo(ckCho)}đ`} di={() => di('ketoan', 'ck')} />,
     xemTien && <Viec key="giam" so={giam.length} nhan="phiếu giảm giá hôm nay cần soát" di={() => di('ketoan', 'soat')} />,
     co('kho') && <Viec key="lech" so={lech.length} nhan="chuyến chốt bị lệch hàng/vỏ" di={() => di('baocao', 'kho')} />,
   ].filter(Boolean)
-  const coViec = [chuaGan.length && xemDieuPhoi, (veKho ?? []).length && xemKho, (choNop ?? []).length && xemTien, soCk && xemTien, giam.length && xemTien, lech.length && docDoiSoat].some(Boolean)
+  const coViec = [chuaGan.length && xemDieuPhoi, (veKho ?? []).length && xemChot, (choNop ?? []).length && xemTien, soCk && xemTien, giam.length && xemTien, lech.length && docDoiSoat].some(Boolean)
 
   return (
     <div className="man man-rong tq">
