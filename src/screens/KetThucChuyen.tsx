@@ -15,7 +15,66 @@ import type { BanGhi } from './DanhMuc'
 
 const toXe = (c: Chuyen) => c.ToXeUids ?? [c.TaiXe.uid, ...c.PhuXe.map((p) => p.uid)]
 
-export function FormKetThuc({ c, phieu, chuyenNgay, sanPham, xong }: {
+/** Chuyến đã chuyển hàng sang chuyến sau (17/12/2026): không đếm; chốt tiền + công nợ.
+ *  Tuỳ chọn ghi hàng / vỏ ĐÃ DỠ xuống kho từ xe (trừ khỏi hàng trên xe của chuyến đang chạy). */
+function FormChotDaChuyen({ c, phieu, sanPham, xong }: { c: CoId<Chuyen>; phieu: PhieuXuat; sanPham: CoId<BanGhi>[]; xong: (t: string) => void }) {
+  const ten = (id: string) => String(sanPham.find((s) => s.id === id)?.Ten ?? phieu.Dong.find((d) => d.SanPhamId === id)?.Ten ?? id)
+  const ids = [...new Set([...phieu.Dong.map((d) => d.SanPhamId), ...Object.keys(phieu.DauChuyen?.Hang ?? {})])]
+  const [moDo, setMoDo] = useState(false)
+  const [day, setDay] = useState<Record<string, string>>({})
+  const [vo, setVo] = useState('')
+  const [ghiChu, setGhiChu] = useState('')
+  const [loi, setLoi] = useState<string | null>(null)
+  const [ban, setBan] = useState(false)
+  async function gui() {
+    setLoi(null); setBan(true)
+    try {
+      const doDay = moDo ? Object.fromEntries(ids.filter((id) => Number(day[id] || 0) > 0).map((id) => [id, Number(day[id])])) : null
+      const kq = await goi<{ TienMatPhaiNop: number }>('ketThucChuyen', {
+        ChuyenId: c.id, DeLai: true, GhiChu: ghiChu, DemDay: doDay, DemVoRong: moDo && Number(vo || 0) > 0 ? voMap(Number(vo)) : null,
+      })
+      const soDo = Object.values(doDay ?? {}).reduce((s, n) => s + n, 0)
+      xong(`Đã chốt ${c.BienSo} · C${c.SoChuyen} (tiền & công nợ).${soDo || Number(vo || 0) ? ` Đã ghi dỡ về kho ${soDo} hàng, ${Number(vo || 0)} vỏ.` : ''} Tiền mặt phải nộp: ${dinhDangSo(kq.TienMatPhaiNop)}đ.`)
+    } catch (e) {
+      setLoi(loiMayChu(e)); setBan(false)
+    }
+  }
+  return (
+    <div className="form-dm">
+      <p className="canh-bao">Xe đã chạy chuyến {c.SoChuyenSau ?? 'sau'} trước khi chuyến này được chốt — hàng còn lại đã tự chuyển sang chuyến {c.SoChuyenSau ?? 'sau'}. Không cần đếm: lệch hàng (nếu có) sẽ hiện ở lần đếm kế tiếp của xe. Bấm chốt để ghi công nợ khách và tiền mặt phải nộp.</p>
+      <label className="o-tick"><input type="checkbox" checked={moDo} onChange={(e) => setMoDo(e.target.checked)} />
+        Tài xế đã DỠ hàng / vỏ của chuyến này xuống kho (ghi số đã dỡ)</label>
+      {moDo && (
+        <div className="bang-dem">
+          <div className="bang-dem-dau"><span>Sản phẩm</span><span>Đã dỡ</span><span></span></div>
+          {ids.map((id) => (
+            <div key={id} className="bang-dem-dong">
+              <span>{ten(id)}</span>
+              <input inputMode="numeric" aria-label={`Dỡ ${ten(id)}`} placeholder="0" value={day[id] ?? ''} onChange={(e) => setDay({ ...day, [id]: e.target.value.replace(/\D/g, '') })} />
+              <span />
+            </div>
+          ))}
+          <div className="bang-dem-dong dong-vo-chung">
+            <span><strong>Vỏ rỗng</strong></span>
+            <input inputMode="numeric" aria-label="Dỡ vỏ rỗng" placeholder="0" value={vo} onChange={(e) => setVo(e.target.value.replace(/\D/g, ''))} />
+            <span />
+          </div>
+        </div>
+      )}
+      <label>Ghi chú<textarea rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>
+      {loi && <p className="loi" role="alert">{loi}</p>}
+      <button onClick={gui} disabled={ban}>{ban ? 'Đang chốt…' : 'Chốt chuyến (tiền & công nợ)'}</button>
+    </div>
+  )
+}
+
+export function FormKetThuc(p: {
+  c: CoId<Chuyen>; phieu: PhieuXuat; chuyenNgay: CoId<Chuyen>[]; sanPham: CoId<BanGhi>[]; xong: (t: string) => void
+}) {
+  return p.c.HangDaChuyen ? <FormChotDaChuyen {...p} /> : <FormDem {...p} />
+}
+
+function FormDem({ c, phieu, chuyenNgay, sanPham, xong }: {
   c: CoId<Chuyen>; phieu: PhieuXuat; chuyenNgay: CoId<Chuyen>[]; sanPham: CoId<BanGhi>[]; xong: (t: string) => void
 }) {
   const ten = (id: string) => String(sanPham.find((s) => s.id === id)?.Ten ?? phieu.Dong.find((d) => d.SanPhamId === id)?.Ten ?? id)
@@ -100,8 +159,8 @@ export function KetQuaDoiSoat({ chuyenId, sanPham }: { chuyenId: string; sanPham
     ...Object.entries(ds.ChenhLech.VoRong).map(([k, n]) => `${k === VO ? 'vỏ rỗng' : `vỏ ${ten(k)}`}: ${n > 0 ? 'dư' : 'thiếu'} ${Math.abs(n)}`)]
   return (
     <div className={cl.length ? 'canh-bao' : 'tin-tot'}>
-      {ds.CoDem ? (cl.length ? `⚠ Chênh lệch — ${cl.join(', ')}` : '✔ Đếm khớp') : 'Không đếm (cùng tổ chạy tiếp)'}
-      {' · '}{ds.DeLai ? 'để lại trên xe' : 'đã trả về kho'} · tiền mặt phải nộp {dinhDangSo(ds.TienMatPhaiNop)}đ · {ds.TenNguoi}
+      {ds.HangChuyenSang ? `Hàng chuyển sang chuyến ${ds.HangChuyenSang.SoChuyen ?? 'sau'} (không đếm)` : ds.CoDem ? (cl.length ? `⚠ Chênh lệch — ${cl.join(', ')}` : '✔ Đếm khớp') : 'Không đếm (cùng tổ chạy tiếp)'}
+      {' · '}{ds.HangChuyenSang ? (Object.keys(ds.DoVeKho?.Day ?? {}).length || Object.keys(ds.DoVeKho?.VoRong ?? {}).length ? 'có dỡ về kho' : 'chốt tiền & công nợ') : ds.DeLai ? 'để lại trên xe' : 'đã trả về kho'} · tiền mặt phải nộp {dinhDangSo(ds.TienMatPhaiNop)}đ · {ds.TenNguoi}
     </div>
   )
 }

@@ -102,7 +102,7 @@ function TheChuyen({ c, don, sanPham, ton, baoTin, chuyenNgay }: {
       <div className="chuyen-dau">
         <h2>{c.BienSo} · Chuyến {c.SoChuyen}{c.Ngay !== ngayVN() && <small className="ghi-chu"> · {hienNgay(c.Ngay)}</small>}</h2>
         <span className={'nhan-tt ' + (c.TrangThai === 'LapKeHoach' || c.TrangThai === 'VeKho' ? 'tt-Moi' : c.TrangThai === 'DaXuatKho' ? 'tt-DaGan' : 'tt-DaGiao')}>
-          {c.TrangThai === 'DaXuatKho' ? 'Chờ tài xế nhận' : TEN_TRANG_THAI_CHUYEN[c.TrangThai]}
+          {c.TrangThai === 'DaXuatKho' ? 'Chờ tài xế nhận' : c.TrangThai === 'VeKho' && c.HangDaChuyen ? `Về kho · hàng đã sang C${c.SoChuyenSau ?? ''}` : TEN_TRANG_THAI_CHUYEN[c.TrangThai]}
         </span>
       </div>
       <p className="ghi-chu">🚚 {c.TaiXe.HoTen}{c.PhuXe.length > 0 && ` · ${c.PhuXe.map((p) => p.HoTen).join(', ')}`} · {soDon} đơn</p>

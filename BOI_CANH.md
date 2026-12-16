@@ -1187,3 +1187,14 @@ Vicky: admin không sửa được hoá đơn hay đơn hàng. Nguyên nhân: đ
 - Kế toán › Soát đổi giá: mục "CHƯA SOÁT" lấy mọi ngày (`ChoSoat == true`), cộng bản cũ trong ngày đang chọn chưa có trường soát. Mỗi dòng có ô ghi chú soát (không bắt buộc) và nút "✓ Đã soát". Ngày đang chọn hiện thêm danh sách đã soát (ai, lúc nào, ghi chú).
 - Tổng quan: thẻ đếm theo CHƯA SOÁT (không còn theo ngày) → không về 0 khi qua ngày.
 - Rules PhieuGiaoSua update: quyền ketoan; chỉ bản DaChot chưa soát; chỉ đổi ChoSoat/DaSoat/SoatBoi/TenNguoiSoat/SoatLuc/GhiChuSoat; soát một lần; KHÔNG tự soát lần sửa của chính mình (trừ Admin).
+
+## Bỏ chặn "chuyến trước chưa chốt thì xe không chạy chuyến sau" (17/12/2026)
+
+Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") thì tài xế không xử lý được đơn chuyến kế tiếp — bỏ chặn này.
+
+- Không xoá được luật một cách đơn giản: hàng trên xe (TrenXe) tính THEO XE. Hai chuyến cùng mở thì không tách được hàng của chuyến nào.
+- Cách làm: `batDauGiao` / `xuatKho` gặp chuyến khác của xe đang `VeKho` → `docChuyenHang` chốt phần HÀNG của chuyến đó ngay: trên xe − đã giao + vỏ thu (phiếu giao + phiếu thu chưa ghi sổ) thành hàng đầu chuyến mới (TrenXe ghi đè bằng mergeFields, PhieuXuat.DauChuyen). Chuyến cũ được đánh dấu `HangDaChuyen`, `ChuyenSau`, `SoChuyenSau`, `HangKhiChuyen`. Thiếu phiếu giao trên máy chủ → vẫn chặn (máy tài xế chưa gửi). Chuyến cũ còn DangGiao / DaXuatKho → vẫn chặn (`chuyenConMo`).
+- `ketThucChuyen` chuyến `HangDaChuyen`: không đếm, chỉ ghi công nợ khách + tiền mặt phải nộp (hàm chung `ghiCongNoChuyen`). Số đếm gửi lên (nếu có) = hàng / vỏ ĐÃ DỠ về kho: + TonKho / kho vỏ, − TrenXe; chỉ khi xe còn chuyến đang chạy, không vượt số trên xe. DoiSoatChuyen có `HangChuyenSang`, `DoVeKho`, ChenhLech rỗng — lệch hàng dồn vào lần đếm kế tiếp của xe.
+- Hoá đơn của chuyến đã chuyển hàng mà chưa chốt: `suaHoaDon` chỉ cho đổi giá / tiền (không đổi số, vỏ thu); `huyHoaDon` chặn — chốt chuyến rồi sửa / huỷ theo đường sau chốt.
+- App: form chốt riêng (`FormChotDaChuyen`) với tuỳ chọn "đã dỡ xuống kho"; nhãn "Về kho · hàng đã sang C…"; `hangTrenXe` bỏ phiếu của chuyến đã chuyển hàng (đã trừ trong TrenXe); Tổng quan bỏ thẻ "xe BỊ CHẶN", thẻ chuyến trễ ghi "tiền & công nợ chưa vào sổ".
+- Thử emulator: TrenXe 30/3, vỏ 4; chuyến 1 giao 10, thu 6 vỏ → chuyến 2 bắt đầu, nhận 20/3 + 5 mới, vỏ 10; sửa số / huỷ HĐ chuyến 1 bị chặn; chốt chuyến 1 dỡ 5 bình + 3 vỏ → kho +5, xe 20, vỏ 7, công nợ + tiền đúng; chốt chuyến 2 đếm 20/3/7 → khớp, tồn 140.

@@ -21,11 +21,12 @@ const cong = (m: TheoSp, k: string, n: number) => { m[k] = (m[k] ?? 0) + n }
 /** Hàng còn trên xe (chưa giao) theo sản phẩm. */
 export function hangTrenXe(
   trenXe: { id: string; Hang?: TheoSp }[],
-  chuyen: { id: string; XeId: string; TrangThai: string }[],
+  chuyen: { id: string; XeId: string; TrangThai: string; HangDaChuyen?: boolean }[],
   phieuGiao: { ChuyenId: string; Dong: { SanPhamId: string; SoLuong: number }[] }[],
   bang: BangTon = {},
 ): TheoSp {
-  const dangChay = new Map(chuyen.filter((c) => (CHUYEN_DANG_CHAY as readonly string[]).includes(c.TrangThai)).map((c) => [c.id, c.XeId]))
+  // Chuyến đã chuyển hàng sang chuyến sau: phiếu giao của nó đã trừ sẵn trong TrenXe.
+  const dangChay = new Map(chuyen.filter((c) => (CHUYEN_DANG_CHAY as readonly string[]).includes(c.TrangThai) && !c.HangDaChuyen).map((c) => [c.id, c.XeId]))
   const kq: TheoSp = {}
   for (const x of trenXe) for (const [sp, n] of Object.entries(x.Hang ?? {})) cong(kq, idTon(bang, sp), n)
   for (const p of phieuGiao) {

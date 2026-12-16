@@ -41,6 +41,10 @@ export interface Chuyen {
   TaoBoi: string
   /** Có sau khi kết thúc chuyến: tiền mặt tài xế phải nộp kế toán. */
   NopTien?: { TrangThai: 'ChoNop' | 'DaNop' | 'KhongCo'; PhaiNop: number; SoNhan?: number; ChenhLech?: number; TenNguoi?: string }
+  /** 17/12/2026: chuyến sau của xe bắt đầu khi chuyến này chưa chốt → máy chủ chuyển hàng còn lại sang chuyến sau. */
+  HangDaChuyen?: boolean
+  ChuyenSau?: string
+  SoChuyenSau?: number
 }
 
 /** Số chuyến tiếp theo của một xe trong ngày: lớn nhất hiện có + 1 (kể cả chuyến đã huỷ, để số không bị dùng lại). */

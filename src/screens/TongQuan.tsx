@@ -130,16 +130,15 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const lech = (doiSoat ?? []).filter((d) => Object.keys(d.ChenhLech?.Day ?? {}).length || Object.keys(d.ChenhLech?.VoRong ?? {}).length)
   const donCoPhieu = new Set((pg ?? []).map((p) => (p as { DonId?: string | null }).DonId).filter(Boolean) as string[])
 
-  // Chuyến về kho chưa chốt (15/12/2026): ngày trước = trễ; xe có chuyến hôm nay chờ chạy = đang bị chặn.
+  // Chuyến về kho chưa chốt (15/12/2026): ngày trước = trễ. Từ 17/12 xe KHÔNG còn bị chặn chạy chuyến sau
+  // (máy chủ chuyển hàng sang chuyến sau), nhưng tiền / công nợ của chuyến chỉ vào sổ khi chốt.
   const chot = chuyenChuaChot(veKho ?? [], chuyen ?? [], homNay)
   const xemChot = xemKho || xemDieuPhoi
   const diChot = () => (xemKho ? di('kho', 'xuat') : di('dieuphoi'))
   const tenC = (c: Chuyen) => `${c.BienSo} C${c.SoChuyen} (${hienNgay(c.Ngay)})`
   const viec = [
-    xemChot && <Viec key="chan" so={chot.chan.length} chan nhan="xe BỊ CHẶN: chuyến trước chưa chốt, chuyến hôm nay không chạy được"
-      phu={chot.chan.map(tenC).join(', ') + ' — thủ kho đếm & chốt ngay'} di={diChot} />,
-    xemChot && <Viec key="tre" so={chot.tre.length - chot.chan.length} gap nhan="chuyến ngày trước về kho chưa chốt"
-      phu={chot.tre.filter((c) => !chot.chan.includes(c)).map(tenC).join(', ')} di={diChot} />,
+    xemChot && <Viec key="tre" so={chot.tre.length} gap nhan="chuyến ngày trước về kho chưa chốt"
+      phu={chot.tre.map(tenC).join(', ') + ' — tiền & công nợ chưa vào sổ'} di={diChot} />,
     xemDieuPhoi && <Viec key="gan" so={chuaGan.length} nhan="đơn hôm nay chưa gán xe" di={() => di('dieuphoi')} gap />,
     // Bỏ việc "chuyến chưa xuất kho" (10/12/2026): tài xế bấm Giao là tự xuất theo đơn.
     xemKho && <Viec key="ve" so={chot.homNay.length} nhan="xe đã về hôm nay, chờ đếm & chốt (chốt trong ngày)" phu={chot.homNay.map((c) => `${c.BienSo} C${c.SoChuyen}`).join(', ')} di={() => di('kho', 'xuat')} gap />,

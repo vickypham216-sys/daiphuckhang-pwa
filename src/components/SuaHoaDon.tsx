@@ -23,8 +23,14 @@ export function useTrangThaiChot(chuyenId: string): 'chua' | 'chot' | null | und
   return c.TrangThai === 'HoanThanh' ? 'chot' : ['DangGiao', 'VeKho'].includes(c.TrangThai) ? 'chua' : null
 }
 
+/** Chuyến chưa chốt nhưng hàng đã chuyển sang chuyến sau của xe (17/12/2026). */
+function useDaChuyen(chuyenId: string) {
+  return useNgheMot<{ HangDaChuyen?: boolean }>(() => doc(db, 'Chuyen', chuyenId), [chuyenId])?.HangDaChuyen === true
+}
+
 export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: string) => void }) {
   const chot = useTrangThaiChot(h.ChuyenId)
+  const daChuyen = useDaChuyen(h.ChuyenId) && chot === 'chua'
   const cn = useNgheMot<{ NoVo?: TheoSp }>(() => (h.KhachHangId ? doc(db, 'CongNoKhach', h.KhachHangId) : null), [h.KhachHangId])
   const goc = h.Dong as unknown as DongGiao[]
   const [sl, setSl] = useState<Record<string, string>>({})
@@ -88,12 +94,13 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
       <p className="ghi-chu">{chot === 'chot'
         ? 'Chuyến đã chốt: tiền mặt / chuyển khoản tài xế đã thu giữ nguyên — phần chênh lệch cộng / trừ vào công nợ khách. Số bình có vỏ đổi → nợ vỏ đổi theo.'
         : 'Chuyến chưa chốt: sửa tự do — kho chốt chuyến sẽ tính theo số mới.'}</p>
+      {daChuyen && <p className="canh-bao">Xe đã chạy chuyến sau, hàng chuyến này đã chuyển sang đó — chưa chốt thì chỉ sửa được giá và tiền. Muốn đổi số lượng / vỏ: nhờ thủ kho chốt chuyến trước.</p>}
       <div className="bang-giao">
         <div className="bang-giao-dau"><span>Sản phẩm</span><span>Số</span><span>Đơn giá</span></div>
         {goc.map((d) => (
           <div key={d.SanPhamId} className="bang-giao-dong">
             <span>{d.Ten}<small>trước: {d.SoLuong} × {dinhDangSo(d.DonGia)}</small></span>
-            <input inputMode="numeric" aria-label={`Số ${d.Ten}`} value={sl[d.SanPhamId] ?? String(d.SoLuong)}
+            <input inputMode="numeric" aria-label={`Số ${d.Ten}`} disabled={daChuyen} value={sl[d.SanPhamId] ?? String(d.SoLuong)}
               onChange={(e) => setSl({ ...sl, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
             <input inputMode="numeric" aria-label={`Giá ${d.Ten}`} value={gia[d.SanPhamId] ?? dinhDangSo(d.DonGia)}
               onChange={(e) => setGia({ ...gia, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
@@ -110,7 +117,7 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
       {chot === 'chua' && voChung && (giaoCoVo > 0 || soVoThu > 0) && (
         <div className="khoi-vo">
           <label>Vỏ rỗng thu về <small className="ghi-chu">(giao {giaoCoVo} bình có vỏ)</small>
-            <input inputMode="numeric" aria-label="Vỏ thu" value={voThu ?? String(soVoThu)} onChange={(e) => setVoThu(e.target.value.replace(/\D/g, ''))} />
+            <input inputMode="numeric" aria-label="Vỏ thu" disabled={daChuyen} value={voThu ?? String(soVoThu)} onChange={(e) => setVoThu(e.target.value.replace(/\D/g, ''))} />
           </label>
           {giaCoc > 0 && soVoThu < giaoCoVo && (
             <label className="o-tick"><input type="checkbox" checked={khachNoVo} onChange={(e) => setKhachNoVo(e.target.checked)} />Khách nợ vỏ — không thu cọc</label>
@@ -152,6 +159,7 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
 
 export function FormHuyHD({ h, dong }: { h: CoId<HD>; dong: (tin: string, daHuy?: boolean) => void }) {
   const chot = useTrangThaiChot(h.ChuyenId)
+  const daChuyen = useDaChuyen(h.ChuyenId) && chot === 'chua'
   const [lyDo, setLyDo] = useState('')
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
@@ -179,7 +187,9 @@ export function FormHuyHD({ h, dong }: { h: CoId<HD>; dong: (tin: string, daHuy?
   return (
     <div className="form-dm sua-hd">
       <h3>Huỷ hoá đơn</h3>
-      {chot === 'chua' ? (
+      {daChuyen ? (
+        <p className="canh-bao">Xe đã chạy chuyến sau, hàng chuyến này đã chuyển sang đó — chưa huỷ được. Nhờ thủ kho chốt chuyến trước, rồi huỷ (= khách trả hàng, hàng về kho).</p>
+      ) : chot === 'chua' ? (
         <p className="ghi-chu">Chuyến chưa chốt: phiếu giao bị xoá (lưu bản cũ), đơn quay về <b>chờ giao</b> để tài xế giao lại hoặc huỷ đơn. Hàng coi như còn trên xe.</p>
       ) : (
         <p className="canh-bao">Chuyến đã chốt — huỷ = <b>khách trả lại hàng</b>: {h.Dong.filter((d) => d.SoLuong > 0).map((d) => `${d.SoLuong} ${d.Ten}`).join(', ')} cộng lại vào kho;
@@ -188,7 +198,7 @@ export function FormHuyHD({ h, dong }: { h: CoId<HD>; dong: (tin: string, daHuy?
       <label>Lý do huỷ *<input value={lyDo} onChange={(e) => setLyDo(e.target.value)} placeholder="Giao nhầm khách, khách trả hàng…" /></label>
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">
-        <button className="nut-nguy" onClick={huy} disabled={ban}>{ban ? 'Đang huỷ…' : 'Huỷ hoá đơn'}</button>
+        <button className="nut-nguy" onClick={huy} disabled={ban || daChuyen}>{ban ? 'Đang huỷ…' : 'Huỷ hoá đơn'}</button>
         <button className="nut-vien" onClick={() => dong('')} disabled={ban}>Thôi</button>
       </div>
     </div>
