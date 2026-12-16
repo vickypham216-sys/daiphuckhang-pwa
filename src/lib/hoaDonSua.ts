@@ -13,6 +13,12 @@ export interface BanSua {
   TraKho?: number
   LyDo: string
   TenNguoi: string
+  Boi?: string
+  ChoSoat?: boolean
+  DaSoat?: boolean
+  TenNguoiSoat?: string
+  SoatLuc?: Timestamp
+  GhiChuSoat?: string | null
   Luc?: Timestamp
 }
 

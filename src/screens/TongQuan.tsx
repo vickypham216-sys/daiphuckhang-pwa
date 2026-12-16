@@ -6,7 +6,7 @@ import { collection, query, where } from 'firebase/firestore'
 import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { useNghe } from '../lib/nghe'
-import { khoangNgay, type BanSua } from '../lib/hoaDonSua'
+import type { BanSua } from '../lib/hoaDonSua'
 import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN, type DonHang } from '../lib/donHang'
 import { TEN_TRANG_THAI_CHUYEN, type Chuyen } from '../lib/dieuPhoi'
@@ -89,9 +89,9 @@ export default function TongQuan({ di }: { di: DiToi }) {
   // DoiSoatChuyen: Sales không được đọc — đọc thử sẽ lỗi quyền, nên trỏ vào truy vấn rỗng.
   // Hoá đơn sửa / huỷ sau chốt hôm nay (17/12/2026). Người không đọc được PhieuGiaoSua: truy vấn lỗi quyền, bỏ qua.
   const xemSua = co('baocao') || co('suahd') || co('huyhd')
-  const [dauNay, dauMai] = khoangNgay(homNay)
-  const { ds: banSua } = useNghe<BanSua>(() => query(collection(db, 'PhieuGiaoSua'), where('Luc', '>=', dauNay), where('Luc', '<', dauMai)), [homNay, xemSua])
-  const suaSauChot = (banSua ?? []).filter((b) => b.DaChot)
+  // Đếm theo CHƯA SOÁT (mọi ngày) — không về 0 khi qua ngày mà chưa ai soát.
+  const { ds: banSua } = useNghe<BanSua>(() => query(collection(db, 'PhieuGiaoSua'), where('ChoSoat', '==', true)), [xemSua])
+  const suaSauChot = banSua ?? []
   const { ds: doiSoat } = useNghe<{ ChenhLech: { Day: Record<string, number>; VoRong: Record<string, number> } }>(
     () => query(collection(db, 'DoiSoatChuyen'), where('Ngay', '==', docDoiSoat ? homNay : '0000-00-00')), [homNay, docDoiSoat])
 
@@ -146,7 +146,7 @@ export default function TongQuan({ di }: { di: DiToi }) {
     xemTien && <Viec key="nop" so={(choNop ?? []).length} nhan="chuyến chờ nộp tiền mặt" phu={`${dinhDangSo(tienChoNop)}đ`} di={() => di('ketoan', 'tien')} />,
     xemTien && <Viec key="ck" so={soCk} nhan="khoản chuyển khoản chờ xác nhận" phu={`${dinhDangSo(ckCho)}đ`} di={() => di('ketoan', 'ck')} />,
     xemTien && <Viec key="giam" so={giam.length} nhan="phiếu đổi giá (giảm / tăng) hôm nay cần soát" di={() => di('ketoan', 'soat')} />,
-    xemSua && xemTien && <Viec key="suahd" so={suaSauChot.length} gap nhan="hoá đơn sửa / huỷ SAU chốt hôm nay — soát công nợ"
+    xemSua && xemTien && <Viec key="suahd" so={suaSauChot.length} gap nhan="hoá đơn sửa / huỷ SAU chốt chưa soát — soát công nợ"
       phu={[...new Set(suaSauChot.map((b) => b.TenNguoi))].join(', ')} di={() => di('ketoan', 'soat')} />,
     co('kho') && <Viec key="lech" so={lech.length} nhan="chuyến chốt bị lệch hàng/vỏ" di={() => di('baocao', 'kho')} />,
   ].filter(Boolean)

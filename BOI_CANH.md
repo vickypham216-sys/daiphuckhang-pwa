@@ -1180,3 +1180,10 @@ Vicky: admin không sửa được hoá đơn hay đơn hàng. Nguyên nhân: đ
   - Hoá đơn và đơn cùng id → mỗi bên hiện thêm "Ghi chú bên đơn hàng / hoá đơn" (chỉ đọc).
   - Trường `GhiChu` cũ trong form đơn giữ nguyên (ghi chú lúc lên đơn, in trên phiếu).
 - Rules: hàm `ghiChuHopLe()` dùng chung; hàm `coMotQuyen([..])` kiểm nhiều quyền bằng MỘT lần đọc dsQuyen — gọi `coQuyen` 6 lần liền vượt giới hạn 1000 biểu thức của rules (đã gặp trên emulator).
+
+## Nút "Đã soát" cho hoá đơn sửa / huỷ sau chốt (17/12/2026)
+
+- Máy chủ (`suaHoaDon` / `huyHoaDon`) ghi thêm `ChoSoat: true` vào PhieuGiaoSua khi chuyến đã chốt.
+- Kế toán › Soát đổi giá: mục "CHƯA SOÁT" lấy mọi ngày (`ChoSoat == true`), cộng bản cũ trong ngày đang chọn chưa có trường soát. Mỗi dòng có ô ghi chú soát (không bắt buộc) và nút "✓ Đã soát". Ngày đang chọn hiện thêm danh sách đã soát (ai, lúc nào, ghi chú).
+- Tổng quan: thẻ đếm theo CHƯA SOÁT (không còn theo ngày) → không về 0 khi qua ngày.
+- Rules PhieuGiaoSua update: quyền ketoan; chỉ bản DaChot chưa soát; chỉ đổi ChoSoat/DaSoat/SoatBoi/TenNguoiSoat/SoatLuc/GhiChuSoat; soát một lần; KHÔNG tự soát lần sửa của chính mình (trừ Admin).

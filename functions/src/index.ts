@@ -1273,7 +1273,7 @@ export const suaHoaDon = onCall(async (req) => {
       tx.update(ref, { ...sau, SuaLuc: luc, SuaBoi: nguoi.uid, TenNguoiSua: nguoi.HoTen, SoLanSua: FieldValue.increment(1) });
       ketQua = { daChot: false };
     }
-    tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: id, Loai: "Sua", DaChot: daChot, TraVeKho: daChot && traVeKho,
+    tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: id, Loai: "Sua", DaChot: daChot, ChoSoat: daChot, TraVeKho: daChot && traVeKho,
       Truoc: cu, Sau: sau, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
     ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "PhieuGiao", MaDoiTuong: id, TenDoiTuong: ten,
       MoTa: daChot ? "Sửa hoá đơn đã chốt (chênh lệch vào công nợ)" : "Sửa hoá đơn (chưa chốt chuyến)",
@@ -1324,7 +1324,7 @@ export const huyHoaDon = onCall(async (req) => {
     }
 
     // ── ghi ──
-    tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: id, Loai: "Huy", DaChot: daChot, Truoc: cu, Sau: null,
+    tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: id, Loai: "Huy", DaChot: daChot, ChoSoat: daChot, Truoc: cu, Sau: null,
       CongNo: dNo, TraKho: traKho, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
     tx.delete(ref);
     tx.delete(db().collection("ChuKy").doc(id));
