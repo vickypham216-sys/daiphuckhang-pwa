@@ -1,4 +1,5 @@
 // Màn Đơn hàng — Sales (và Admin, Điều phối) nhập đơn cho ngày giao.
+import GhiChuThem from '../components/GhiChuThem'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addDoc, collection, doc, setDoc, increment, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
@@ -698,10 +699,11 @@ ${d.GhiChu ? `<p><b>Ghi chú:</b> ${thoat(d.GhiChu)}</p>` : ''}<p class="nho">Ng
 }
 
 /** Chi tiết một đơn kiểu KiotViet (09/12/2026): thông tin giao · bảng hàng đặt/giao · tổng · nút. */
-function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep }: {
+function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: {
   d: CoId<Don>; daTra?: number; giao?: Record<string, number>; sp: Map<string, SPGia>; kh?: BanGhi
-  sua?: () => void; huy?: () => void; saoChep?: () => void
+  sua?: () => void; huy?: () => void; saoChep?: () => void; uid: string; tenToi: string
 }) {
+  const { co } = useQuyen()
   const dong = dongChiTiet(d, sp, giao)
   const tongSL = dong.reduce((s, r) => s + r.x.SoLuong, 0)
   const tongNY = dong.reduce((s, r) => s + r.niemYet * r.x.SoLuong, 0)
@@ -742,6 +744,8 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep }: {
         </div>
       )}
       {d.LyDoHuy && <p className="loi">Lý do huỷ: {d.LyDoHuy}</p>}
+      <GhiChuThem noi="DonHang" id={d.id} kem={(d as { PhieuGiaoId?: string | null }).PhieuGiaoId ?? null} uid={uid} tenToi={tenToi}
+        coGhi={['donhang', 'suadon', 'huydon', 'dieuphoi', 'baocao', 'ketoan'].some(co)} goiY="VD: khách dặn để hàng ở bảo vệ; đã gọi dời sang chiều…" />
       <div className="bang-cuon">
         <table className="bang-bc ctd-hang">
           <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Số lượng{daGiao || giao ? ' (đặt/giao)' : ''}</th><th>Đơn giá</th><th>Giảm giá</th><th>Giá bán</th><th>Thành tiền</th></tr></thead>
@@ -1008,7 +1012,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const nhanTT = (d: CoId<Don>) => quaHan(d, homNay)
     ? <span className="nhan-tt tt-KhongGiao">Quá hạn · {TEN_TRANG_THAI_DON[d.TrangThai]}</span>
     : <span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span>
-  const chiTiet = (d: DongDS) => <ChiTietDon d={d} daTra={daTra[d.id]} giao={giao[d.id]} sp={spMap} kh={d.kh}
+  const chiTiet = (d: DongDS) => <ChiTietDon d={d} daTra={daTra[d.id]} giao={giao[d.id]} sp={spMap} kh={d.kh} uid={uid} tenToi={tenToi}
     sua={suaDuoc(d) ? () => { setChep(false); setForm(d); setTin(null) } : undefined} huy={huyDuoc(d) ? () => huyDon(d) : undefined} saoChep={coTao ? () => { setChep(true); setForm(d); setTin(null) } : undefined} />
   const cotHien = COT_DON.filter((c) => cot.includes(c.ma))
   const ngCanh: NgCanh = { daTra, homNay, sp: spMap, pttt: ptttDon }

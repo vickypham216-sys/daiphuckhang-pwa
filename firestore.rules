@@ -57,6 +57,17 @@ service cloud.firestore {
     function coQuyen(ma) {
       return laAdmin() || (laNhanVien() && coTrong(ma, dsQuyen()));
     }
+    // Có ÍT NHẤT MỘT quyền trong danh sách — một lần dsQuyen() thay vì gọi coQuyen
+    // nhiều lần (mỗi lần đọc hồ sơ lại, dễ vượt giới hạn 1000 biểu thức của rules).
+    function coMotQuyen(ma) {
+      return laAdmin() || (laNhanVien() && coMotTrong(ma, dsQuyen()));
+    }
+    function coMotTrong(ma, ds) {
+      return ds.hasAny(ma)
+        || (!('tachquyen' in ds)
+            && (('donhang' in ds && ma.hasAny(['suadon', 'huydon']))
+                || ('khach' in ds && ma.hasAny(['suakhach', 'ngungkhach']))));
+    }
     function quyenHopLe(q) {
       return q == null || (q is list && q.size() <= 40);
     }
@@ -236,6 +247,23 @@ service cloud.firestore {
       allow create: if laAdmin() && trangThaiHopLe() && chuoiCo('Ten', 40);
       allow update: if laAdmin() && trangThaiHopLe() && chuoiCo('Ten', 40) && coNhatKy('KenhBan', id);
       allow delete: if false;
+    }
+    // Ghi chú thêm (chỉ thêm, không sửa / xoá) — hoá đơn và đơn hàng dùng chung khuôn.
+    function ghiChuHopLe() {
+      return request.resource.data.keys().hasOnly(['NoiDung', 'TaoBoi', 'TenNguoiTao', 'Luc'])
+        && request.resource.data.NoiDung is string
+        && request.resource.data.NoiDung.size() > 0 && request.resource.data.NoiDung.size() <= 500
+        && request.resource.data.TaoBoi == request.auth.uid
+        && request.resource.data.TenNguoiTao is string && request.resource.data.TenNguoiTao.size() <= 100
+        && request.resource.data.Luc == request.time;
+    }
+    // Ghi chú đơn hàng (17/12/2026): người làm đơn / điều phối / kế toán ghi thêm, kể cả sau khi giao.
+    match /DonHang/{id}/GhiChu/{gc} {
+      allow read: if laNhanVien();
+      allow create: if coMotQuyen(['donhang', 'suadon', 'huydon', 'dieuphoi', 'baocao', 'ketoan'])
+        && ghiChuHopLe()
+        && exists(/databases/$(database)/documents/DonHang/$(id));
+      allow update, delete: if false;
     }
     match /DonHang/{id} {
       allow read: if laNhanVien();
@@ -574,13 +602,8 @@ service cloud.firestore {
       // thêm; chỉ thêm, không sửa / xoá — giữ dấu ai ghi gì, lúc nào.
       match /GhiChu/{gc} {
         allow read: if laNhanVien();
-        allow create: if coQuyen('baocao')
-          && request.resource.data.keys().hasOnly(['NoiDung', 'TaoBoi', 'TenNguoiTao', 'Luc'])
-          && request.resource.data.NoiDung is string
-          && request.resource.data.NoiDung.size() > 0 && request.resource.data.NoiDung.size() <= 500
-          && request.resource.data.TaoBoi == request.auth.uid
-          && request.resource.data.TenNguoiTao is string && request.resource.data.TenNguoiTao.size() <= 100
-          && request.resource.data.Luc == request.time
+        allow create: if coMotQuyen(['baocao', 'ketoan', 'suahd'])
+          && ghiChuHopLe()
           && exists(/databases/$(database)/documents/PhieuGiao/$(id));
         allow update, delete: if false;
       }

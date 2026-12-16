@@ -1169,3 +1169,14 @@ Vicky: admin không sửa được hoá đơn hay đơn hàng. Nguyên nhân: đ
   - Khách lẻ (không KhachHangId): chặn mọi thay đổi làm phát sinh công nợ.
 - Rules mới `PhieuGiaoSua`: đọc nếu baocao/suahd/huyhd; ghi chỉ máy chủ.
 - Giới hạn: sửa sau chốt KHÔNG đổi quỹ tiền mặt tài xế đã nộp, không đổi số đếm chốt chuyến. Kho lệch nếu tick "trả về kho" mà hàng không thật sự về.
+
+## Soát hoá đơn sửa sau chốt + ghi chú đơn hàng (17/12/2026)
+
+- Tổng quan → Cần xử lý (người có quyền ketoan và đọc được PhieuGiaoSua): thẻ "hoá đơn sửa / huỷ SAU chốt hôm nay — soát công nợ", có tên người sửa. Bấm → Kế toán › Soát đổi giá.
+- Kế toán › Soát đổi giá: thêm mục "Hoá đơn sửa / huỷ sau chốt" theo ngày đang chọn (lọc PhieuGiaoSua theo `Luc` trong ngày giờ VN, `DaChot == true`): khách, người sửa, phải thu trước → sau, chênh công nợ, có tick hàng về kho không, lý do. Tiêu đề cộng tổng công nợ bị giảm. Helper ở `lib/hoaDonSua.ts`.
+- Ghi chú dùng chung `components/GhiChuThem.tsx` (chỉ thêm, không sửa / xoá):
+  - Đơn hàng: subcollection mới `DonHang/{id}/GhiChu`, hiện trong chi tiết đơn, ghi được cả sau khi giao. Quyền ghi: donhang / suadon / huydon / dieuphoi / baocao / ketoan.
+  - Hoá đơn: `PhieuGiao/{id}/GhiChu` có từ 15/12, nay quyền ghi mở thêm ketoan, suahd (trước chỉ baocao).
+  - Hoá đơn và đơn cùng id → mỗi bên hiện thêm "Ghi chú bên đơn hàng / hoá đơn" (chỉ đọc).
+  - Trường `GhiChu` cũ trong form đơn giữ nguyên (ghi chú lúc lên đơn, in trên phiếu).
+- Rules: hàm `ghiChuHopLe()` dùng chung; hàm `coMotQuyen([..])` kiểm nhiều quyền bằng MỘT lần đọc dsQuyen — gọi `coQuyen` 6 lần liền vượt giới hạn 1000 biểu thức của rules (đã gặp trên emulator).
