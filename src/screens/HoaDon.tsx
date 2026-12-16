@@ -69,7 +69,7 @@ const COT_HD: DinhNghiaCot<DongHD>[] = [
   { ma: 'noVo', ten: 'Nợ vỏ', nhom: 'Vỏ', lay: ({ h }) => tongVo(h, 'NoVo') },
   { ma: 'cocVo', ten: 'Cọc vỏ', nhom: 'Vỏ', lay: ({ h }) => tongVo(h, 'CocVo') },
   { ma: 'trangThai', ten: 'Trạng thái', nhom: 'Hoá đơn', macDinh: true, lay: ({ trangThai }) => TEN_TT_HD[trangThai] },
-  { ma: 'lyDoGiam', ten: 'Lý do giảm giá', nhom: 'Tiền', lay: ({ h }) => h.LyDoGiamGia ?? '' },
+  { ma: 'lyDoGiam', ten: 'Lý do đổi giá', nhom: 'Tiền', lay: ({ h }) => h.LyDoGiamGia ?? '' },
   { ma: 'lyDoKhac', ten: 'Lý do giao khác đơn', nhom: 'Giao hàng', lay: ({ h }) => h.LyDoGiaoThieu ?? '' },
   { ma: 'khachNoi', ten: 'Khách nói đã đặt', nhom: 'Đơn đặt', lay: ({ h }) => h.KhachNoiDaDat ?? '' },
   { ma: 'ttDuKien', ten: 'Thanh toán dự kiến', nhom: 'Đơn đặt', lay: ({ don }) => (don?.ThanhToanDuKien ? TEN_PTTT[don.ThanhToanDuKien as PTTT] ?? '' : '') },
@@ -305,7 +305,7 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi }: { h: CoId<HD>; kh?: BanGhi;
       )}
 
       {(h.LyDoGiaoThieu && !h.KhongGiao) && <p className="ghi-chu">Lý do giao khác đơn: {h.LyDoGiaoThieu}</p>}
-      {h.LyDoGiamGia && <p className="ghi-chu">Lý do giảm giá: {h.LyDoGiamGia}</p>}
+      {h.LyDoGiamGia && <p className="ghi-chu">Lý do đổi giá: {h.LyDoGiamGia}</p>}
 
       <dl className="hd-tien">
         {s.tienDat != null && s.tienDat !== s.tienHang && (<><dt>Tiền theo đơn đặt</dt><dd>{dinhDangSo(s.tienDat)}</dd></>)}

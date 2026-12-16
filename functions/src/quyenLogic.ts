@@ -36,6 +36,7 @@ export const NHOM_QUYEN: NhomQuyen[] = [
       { ma: "suakhach", ten: "Sửa khách", mo: "sửa tên, SĐT, địa chỉ, ghi chú" },
       { ma: "ngungkhach", ten: "Ngưng / dùng lại khách", mo: "khách không xoá được, chỉ ngưng dùng" },
       { ma: "dieuphoi", ten: "Điều phối", mo: "lập chuyến, gán đơn vào xe, chọn tổ xe" },
+      { ma: "doigia", ten: "Tăng giá khi giao", mo: "giao giá CAO hơn giá đơn, bắt buộc lý do (giảm giá thì ai giao cũng được)" },
     ],
   },
   {

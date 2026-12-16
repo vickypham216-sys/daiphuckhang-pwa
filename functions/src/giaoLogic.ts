@@ -63,6 +63,8 @@ export const GIA_COC_MAC_DINH = 50000
 export const tienCoc = (vo: VoGiao[]) => vo.reduce((s, v) => s + (v.CocVo - (v.HoanCocVo ?? 0)) * v.GiaCocVo, 0)
 export const phaiThu = (dong: DongGiao[], vo: VoGiao[]) => tienHang(dong) + tienCoc(vo)
 export const coGiamGia = (dong: DongGiao[]) => dong.some((d) => d.SoLuong > 0 && d.DonGia < d.GiaDon)
+/** Tăng giá (17/12/2026): giá giao CAO hơn giá đơn — chỉ người có quyền 'doigia'. */
+export const coTangGia = (dong: DongGiao[]) => dong.some((d) => d.SoLuong > 0 && d.DonGia > d.GiaDon)
 export const coGiaoThieu = (dong: DongGiao[]) => dong.some((d) => d.SoLuong < d.SoLuongDon)
 
 /** Số vỏ còn thiếu của một sản phẩm có vỏ = giao − thu (không âm). */
@@ -98,12 +100,14 @@ export function kiemTraPhieuGiao(p: {
   /** Khách báo đơn bị ghi sai (khác với điều khách đã đặt) — tài xế ghi khách nói đã đặt gì. */
   KhachBaoSai?: boolean
   KhachNoiDaDat?: string | null
+  /** Người giao có quyền "Tăng giá khi giao" (doigia). Không có → chỉ được giảm. */
+  duocTangGia?: boolean
 }): string | null {
   if (p.Dong.length === 0) return 'Phiếu chưa có sản phẩm.'
   for (const d of p.Dong) {
     if (!nguyen(d.SoLuong)) return `${d.Ten}: số giao phải là số nguyên không âm.`
     if (!nguyen(d.DonGia)) return `${d.Ten}: giá không hợp lệ.`
-    if (d.DonGia > d.GiaDon) return `${d.Ten}: giá giao không được cao hơn giá đơn (${d.GiaDon}).`
+    if (d.DonGia > d.GiaDon && d.SoLuong > 0 && !p.duocTangGia) return `${d.Ten}: giá giao không được cao hơn giá đơn (${d.GiaDon}) — cần quyền "Tăng giá khi giao".`
   }
   if (p.KhongGiao) {
     if (p.Dong.some((d) => d.SoLuong > 0)) return 'Đã đánh dấu "không giao được" thì số giao phải bằng 0.'
@@ -118,6 +122,7 @@ export function kiemTraPhieuGiao(p: {
     if (!p.KhachNoiDaDat?.trim()) return 'Khách báo đơn ghi sai — ghi lại khách nói đã đặt gì.'
   }
   if (coGiamGia(p.Dong) && !p.LyDoGiamGia?.trim()) return 'Có giảm giá — cần ghi lý do.'
+  if (coTangGia(p.Dong) && !p.LyDoGiamGia?.trim()) return 'Có tăng giá — cần ghi lý do.'
 
   const voChung = p.Vo.filter((v) => v.SanPhamId === VO)
   if (voChung.length && p.Vo.length > 1) return 'Phiếu chỉ có một dòng vỏ chung.'
