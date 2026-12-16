@@ -1198,3 +1198,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Hoá đơn của chuyến đã chuyển hàng mà chưa chốt: `suaHoaDon` chỉ cho đổi giá / tiền (không đổi số, vỏ thu); `huyHoaDon` chặn — chốt chuyến rồi sửa / huỷ theo đường sau chốt.
 - App: form chốt riêng (`FormChotDaChuyen`) với tuỳ chọn "đã dỡ xuống kho"; nhãn "Về kho · hàng đã sang C…"; `hangTrenXe` bỏ phiếu của chuyến đã chuyển hàng (đã trừ trong TrenXe); Tổng quan bỏ thẻ "xe BỊ CHẶN", thẻ chuyến trễ ghi "tiền & công nợ chưa vào sổ".
 - Thử emulator: TrenXe 30/3, vỏ 4; chuyến 1 giao 10, thu 6 vỏ → chuyến 2 bắt đầu, nhận 20/3 + 5 mới, vỏ 10; sửa số / huỷ HĐ chuyến 1 bị chặn; chốt chuyến 1 dỡ 5 bình + 3 vỏ → kho +5, xe 20, vỏ 7, công nợ + tiền đúng; chốt chuyến 2 đếm 20/3/7 → khớp, tồn 140.
+
+## Bỏ "Lặp lại đơn", thêm sửa ngày tạo đơn (17/12/2026)
+
+- Form đơn: bỏ khung "Đơn gần nhất … ↻ Lặp lại đơn này" (và truy vấn đơn cũ của khách). Nút "Sao chép" ở chi tiết đơn giữ nguyên.
+- Trường mới `DonHang.NgayTao` (YYYY-MM-DD): ô "Ngày tạo đơn" trong form (mặc định hôm nay; tối đa hôm nay, lùi tối đa LUI_NGAY_TOI_DA ngày), sửa được khi sửa đơn. Không được sau ngày giao (app + rules `donNoiDung`).
+- `TaoLuc` (giờ nhập thật) KHÔNG đổi — giữ dấu vết. Hiện "Thời gian tạo" = NgayTao, kèm "(nhập lúc …)" nếu khác ngày nhập. Đơn cũ không có NgayTao: dùng ngày của TaoLuc. "Số ngày chờ" tính theo ngày tạo này.

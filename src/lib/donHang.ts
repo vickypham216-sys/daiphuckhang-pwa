@@ -28,6 +28,8 @@ export interface DongDon {
 export interface DonHang {
   /** Mã đặt hàng DH000001 (từ 09/12/2026; đơn cũ / tạo lúc mất mạng: không có). */
   MaDon?: string | null
+  /** Ngày tạo đơn theo nghiệp vụ (YYYY-MM-DD, sửa được — 17/12/2026). Không có = ngày của TaoLuc. */
+  NgayTao?: string | null
   KhachHangId: string
   TenKhach: string
   DiaChi: string
