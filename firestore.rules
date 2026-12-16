@@ -612,8 +612,19 @@ service cloud.firestore {
     // chính người tạo phiếu; ảnh PNG data URL ≤ 150 000 ký tự. Không sửa / xoá.
     // Bản cũ của hoá đơn đã sửa / huỷ (17/12/2026) — chỉ máy chủ ghi (suaHoaDon / huyHoaDon).
     match /PhieuGiaoSua/{id} {
-      allow read: if coQuyen('baocao') || coQuyen('suahd') || coQuyen('huyhd');
-      allow write: if false;
+      allow read: if coMotQuyen(['baocao', 'suahd', 'huyhd']);
+      allow create, delete: if false;
+      // Kế toán bấm "Đã soát" (17/12/2026) cho bản sửa / huỷ SAU chốt. Không tự soát
+      // lần sửa của chính mình (trừ Admin). Chỉ đổi các trường soát, một lần.
+      allow update: if coQuyen('ketoan')
+        && resource.data.DaChot == true && resource.data.get('DaSoat', false) != true
+        && (laAdmin() || resource.data.Boi != request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ChoSoat', 'DaSoat', 'SoatBoi', 'TenNguoiSoat', 'SoatLuc', 'GhiChuSoat'])
+        && request.resource.data.ChoSoat == false && request.resource.data.DaSoat == true
+        && request.resource.data.SoatBoi == request.auth.uid && request.resource.data.SoatLuc == request.time
+        && request.resource.data.TenNguoiSoat is string && request.resource.data.TenNguoiSoat.size() <= 100
+        && (request.resource.data.get('GhiChuSoat', null) == null
+            || (request.resource.data.GhiChuSoat is string && request.resource.data.GhiChuSoat.size() <= 300));
     }
     match /ChuKy/{id} {
       allow read: if laNhanVien();

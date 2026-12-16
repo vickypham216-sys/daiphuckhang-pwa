@@ -12,7 +12,7 @@ import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { useQuyen } from '../lib/quyen'
 import TatToanVo from './TatToanVo'
 import { db } from '../lib/firebase'
-import { useNghe, useNgheMot } from '../lib/nghe'
+import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
 import { GIA_COC_MAC_DINH } from '../../functions/src/giaoLogic'
 import { hienNgay, ngayVN } from '../lib/donHang'
@@ -207,7 +207,7 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
   )
 }
 
-function SoatNgay() {
+function SoatNgay({ uid, tenToi }: { uid: string; tenToi: string }) {
   const [ngay, setNgay] = useState(ngayVN())
   const { ds, loi } = useNghe<PhieuGiao>(() => query(collection(db, 'PhieuGiao'), where('Ngay', '==', ngay)), [ngay])
   const giam = (ds ?? []).filter((p) => p.CoGiamGia)
@@ -245,7 +245,7 @@ function SoatNgay() {
           <small>Lý do: {p.LyDoGiamGia}</small>
         </div>
       ))}
-      <SuaSauChot ngay={ngay} />
+      <SuaSauChot ngay={ngay} uid={uid} tenToi={tenToi} />
       <h3>Giao thiếu / không giao ({thieu.length})</h3>
       {thieu.length === 0 && <p className="ghi-chu">Không có.</p>}
       {thieu.map((p) => (
@@ -260,35 +260,81 @@ function SoatNgay() {
 }
 
 /** Hoá đơn sửa / huỷ SAU khi chuyến đã chốt (17/12/2026): tiền tài xế đã nộp giữ
- *  nguyên, chênh lệch vào công nợ khách — dễ thành đường "xoá nợ", nên soát mỗi tối. */
-function SuaSauChot({ ngay }: { ngay: string }) {
-  const { co } = useQuyen()
+ *  nguyên, chênh lệch vào công nợ khách — dễ thành đường "xoá nợ", nên soát.
+ *  "Chưa soát" lấy MỌI ngày (ChoSoat == true) — không trôi mất khi qua ngày;
+ *  ngày đang chọn hiện thêm các bản đã soát. Bấm "Đã soát" = rules ghi người + giờ. */
+function SuaSauChot({ ngay, uid, tenToi }: { ngay: string; uid: string; tenToi: string }) {
+  const { co, laAdmin } = useQuyen()
   const xem = co('baocao') || co('suahd') || co('huyhd')
   const [tu, den] = khoangNgay(ngay)
-  const { ds, loi } = useNghe<BanSua>(() => query(collection(db, 'PhieuGiaoSua'), where('Luc', '>=', tu), where('Luc', '<', den)), [ngay])
+  const { ds: trongNgay, loi } = useNghe<BanSua>(() => query(collection(db, 'PhieuGiaoSua'), where('Luc', '>=', tu), where('Luc', '<', den)), [ngay])
+  const { ds: cho } = useNghe<BanSua>(() => query(collection(db, 'PhieuGiaoSua'), where('ChoSoat', '==', true)), [])
+  const [gc, setGc] = useState<Record<string, string>>({})
+  const [dang, setDang] = useState<string | null>(null)
+  const [loiSoat, setLoiSoat] = useState<string | null>(null)
   if (!xem) return null
-  const sau = (ds ?? []).filter((b) => b.DaChot).sort((a, b) => (b.Luc?.toMillis() ?? 0) - (a.Luc?.toMillis() ?? 0))
-  const giamNo = sau.reduce((s, b) => s + Math.min(0, chenhNo(b)), 0)
+  const moi = (a: BanSua, b: BanSua) => (b.Luc?.toMillis() ?? 0) - (a.Luc?.toMillis() ?? 0)
+  // Bản trước khi có ChoSoat (chưa có trường DaSoat) vẫn tính là chưa soát khi xem đúng ngày.
+  const chuaSoat = new Map<string, CoId<BanSua>>()
+  for (const b of [...(cho ?? []), ...(trongNgay ?? []).filter((b) => b.DaChot && b.DaSoat !== true)]) chuaSoat.set(b.id, b)
+  const dsCho = [...chuaSoat.values()].sort(moi)
+  const daSoat = (trongNgay ?? []).filter((b) => b.DaChot && b.DaSoat === true).sort(moi)
+  const giamNo = dsCho.reduce((s, b) => s + Math.min(0, chenhNo(b)), 0)
+  const coSoat = co('ketoan')
+  async function soat(b: CoId<BanSua>) {
+    setDang(b.id); setLoiSoat(null)
+    try {
+      await updateDoc(doc(db, 'PhieuGiaoSua', b.id), {
+        ChoSoat: false, DaSoat: true, SoatBoi: uid, TenNguoiSoat: tenToi, SoatLuc: serverTimestamp(), GhiChuSoat: gc[b.id]?.trim().slice(0, 300) || null,
+      })
+    } catch (e) {
+      setLoiSoat((e as { code?: string }).code === 'permission-denied' ? 'Không soát được: không tự soát lần sửa của chính mình (trừ Admin), hoặc thiếu quyền Kế toán.' : (e as Error).message)
+    }
+    setDang(null)
+  }
+  const dong = (b: CoId<BanSua>, nut: boolean) => {
+    const n = chenhNo(b)
+    const tuMinh = b.Boi === uid && !laAdmin
+    return (
+      <div key={b.id} className="dong-soat">
+        <strong>{b.Truoc.TenKhach ?? '—'}</strong> · {b.Loai === 'Huy' ? 'HUỶ (khách trả hàng)' : 'sửa'} bởi {b.TenNguoi}{b.Luc ? ` · ${lucNgan(b.Luc)}` : ''}
+        <small>HĐ ngày {b.Truoc.Ngay ? hienNgay(b.Truoc.Ngay) : '?'} · {b.Truoc.BienSo} C{b.Truoc.SoChuyen}
+          {b.Sau ? ` · phải thu ${dinhDangSo(b.Truoc.PhaiThu ?? 0)} → ${dinhDangSo(b.Sau.PhaiThu ?? 0)}đ` : ''}</small>
+        <small>Công nợ khách {n >= 0 ? '+' : '−'}{dinhDangSo(Math.abs(n))}đ{b.Loai === 'Huy' ? (b.TraKho ? ` · ${b.TraKho} hàng về kho` : '') : b.TraVeKho ? ' · có tick hàng về kho' : ''}</small>
+        <small>Lý do: {b.LyDo}</small>
+        {b.DaSoat && <small>✓ Đã soát bởi {b.TenNguoiSoat}{b.SoatLuc ? ` · ${lucNgan(b.SoatLuc)}` : ''}{b.GhiChuSoat ? ` — ${b.GhiChuSoat}` : ''}</small>}
+        {nut && coSoat && (tuMinh
+          ? <small className="ghi-chu">Bạn là người sửa — người khác phải soát.</small>
+          : (
+            <div className="hang-nut">
+              <input value={gc[b.id] ?? ''} maxLength={300} placeholder="Ghi chú soát (không bắt buộc): đã gọi khách xác nhận…" aria-label="Ghi chú soát"
+                onChange={(e) => setGc({ ...gc, [b.id]: e.target.value })} />
+              <button className="dh-nho" disabled={dang === b.id} onClick={() => soat(b)}>{dang === b.id ? 'Đang lưu…' : '✓ Đã soát'}</button>
+            </div>
+          ))}
+      </div>
+    )
+  }
   return (
     <>
-      <h3>Hoá đơn sửa / huỷ sau chốt ({sau.length}){giamNo < 0 && <> · công nợ giảm {dinhDangSo(-giamNo)}đ</>}</h3>
+      <h3>Hoá đơn sửa / huỷ sau chốt — CHƯA SOÁT ({dsCho.length}){giamNo < 0 && <> · công nợ giảm {dinhDangSo(-giamNo)}đ</>}</h3>
+      <p className="ghi-chu">Tính mọi ngày, không chỉ ngày đang chọn. Xem lại công nợ / kho rồi bấm "Đã soát".</p>
       {loi && <p className="loi">{loi}</p>}
-      {sau.length === 0 && <p className="ghi-chu">Không có.</p>}
-      {sau.map((b) => {
-        const n = chenhNo(b)
-        return (
-          <div key={b.id} className="dong-soat">
-            <strong>{b.Truoc.TenKhach ?? '—'}</strong> · {b.Loai === 'Huy' ? 'HUỶ (khách trả hàng)' : 'sửa'} bởi {b.TenNguoi}
-            <small>HĐ ngày {b.Truoc.Ngay ? hienNgay(b.Truoc.Ngay) : '?'} · {b.Truoc.BienSo} C{b.Truoc.SoChuyen}
-              {b.Sau ? ` · phải thu ${dinhDangSo(b.Truoc.PhaiThu ?? 0)} → ${dinhDangSo(b.Sau.PhaiThu ?? 0)}đ` : ''}</small>
-            <small>Công nợ khách {n >= 0 ? '+' : '−'}{dinhDangSo(Math.abs(n))}đ{b.Loai === 'Huy' ? (b.TraKho ? ` · ${b.TraKho} hàng về kho` : '') : b.TraVeKho ? ' · có tick hàng về kho' : ''}</small>
-            <small>Lý do: {b.LyDo}</small>
-          </div>
-        )
-      })}
+      {loiSoat && <p className="loi" role="alert">{loiSoat}</p>}
+      {dsCho.length === 0 && <p className="ghi-chu">Không có.</p>}
+      {dsCho.map((b) => dong(b, true))}
+      {daSoat.length > 0 && (
+        <>
+          <h3>Đã soát ngày {hienNgay(ngay)} ({daSoat.length})</h3>
+          {daSoat.map((b) => dong(b, false))}
+        </>
+      )}
     </>
   )
 }
+
+const lucNgan = (t: { toDate(): Date }) =>
+  t.toDate().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })
 
 function TaiKhoanCK() {
   const tk = useNgheMot<TaiKhoanNhan>(() => doc(db, 'CaiDat', 'ThanhToan'), [])
@@ -390,7 +436,7 @@ export default function KeToan({ uid, tenToi, mucBanDau, chiMuc }: { uid: string
       {muc === 'tien' && duoc(muc) && <NopTien uid={uid} tenToi={tenToi} />}
       {muc === 'ck' && duoc(muc) && <ChuyenKhoan />}
       {muc === 'no' && duoc(muc) && <CongNoKhach uid={uid} tenToi={tenToi} />}
-      {muc === 'soat' && duoc(muc) && <SoatNgay />}
+      {muc === 'soat' && duoc(muc) && <SoatNgay uid={uid} tenToi={tenToi} />}
       {muc === 'cp' && duoc(muc) && <ChiPhi uid={uid} tenToi={tenToi} />}
       {muc === 'tk' && laAdmin && <><TaiKhoanCK /><GiaCocVo /></>}
       {muc === 'dmcp' && duoc(muc) && <DanhMucChiPhi uid={uid} />}
