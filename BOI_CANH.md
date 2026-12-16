@@ -1156,3 +1156,16 @@ Vicky: "Hàng Khuyến Mãi (Lavie Kiềm Vòi 18,5L)" thực tế là chính b�
   - App: lib/tonKho (`hangTrenXe` / `hangDonCho` nhận `bang`), "có thể bán" khi lên đơn (cảnh báo theo tổng các dòng cùng tồn), Xuất kho, Tồn kho, Hàng hoá, XNT, Chuyến của tôi, form Giao (kiểm "trên xe còn" theo tổng dòng cùng tồn).
 - Tồn riêng cũ của mã KM KHÔNG tự chuyển. Màn Tồn kho có mục "Tồn riêng cũ của hàng tồn chung", với nút "Gộp vào …" (quyền datton) gọi `gopTonChung`. Hàm này chuyển hết số sang gốc trong một transaction, ghi DieuChinhTon cả hai dòng và nhật ký.
 - Rules SanPham: `TonTheo` null hoặc chuỗi ≤100, không tự trỏ.
+
+## Sửa / huỷ đơn và hoá đơn, tách quyền (17/12/2026)
+
+Vicky: admin không sửa được hoá đơn hay đơn hàng. Nguyên nhân: đơn chỉ sửa/huỷ được khi còn `Moi` (chưa gán xe); hoá đơn (PhieuGiao) không có chức năng sửa (rules `update: false`). Admin có đủ quyền nhưng app không có đường đi.
+
+- Phân quyền tách nhóm: "Đơn hàng" (donhang lên đơn, suadon, huydon), nhóm mới "Hoá đơn" (`suahd` Sửa hoá đơn, `huyhd` Huỷ hoá đơn), "Khách hàng & điều phối". MAC_DINH không đổi → chỉ Admin có suahd/huyhd sẵn; vai trò khác phải tick.
+- Đơn đã gán xe mà chuyến còn `LapKeHoach` (chưa xuất kho): sửa / huỷ được (rules `suaDonDaGan`: giữ ChuyenId, XeGan, NgayGiao, TaoBoi; đổi ngày/xe ở Điều phối). Xuất kho đọc đơn trực tiếp nên số mới tự vào phiếu xuất.
+- Hoá đơn — callable `suaHoaDon` / `huyHoaDon`, logic ở `functions/src/suaHoaDonLogic.ts` (+ test). Mọi lần sửa/huỷ ghi `PhieuGiaoSua` (Truoc/Sau/LyDo) + nhật ký; phiếu có `SoLanSua`, `DaSuaSauChot`.
+  - Chuyến chưa chốt (DangGiao/VeKho): sửa tự do số, giá, vỏ thu, TM/CK/ghi nợ (CK đã xác nhận thì khoá). Kiểm bằng `kiemTraPhieuGiao` như lúc giao (tăng giá cần quyền doigia; giao thiếu / đổi giá cần lý do). Huỷ = xoá phiếu, đơn về DaGan để giao lại; CK đã xác nhận/không thấy thì trừ lại khỏi NoTien.
+  - Chuyến đã chốt: chỉ sửa số / giá dòng có sẵn. TM, CK đã thu giữ nguyên, chênh lệch → `CongNoKhach.NoTien`; đổi số bình có vỏ → nợ vỏ đổi theo. Giảm số có ô "hàng trả về kho" (cộng TonKho theo idTon). Huỷ = khách trả hàng: đảo công nợ tiền (−PhaiThu, có thể âm = khách trả dư), nợ vỏ, cọc; hàng về kho; đơn → Huy.
+  - Khách lẻ (không KhachHangId): chặn mọi thay đổi làm phát sinh công nợ.
+- Rules mới `PhieuGiaoSua`: đọc nếu baocao/suahd/huyhd; ghi chỉ máy chủ.
+- Giới hạn: sửa sau chốt KHÔNG đổi quỹ tiền mặt tài xế đã nộp, không đổi số đếm chốt chuyến. Kho lệch nếu tick "trả về kho" mà hàng không thật sự về.

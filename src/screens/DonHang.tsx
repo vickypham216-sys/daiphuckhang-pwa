@@ -225,6 +225,8 @@ interface FormProps {
 
 function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTruoc, xong, huy, luuTam, lamLai }: FormProps) {
   const laSua = !!dau && !saoChep
+  // Sửa đơn ĐÃ GÁN XE (chuyến chưa xuất kho, 17/12/2026): giữ nguyên ngày, xe, chuyến.
+  const suaDaGan = laSua && dau?.TrangThai === 'DaGan'
   // Đơn MỚI (không sửa, không chép): tiếp tục nháp đã lưu trên máy nếu có.
   const coNhap = !dau
   const [nhap] = useState(() => (coNhap ? docNhap(uid) : null))
@@ -345,14 +347,14 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
     const l = kiemTraDon({ KhachHangId: kh?.id ?? '', NgayGiao: ngay, Dong: dong }, homNay)
     if (l) return setLoi(l)
     setBan(true)
-    const xeX = xeHien.startsWith('x:') ? dsXe.find((x) => x.id === xeHien.slice(2)) : undefined
-    const xeDuKien = xeX ? { XeId: xeX.id, BienSo: xeX.BienSo } : null
+    const xeX = !suaDaGan && xeHien.startsWith('x:') ? dsXe.find((x) => x.id === xeHien.slice(2)) : undefined
+    const xeDuKien = suaDaGan ? dau?.XeDuKien ?? null : xeX ? { XeId: xeX.id, BienSo: xeX.BienSo } : null
     const du = {
       KhachHangId: kh!.id,
       TenKhach: kh!.Ten,
       DiaChi: kh!.DiaChi,
-      SoDienThoai: kh!.SoDienThoai,
-      GhiChuKhach: kh!.GhiChu,
+      SoDienThoai: kh!.SoDienThoai ?? null,
+      GhiChuKhach: kh!.GhiChu ?? null,
       NgayGiao: ngay,
       Dong: dong,
       GhiChu: ghiChu.trim() || null,
@@ -396,7 +398,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
         id = ref.id
         tinXong = `Đã tạo đơn ${ma ?? '(chưa có mã — mất mạng)'} cho ${kh!.Ten}, giao ${hienNgay(ngay)}`
       }
-      if (xeHien.startsWith('c:')) {
+      if (!suaDaGan && xeHien.startsWith('c:')) {
         try {
           const nhan = await ganDonVaoChuyen(xeHien.slice(2), [id], uid)
           return xong(`${tinXong}, đã vào chuyến ${nhan}.`, tiep)
@@ -555,6 +557,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
         <aside className="fd-ben">
           <div className="fd-khoi">
             <span className="fd-nhan">Ngày giao *</span>
+            {suaDaGan ? <p className="ghi-chu">{hienNgay(ngay)} · đã gán xe {dau?.XeGan ?? ''} — đổi ngày / xe ở Điều phối (bỏ khỏi chuyến).</p> : <>
             <div className="dai-chip">
               {ngayNhanh.map(([n, t]) => (
                 <button key={n} type="button" className={ngay === n ? 'chip dang-chon' : 'chip'} onClick={() => setNgay(n)}>{t}</button>
@@ -574,6 +577,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
                 {xeHien.startsWith('x:') && <small className="ghi-chu">Xe chưa có chuyến ngày {hienNgay(ngay)} — đơn tự vào khi điều phối tạo chuyến.</small>}
               </label>
             )}
+            </>}
 
             <span className="fd-nhan">Thanh toán dự kiến</span>
             <div className="dai-chip">
@@ -769,7 +773,7 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep }: {
           <button className="nut-vien" onClick={xuat}>Xuất file</button>
         </div>
         <div>
-          {d.TrangThai === 'Moi' && sua && <button onClick={sua}>Sửa đơn</button>}
+          {sua && <button onClick={sua}>Sửa đơn</button>}
           <button className="nut-vien" onClick={() => inDon(d, sp, kh)}>In</button>
         </div>
       </div>
@@ -887,6 +891,8 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const { ds: choGiao, loi: loi1 } = useNghe<Don>(() => query(collection(db, 'DonHang'), where('TrangThai', 'in', [...CHUA_GIAO])), [])
   const { ds: trongKy, loi: loi2 } = useNghe<Don>(() => query(collection(db, 'DonHang'), where('NgayGiao', '>=', tu), where('NgayGiao', '<=', den)), [tu, den])
   const tuPhieu = tu < '2000' ? '2000-01-01' : tu
+  const { ds: chuyenLKH } = useNghe<{ TrangThai: string }>(() => query(collection(db, 'Chuyen'), where('TrangThai', '==', 'LapKeHoach')), [])
+  const lapKH = useMemo(() => new Set((chuyenLKH ?? []).map((c) => c.id)), [chuyenLKH])
   const { ds: phieu } = useNghe<{ DonId?: string | null; KhongGiao?: boolean; TT: { TienMat: number; ChuyenKhoan: number; GhiNo?: number }; Dong: { SanPhamId: string; SoLuong: number }[] }>(
     () => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tuPhieu)), [tuPhieu])
   const daTra = useMemo(() => daTraTheoDon(phieu ?? []), [phieu])
@@ -982,15 +988,18 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
 
   // Đơn đã gán xe kẹt (ngày giao đã qua, chưa có phiếu giao): chỉ Admin huỷ được — rules kiểm lại chuyến.
   const coPhieu = new Set((phieu ?? []).map((p) => p.DonId).filter(Boolean))
+  // Đơn đã gán xe mà chuyến chưa xuất kho: vẫn sửa / huỷ được (17/12/2026).
+  const chuaXuat = (d: CoId<Don>) => d.TrangThai === 'DaGan' && !!d.ChuyenId && lapKH.has(d.ChuyenId)
+  const suaDuoc = (d: CoId<Don>) => coSua && (d.TrangThai === 'Moi' || chuaXuat(d))
   const ketXe = (d: CoId<Don>) => d.TrangThai === 'DaGan' && d.NgayGiao < homNay && !coPhieu.has(d.id)
-  const huyDuoc = (d: CoId<Don>) => (d.TrangThai === 'Moi' && coHuy) || (laAdmin && ketXe(d))
+  const huyDuoc = (d: CoId<Don>) => ((d.TrangThai === 'Moi' || chuaXuat(d)) && coHuy) || (laAdmin && ketXe(d))
   const dangChon = hien.filter((d) => chon.has(d.id) && huyDuoc(d))
   const choChon = hien.filter(huyDuoc)
   const chonHet = choChon.length > 0 && choChon.every((d) => chon.has(d.id))
   const doiChon = (id: string) => setChon((c) => { const m = new Set(c); if (m.has(id)) m.delete(id); else m.add(id); return m })
   const lyDoKhongChon = (d: CoId<Don>) => d.TrangThai !== 'DaGan' ? 'Đơn đã xong, không huỷ được'
     : ketXe(d) ? 'Đơn gán xe đã quá ngày giao — chỉ Admin huỷ được'
-    : 'Đơn đã gán xe — bỏ khỏi chuyến ở Điều phối rồi mới huỷ'
+    : 'Chuyến của đơn đã xuất kho — không huỷ đơn được nữa (huỷ hoá đơn sau khi giao)'
   const oChon = (d: CoId<Don>) => (
     <input type="checkbox" className="dh-o-chon" checked={chon.has(d.id) && huyDuoc(d)} disabled={!huyDuoc(d)}
       title={huyDuoc(d) ? 'Chọn đơn' : lyDoKhongChon(d)} aria-label={`Chọn đơn ${d.MaDon ?? d.TenKhach}`}
@@ -1000,7 +1009,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
     ? <span className="nhan-tt tt-KhongGiao">Quá hạn · {TEN_TRANG_THAI_DON[d.TrangThai]}</span>
     : <span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span>
   const chiTiet = (d: DongDS) => <ChiTietDon d={d} daTra={daTra[d.id]} giao={giao[d.id]} sp={spMap} kh={d.kh}
-    sua={coSua ? () => { setChep(false); setForm(d); setTin(null) } : undefined} huy={huyDuoc(d) ? () => huyDon(d) : undefined} saoChep={coTao ? () => { setChep(true); setForm(d); setTin(null) } : undefined} />
+    sua={suaDuoc(d) ? () => { setChep(false); setForm(d); setTin(null) } : undefined} huy={huyDuoc(d) ? () => huyDon(d) : undefined} saoChep={coTao ? () => { setChep(true); setForm(d); setTin(null) } : undefined} />
   const cotHien = COT_DON.filter((c) => cot.includes(c.ma))
   const ngCanh: NgCanh = { daTra, homNay, sp: spMap, pttt: ptttDon }
   const doiCot = (m: string) => {
