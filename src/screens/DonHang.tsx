@@ -236,6 +236,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
   const [kh, setKh] = useState<{ id: string; Ten: string; DiaChi: string; SoDienThoai: string | null; GhiChu: string | null } | null>(
     dau ? { id: dau.KhachHangId, Ten: dau.TenKhach, DiaChi: dau.DiaChi, SoDienThoai: dau.SoDienThoai, GhiChu: dau.GhiChuKhach } : nhap?.kh ?? null,
   )
+  const [ngayTaoDon, setNgayTaoDon] = useState(dau && !saoChep ? ngayTao(dau) ?? homNay : homNay)
   const [ngay, setNgay] = useState(dau && !saoChep ? dau.NgayGiao : nhap && nhap.ngay >= homNay ? nhap.ngay : ngayVN(1))
   // Số lượng + giá theo sản phẩm. Giá điền sẵn giá mặc định, sửa được.
   const [sl, setSl] = useState<Record<string, string>>(() =>
@@ -347,6 +348,8 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
     setLoi(null)
     const l = kiemTraDon({ KhachHangId: kh?.id ?? '', NgayGiao: ngay, Dong: dong }, homNay)
     if (l) return setLoi(l)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ngayTaoDon) || ngayTaoDon > homNay) return setLoi('Ngày tạo đơn không hợp lệ (không được sau hôm nay).')
+    if (ngay < ngayTaoDon) return setLoi(`Ngày giao (${hienNgay(ngay)}) trước ngày tạo đơn (${hienNgay(ngayTaoDon)}).`)
     setBan(true)
     const xeX = !suaDaGan && xeHien.startsWith('x:') ? dsXe.find((x) => x.id === xeHien.slice(2)) : undefined
     const xeDuKien = suaDaGan ? dau?.XeDuKien ?? null : xeX ? { XeId: xeX.id, BienSo: xeX.BienSo } : null
@@ -357,6 +360,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
       SoDienThoai: kh!.SoDienThoai ?? null,
       GhiChuKhach: kh!.GhiChu ?? null,
       NgayGiao: ngay,
+      NgayTao: ngayTaoDon,
       Dong: dong,
       GhiChu: ghiChu.trim() || null,
       XeDuKien: xeDuKien,
@@ -423,23 +427,13 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
     return () => window.removeEventListener('keydown', phim)
   })
 
-  // Khách đã chọn: công nợ + đơn gần nhất để "Lặp lại".
-  const { ds: donKhach } = useNghe<Don>(() => query(collection(db, 'DonHang'), where('KhachHangId', '==', kh?.id ?? '-')), [kh?.id])
+  // Khách đã chọn: công nợ. (Bỏ "Lặp lại đơn" — Vicky 17/12/2026.)
   const [no, setNo] = useState<{ NoTien?: number; NoVo?: Record<string, number> } | null>(null)
   useEffect(() => {
     setNo(null)
     if (!kh) return
     return onSnapshot(doc(db, 'CongNoKhach', kh.id), (x) => setNo(x.data() ?? {}), () => setNo(null))
   }, [kh])
-  const donTruoc = (donKhach ?? []).filter((d) => d.id !== dau?.id && d.TrangThai !== 'Huy')
-    .sort((a, b) => b.NgayGiao.localeCompare(a.NgayGiao))[0]
-  function lapLai(d: Don) {
-    const dong = d.Dong.filter((x) => spTheoId.has(x.SanPhamId))
-    setDaChon(dong.map((x) => x.SanPhamId))
-    setSl(Object.fromEntries(dong.map((x) => [x.SanPhamId, String(x.SoLuong)])))
-    setGia(Object.fromEntries(dong.map((x) => [x.SanPhamId, x.DonGia])))
-    setVuaBo(null)
-  }
   const noVo = Object.values(no?.NoVo ?? {}).reduce((t, n) => t + n, 0)
   const tongSl = dong.reduce((t, d) => t + d.SoLuong, 0)
   const ngayNhanh: [string, string][] = [[ngayVN(-1), 'Hôm qua'], [ngayVN(0), 'Hôm nay'], [ngayVN(1), 'Ngày mai'], [ngayVN(2), 'Ngày kia']]
@@ -488,12 +482,6 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
                 }
               />
             )}
-            {kh && donTruoc && (
-              <div className="fd-lap">
-                <span>Đơn gần nhất <b>{hienNgay(donTruoc.NgayGiao)}</b>: {donTruoc.Dong.map((x) => `${x.Ten} × ${x.SoLuong}`).join(', ')}</span>
-                <button type="button" className="nut-vien" onClick={() => lapLai(donTruoc)}>↻ Lặp lại đơn này</button>
-              </div>
-            )}
           </div>
 
           <div className="fd-khoi bang-sp">
@@ -511,7 +499,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
                 <span />
               </div>
             )}
-            {dsDaChon.length === 0 && <p className="ghi-chu">Chưa có sản phẩm nào. Gõ tên ở ô trên để thêm{kh && donTruoc ? ', hoặc bấm "Lặp lại đơn này"' : ''}.</p>}
+            {dsDaChon.length === 0 && <p className="ghi-chu">Chưa có sản phẩm nào. Gõ tên ở ô trên để thêm.</p>}
             {dsDaChon.map((s) => (
               <div key={s.id} className={'bang-sp-dong' + (Number(sl[s.id] || 0) > 0 ? ' co-sl' : '')}>
                 <span>
@@ -556,6 +544,12 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
         </div>
 
         <aside className="fd-ben">
+          <div className="fd-khoi">
+            <span className="fd-nhan">Ngày tạo đơn</span>
+            <input type="date" aria-label="Ngày tạo đơn" value={ngayTaoDon} max={homNay} min={ngayVN(-LUI_NGAY_TOI_DA)}
+              onChange={(e) => e.target.value && setNgayTaoDon(e.target.value)} />
+            {ngayTaoDon !== homNay && <small className="ghi-chu">Đơn ghi ngày {hienNgay(ngayTaoDon)} (giờ nhập thật vẫn được lưu).</small>}
+          </div>
           <div className="fd-khoi">
             <span className="fd-nhan">Ngày giao *</span>
             {suaDaGan ? <p className="ghi-chu">{hienNgay(ngay)} · đã gán xe {dau?.XeGan ?? ''} — đổi ngày / xe ở Điều phối (bỏ khỏi chuyến).</p> : <>
@@ -693,7 +687,7 @@ ${dong.map((r) => `<tr><td>${thoat(r.ma)}</td><td>${thoat(r.x.Ten)}</td><td clas
 <tr class="tong"><td colspan="5" class="s">Tổng tiền hàng</td><td class="s">${dinhDangSo(tongNY)}</td></tr>
 <tr class="tong"><td colspan="5" class="s">Giảm giá</td><td class="s">${dinhDangSo(tongNY - tongTien(d.Dong))}</td></tr>
 <tr class="tong"><td colspan="5" class="s">Khách cần trả</td><td class="s">${dinhDangSo(tongTien(d.Dong))}</td></tr></tbody></table>
-${d.GhiChu ? `<p><b>Ghi chú:</b> ${thoat(d.GhiChu)}</p>` : ''}<p class="nho">Người tạo: ${thoat(d.TenNguoiTao)} · ${thoat(ngayGio((d as { TaoLuc?: { toDate(): Date } }).TaoLuc))}</p>
+${d.GhiChu ? `<p><b>Ghi chú:</b> ${thoat(d.GhiChu)}</p>` : ''}<p class="nho">Người tạo: ${thoat(d.TenNguoiTao)} · ${thoat(hienNgayTao(d))}</p>
 <script>window.onload=()=>{window.print()}</script></body></html>`)
   w.document.close()
 }
@@ -709,7 +703,6 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
   const tongNY = dong.reduce((s, r) => s + r.niemYet * r.x.SoLuong, 0)
   const canTra = tongTien(d.Dong)
   const daGiao = d.TrangThai === 'DaGiao'
-  const taoLuc = (d as { TaoLuc?: { toDate(): Date } }).TaoLuc
   const suaLuc = (d as { SuaDonLuc?: { toDate(): Date }; TenNguoiSua?: string; SoLanSua?: number })
   const xuat = () => taiXlsx(`${d.MaDon ?? 'don-' + d.id.slice(0, 6)}.xlsx`, 'Đơn đặt hàng',
     ['Mã hàng', 'Tên hàng', 'Số lượng', 'Đã giao', 'Đơn giá', 'Giảm giá', 'Giá bán', 'Thành tiền'],
@@ -732,7 +725,7 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
         <dl>
           <dt>Người tạo</dt><dd>{d.TenNguoiTao}</dd>
           {d.ThanhToanDuKien && <><dt>Thanh toán dự kiến</dt><dd>{TEN_PTTT[d.ThanhToanDuKien]}</dd></>}
-          <dt>Thời gian tạo</dt><dd>{ngayGio(taoLuc) || '—'}</dd>
+          <dt>Thời gian tạo</dt><dd>{hienNgayTao(d) || '—'}</dd>
           {suaLuc.SuaDonLuc && <><dt>Sửa gần nhất</dt><dd>{ngayGio(suaLuc.SuaDonLuc)}{suaLuc.TenNguoiSua ? ` · ${suaLuc.TenNguoiSua}` : ''}{suaLuc.SoLanSua ? ` (${suaLuc.SoLanSua} lần)` : ''}</dd></>}
           <dt>Trạng thái</dt><dd><span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span></dd>
         </dl>
@@ -808,13 +801,22 @@ const chuPttt = (d: Don & { id: string }, pttt: Record<string, PTTT[]>) => {
   const h = ptttHienThi(pttt[d.id], d.ThanhToanDuKien)
   return h.ds.length ? (h.duKien ? 'Dự kiến: ' : '') + h.ds.map((x) => TEN_PTTT[x]).join(' + ') : ''
 }
-const ngayTao = (d: Don) => { const t = (d as { TaoLuc?: { toDate(): Date } }).TaoLuc; return t ? new Date(t.toDate().getTime() + 7 * 3600_000).toISOString().slice(0, 10) : null }
+/** Ngày tạo đơn: NgayTao (sửa được, 17/12/2026) hoặc ngày của TaoLuc (giờ VN). */
+const ngayTao = (d: Don) => { if (d.NgayTao) return d.NgayTao; const t = (d as { TaoLuc?: { toDate(): Date } }).TaoLuc; return t ? new Date(t.toDate().getTime() + 7 * 3600_000).toISOString().slice(0, 10) : null }
+/** Hiện ngày tạo: ngày nghiệp vụ, kèm giờ nhập thật nếu khác ngày. */
+const hienNgayTao = (d: Don) => {
+  const luc = ngayGio((d as { TaoLuc?: { toDate(): Date } }).TaoLuc)
+  if (!d.NgayTao) return luc
+  const t = (d as { TaoLuc?: { toDate(): Date } }).TaoLuc
+  const ngayNhap = t ? new Date(t.toDate().getTime() + 7 * 3600_000).toISOString().slice(0, 10) : null
+  return ngayNhap && ngayNhap !== d.NgayTao ? `${hienNgay(d.NgayTao)} (nhập lúc ${luc})` : luc || hienNgay(d.NgayTao)
+}
 const tongNiemYet = (d: Don, sp: Map<string, SPGia>) => d.Dong.reduce((s, x) => s + giaNiemYet(x, sp) * x.SoLuong, 0)
 /** Cột bảng Đặt hàng — chọn ẩn / hiện như KiotViet (lưu trên máy). */
 const COT_DON: CotDon[] = [
   { ma: 'maDon', ten: 'Mã đặt hàng', macDinh: true, gt: (d) => <b>{d.MaDon ?? '—'}</b>, xuat: (d) => d.MaDon ?? '' },
   { ma: 'ngayGiao', ten: 'Ngày giao', macDinh: true, gt: (d) => hienNgay(d.NgayGiao), xuat: (d) => d.NgayGiao },
-  { ma: 'taoLuc', ten: 'Thời gian tạo', macDinh: true, gt: (d) => ngayGio((d as { TaoLuc?: { toDate(): Date } }).TaoLuc), xuat: (d) => ngayGio((d as { TaoLuc?: { toDate(): Date } }).TaoLuc) },
+  { ma: 'taoLuc', ten: 'Thời gian tạo', macDinh: true, gt: (d) => hienNgayTao(d), xuat: (d) => hienNgayTao(d) },
   { ma: 'suaLuc', ten: 'Ngày cập nhật', gt: (d) => ngayGio((d as { SuaLuc?: { toDate(): Date } }).SuaLuc), xuat: (d) => ngayGio((d as { SuaLuc?: { toDate(): Date } }).SuaLuc) },
   { ma: 'soNgayCho', ten: 'Số ngày chờ', so: true, gt: (d, x) => soNgayCho(ngayTao(d), d.TrangThai, x.homNay) ?? '', xuat: (d, x) => soNgayCho(ngayTao(d), d.TrangThai, x.homNay) ?? '' },
   { ma: 'maKH', ten: 'Mã KH', macDinh: true, gt: (d) => d.MaKH ?? '—', xuat: (d) => d.MaKH ?? '' },
