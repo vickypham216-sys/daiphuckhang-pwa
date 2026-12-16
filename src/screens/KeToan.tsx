@@ -31,7 +31,7 @@ import { taiXlsx } from '../lib/xuatExcel'
 
 interface PhieuGiao {
   Ngay: string; BienSo: string; SoChuyen: number; TenKhach: string; TaiCho: boolean; Dong: DongGiao[]; TT: ThanhToan; PhaiThu: number
-  CoGiamGia: boolean; LyDoGiamGia: string | null; CoGiaoThieu: boolean; LyDoGiaoThieu: string | null; KhongGiao: boolean
+  CoGiamGia: boolean; CoTangGia?: boolean; LyDoGiamGia: string | null; CoGiaoThieu: boolean; LyDoGiaoThieu: string | null; KhongGiao: boolean
   CK: { TrangThai: 'ChoXacNhan' | 'DaXacNhan' | 'KhongThay'; NoiDung?: string } | null; TenNguoiTao: string
 }
 
@@ -210,8 +210,10 @@ function SoatNgay() {
   const [ngay, setNgay] = useState(ngayVN())
   const { ds, loi } = useNghe<PhieuGiao>(() => query(collection(db, 'PhieuGiao'), where('Ngay', '==', ngay)), [ngay])
   const giam = (ds ?? []).filter((p) => p.CoGiamGia)
+  const tang = (ds ?? []).filter((p) => p.CoTangGia)
+  const tienTang = tang.reduce((s, p) => s + p.Dong.reduce((t, d) => t + d.SoLuong * Math.max(0, d.DonGia - d.GiaDon), 0), 0)
   const thieu = (ds ?? []).filter((p) => p.CoGiaoThieu || p.KhongGiao)
-  const tienGiam = giam.reduce((s, p) => s + p.Dong.reduce((t, d) => t + d.SoLuong * (d.GiaDon - d.DonGia), 0), 0)
+  const tienGiam = giam.reduce((s, p) => s + p.Dong.reduce((t, d) => t + d.SoLuong * Math.max(0, d.GiaDon - d.DonGia), 0), 0)
   return (
     <section className="the the-rong">
       <div className="hang-ngay">
@@ -227,6 +229,17 @@ function SoatNgay() {
           <strong>{p.TenKhach}</strong> · {p.TenNguoiTao} · {p.BienSo} C{p.SoChuyen}
           {p.Dong.filter((d) => d.DonGia < d.GiaDon).map((d) => (
             <small key={d.SanPhamId}>{d.Ten} × {d.SoLuong}: {dinhDangSo(d.GiaDon)} → {dinhDangSo(d.DonGia)}đ (giảm {dinhDangSo((d.GiaDon - d.DonGia) * d.SoLuong)}đ)</small>
+          ))}
+          <small>Lý do: {p.LyDoGiamGia}</small>
+        </div>
+      ))}
+      <h3>Tăng giá ({tang.length}) · tổng tăng {dinhDangSo(tienTang)}đ</h3>
+      {tang.length === 0 && <p className="ghi-chu">Không có.</p>}
+      {tang.map((p) => (
+        <div key={p.id} className="dong-soat">
+          <strong>{p.TenKhach}</strong> · {p.TenNguoiTao} · {p.BienSo} C{p.SoChuyen}
+          {p.Dong.filter((d) => d.SoLuong > 0 && d.DonGia > d.GiaDon).map((d) => (
+            <small key={d.SanPhamId}>{d.Ten} × {d.SoLuong}: {dinhDangSo(d.GiaDon)} → {dinhDangSo(d.DonGia)}đ (tăng {dinhDangSo((d.DonGia - d.GiaDon) * d.SoLuong)}đ)</small>
           ))}
           <small>Lý do: {p.LyDoGiamGia}</small>
         </div>
@@ -324,7 +337,7 @@ export default function KeToan({ uid, tenToi, mucBanDau, chiMuc }: { uid: string
     ['tien', 'Tiền mặt', co('nhantien')],
     ['ck', 'Chuyển khoản', co('thuno')],
     ['no', 'Công nợ', co('ketoan') || co('thuno') || co('dauky')],
-    ['soat', 'Soát giảm giá', co('ketoan')],
+    ['soat', 'Soát đổi giá', co('ketoan')],
     ['cp', 'Chi phí', co('ketoan') || co('chiphi')],
     ['soquy', 'Sổ quỹ', co('ketoan') || co('kiemquy')],
     ['noncc', 'Nợ NCC', co('ketoan') || co('trancc')],

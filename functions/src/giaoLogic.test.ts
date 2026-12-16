@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { chiaVo, coGiamGia, kiemTraPhieuGiao, phaiThu, tienCoc, tienHang, voThieu, type DongGiao, type VoGiao } from "./giaoLogic"
+import { chiaVo, coGiamGia, coTangGia, kiemTraPhieuGiao, phaiThu, tienCoc, tienHang, voThieu, type DongGiao, type VoGiao } from "./giaoLogic"
 
 const binh: DongGiao = { SanPhamId: "b", Ten: "Bình 20L", DonVi: "Bình", CoVo: true, SoLuongDon: 10, SoLuong: 10, GiaDon: 25000, DonGia: 25000 }
 const thung: DongGiao = { SanPhamId: "t", Ten: "Thùng", DonVi: "Thùng", CoVo: false, SoLuongDon: 2, SoLuong: 2, GiaDon: 90000, DonGia: 90000 }
@@ -29,6 +29,13 @@ assert.equal(coGiamGia([giam]), true)
 assert.match(kiemTraPhieuGiao(p({ Dong: [giam, thung], TT: { TienMat: 410000, ChuyenKhoan: 0, GhiNo: 0 } }))!, /giảm giá/)
 assert.equal(kiemTraPhieuGiao(p({ Dong: [giam, thung], TT: { TienMat: 410000, ChuyenKhoan: 0, GhiNo: 0 }, LyDoGiamGia: "Khách quen" })), null)
 assert.match(kiemTraPhieuGiao(p({ Dong: [{ ...binh, DonGia: 30000 }, thung] }))!, /cao hơn/)
+// Tăng giá (17/12/2026): có quyền doigia + lý do mới được.
+const tang = { ...binh, DonGia: 30000 }
+assert.equal(coTangGia([tang]), true)
+assert.equal(coTangGia([{ ...tang, SoLuong: 0 }]), false)
+assert.match(kiemTraPhieuGiao(p({ Dong: [tang, thung], TT: { TienMat: 480000, ChuyenKhoan: 0, GhiNo: 0 }, LyDoGiamGia: "x" }))!, /Tăng giá khi giao/)
+assert.match(kiemTraPhieuGiao(p({ Dong: [tang, thung], TT: { TienMat: 480000, ChuyenKhoan: 0, GhiNo: 0 }, duocTangGia: true }))!, /tăng giá — cần ghi lý do/)
+assert.equal(kiemTraPhieuGiao(p({ Dong: [tang, thung], TT: { TienMat: 480000, ChuyenKhoan: 0, GhiNo: 0 }, duocTangGia: true, LyDoGiamGia: "Đơn ghi sai giá" })), null)
 // Vỏ thiếu: 10 giao, thu 7 → thiếu 3: 1 nợ + 2 cọc
 assert.match(kiemTraPhieuGiao(p({ Vo: [vo({ VoThu: 7 })] }))!, /thiếu 3 vỏ/)
 assert.equal(kiemTraPhieuGiao(p({ Vo: [vo({ VoThu: 7, NoVo: 1, CocVo: 2 })], TT: { TienMat: 530000, ChuyenKhoan: 0, GhiNo: 0 } })), null)

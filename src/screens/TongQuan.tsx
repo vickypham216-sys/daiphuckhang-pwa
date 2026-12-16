@@ -15,7 +15,7 @@ import BieuDoCot from '../components/BieuDoCot'
 
 export type DiToi = (man: string, muc?: string) => void
 
-interface PG extends PhieuBC { id: string; ChuyenId: string; CoGiamGia?: boolean; CK?: { TrangThai: string } | null; GioMay?: number; TaoLuc?: { toMillis(): number } }
+interface PG extends PhieuBC { id: string; ChuyenId: string; CoGiamGia?: boolean; CoTangGia?: boolean; CK?: { TrangThai: string } | null; GioMay?: number; TaoLuc?: { toMillis(): number } }
 
 type KyBD = '7ngay' | 'thangnay' | 'thangtruoc'
 const TEN_KY_BD: Record<KyBD, string> = { '7ngay': '7 ngày qua', thangnay: 'Tháng này', thangtruoc: 'Tháng trước' }
@@ -120,7 +120,7 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const tienChoNop = (choNop ?? []).reduce((s, c) => s + (c.NopTien?.PhaiNop ?? 0), 0)
   const ckCho = (ckGiao ?? []).reduce((s, p) => s + p.TT.ChuyenKhoan, 0) + (ckThu ?? []).reduce((s, p) => s + p.ChuyenKhoan, 0)
   const soCk = (ckGiao ?? []).length + (ckThu ?? []).length
-  const giam = (pg ?? []).filter((p) => p.CoGiamGia)
+  const giam = (pg ?? []).filter((p) => p.CoGiamGia || p.CoTangGia)
   const lech = (doiSoat ?? []).filter((d) => Object.keys(d.ChenhLech?.Day ?? {}).length || Object.keys(d.ChenhLech?.VoRong ?? {}).length)
   const donCoPhieu = new Set((pg ?? []).map((p) => (p as { DonId?: string | null }).DonId).filter(Boolean) as string[])
 
@@ -139,7 +139,7 @@ export default function TongQuan({ di }: { di: DiToi }) {
     xemKho && <Viec key="ve" so={chot.homNay.length} nhan="xe đã về hôm nay, chờ đếm & chốt (chốt trong ngày)" phu={chot.homNay.map((c) => `${c.BienSo} C${c.SoChuyen}`).join(', ')} di={() => di('kho', 'xuat')} gap />,
     xemTien && <Viec key="nop" so={(choNop ?? []).length} nhan="chuyến chờ nộp tiền mặt" phu={`${dinhDangSo(tienChoNop)}đ`} di={() => di('ketoan', 'tien')} />,
     xemTien && <Viec key="ck" so={soCk} nhan="khoản chuyển khoản chờ xác nhận" phu={`${dinhDangSo(ckCho)}đ`} di={() => di('ketoan', 'ck')} />,
-    xemTien && <Viec key="giam" so={giam.length} nhan="phiếu giảm giá hôm nay cần soát" di={() => di('ketoan', 'soat')} />,
+    xemTien && <Viec key="giam" so={giam.length} nhan="phiếu đổi giá (giảm / tăng) hôm nay cần soát" di={() => di('ketoan', 'soat')} />,
     co('kho') && <Viec key="lech" so={lech.length} nhan="chuyến chốt bị lệch hàng/vỏ" di={() => di('baocao', 'kho')} />,
   ].filter(Boolean)
   const coViec = [chuaGan.length && xemDieuPhoi, (veKho ?? []).length && xemChot, (choNop ?? []).length && xemTien, soCk && xemTien, giam.length && xemTien, lech.length && docDoiSoat].some(Boolean)

@@ -1134,3 +1134,13 @@ Chưa làm (đợt sau): Sổ quỹ / Chi phí / Nhập hàng / Xuất huỷ / C
 - lib/tongQuan.ts `chuyenChuaChot(veKho, chuyenHomNay, homNay)`: chuyến VeKho của ngày trước = trễ; xe đó có chuyến hôm nay đang LapKeHoach = BỊ CHẶN (máy chủ batDauGiao không cho xe bắt đầu khi còn chuyến chưa chốt). Test trong kiemTraTongQuan.
 - Tổng quan → Cần xử lý (Admin, Thủ kho, Điều phối): thẻ đỏ "xe BỊ CHẶN…" kèm biển số/chuyến/ngày; thẻ vàng "chuyến ngày trước về kho chưa chốt"; thẻ "xe đã về hôm nay, chờ đếm & chốt (chốt trong ngày)". Bấm → Xuất kho & chốt chuyến (Điều phối không có quyền kho → Điều phối).
 - Luật chặn ở máy chủ giữ nguyên.
+
+## Tăng giá khi giao theo quyền (17/12/2026)
+
+Vicky tick "Sửa đơn" cho tài xế nhưng vẫn không sửa giá được: quyền đó chỉ để sửa đơn **chưa gán xe** (rules DonHang: Moi → Moi). Đơn của tài xế luôn đã gán xe, nên quyền đó không bao giờ có tác dụng cho tài xế.
+
+- Quyền mới `doigia` "Tăng giá khi giao" (nhóm Bán hàng & điều phối). Không vai trò nào có sẵn; Admin tick trong Phân quyền. Bảng mặc định không đổi nên `macDinhQuyen` trong rules giữ nguyên.
+- `giaoLogic.kiemTraPhieuGiao(..., duocTangGia)`: giá giao > giá đơn chỉ được khi có quyền; tăng hay giảm đều bắt buộc lý do. Lý do dùng chung field `LyDoGiamGia` (không đổi schema). Thêm `coTangGia`.
+- Phiếu giao có thêm `CoTangGia`. Form Giao gắn nhãn "TĂNG GIÁ" hoặc "KHÔNG ĐƯỢC TĂNG GIÁ".
+- Màn "Soát giảm giá" đổi tên thành "Soát đổi giá" và có mục Tăng giá riêng. Tổng quan đếm cả phiếu tăng giá. Hoá đơn ghi "Lý do đổi giá".
+- Giới hạn: giống quy tắc giảm giá có từ trước, chặn giá chỉ nằm ở app (rules PhieuGiao không duyệt từng dòng giá). Phát hiện sai sót dựa vào việc soát mỗi tối.

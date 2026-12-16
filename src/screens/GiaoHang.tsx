@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { useNgheMot } from '../lib/nghe'
+import { useQuyen } from '../lib/quyen'
 import { db } from '../lib/firebase'
 import { dinhDangSo, docSo } from '../lib/so'
 import type { DonHang } from '../lib/donHang'
@@ -20,6 +21,7 @@ import {
   GIA_COC_MAC_DINH,
   chiaVo,
   coGiamGia,
+  coTangGia,
   coGiaoThieu,
   kiemTraPhieuGiao,
   phaiThu,
@@ -83,6 +85,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const khachBaoSai = false
   const khachNoi = ''
   const [lyDoGiam, setLyDoGiam] = useState('')
+  // Tăng giá so với đơn: chỉ người có quyền "Tăng giá khi giao" (17/12/2026).
+  const duocTangGia = useQuyen().co('doigia')
 
   const dong: DongGiao[] = dongGoc
     .map((d) => ({ ...d, SoLuong: khongGiao ? 0 : so(sl[d.SanPhamId]), DonGia: gia[d.SanPhamId] !== undefined ? so(gia[d.SanPhamId]) : d.GiaDon }))
@@ -140,6 +144,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       Dong: dong, Vo: vo, TT, KhongGiao: khongGiao, taiCho,
       LyDoGiaoThieu: lyDoThieu.trim() || null, LyDoGiamGia: lyDoGiam.trim() || null,
       KhachBaoSai: khachBaoSai, KhachNoiDaDat: khachNoi.trim() || null,
+      duocTangGia,
     })
     if (can >= 0 && daTra > can) return setLoi(`Khách thanh toán ${dinhDangSo(daTra)}đ — nhiều hơn số phải thu ${dinhDangSo(can)}đ.`)
     if (l) return setLoi(l)
@@ -158,7 +163,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       TT, TienHang: can - tienCoc(vo), TienCoc: tienCoc(vo), PhaiThu: can,
       KhongGiao: khongGiao,
       KhachBaoSai: !taiCho && khachBaoSai, KhachNoiDaDat: !taiCho && khachBaoSai ? khachNoi.trim() : null,
-      CoGiamGia: coGiamGia(dong), LyDoGiamGia: coGiamGia(dong) ? lyDoGiam.trim() : null,
+      CoGiamGia: coGiamGia(dong), CoTangGia: coTangGia(dong),
+      LyDoGiamGia: coGiamGia(dong) || coTangGia(dong) ? lyDoGiam.trim() : null,
       CoGiaoThieu: !taiCho && coGiaoThieu(dong), LyDoGiaoThieu: !taiCho && (coGiaoThieu(dong) || khongGiao) ? lyDoThieu.trim() : null,
       CK: TT.ChuyenKhoan > 0 ? { TrangThai: 'ChoXacNhan', NoiDung: noiDungCK } : null,
       KyNhan: !khongGiao && !!chuKy, LyDoKhongKy: !khongGiao && !chuKy ? lyDoKhongKy.trim() : null,
@@ -214,7 +220,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
               <div key={d.SanPhamId} className="bang-giao-dong">
                 <span>
                   {d.Ten}
-                  <small>{taiCho ? (tuDo && (conTrenXe[d.SanPhamId] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[d.SanPhamId] ?? 0}`) : `đơn ${d.SoLuongDon}`}{x < d.SoLuongDon && !taiCho && !khongGiao ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : ''}</small>
+                  <small>{taiCho ? (tuDo && (conTrenXe[d.SanPhamId] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[d.SanPhamId] ?? 0}`) : `đơn ${d.SoLuongDon}`}{x < d.SoLuongDon && !taiCho && !khongGiao ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : g > d.GiaDon && x > 0 ? (duocTangGia ? ' · TĂNG GIÁ' : ' · KHÔNG ĐƯỢC TĂNG GIÁ') : ''}</small>
                 </span>
                 <input inputMode="numeric" aria-label={`Giao ${d.Ten}`} placeholder="0" value={sl[d.SanPhamId] ?? ''}
                   onChange={(e) => setSl({ ...sl, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
@@ -227,8 +233,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       {(khongGiao || (!taiCho && coGiaoThieu(dong))) && (
         <label>{khongGiao ? 'Không giao được (số giao đều 0) — lý do' : 'Lý do giao thiếu'} *<input placeholder={khongGiao ? 'Khách vắng, từ chối…' : undefined} value={lyDoThieu} onChange={(e) => setLyDoThieu(e.target.value)} /></label>
       )}
-      {coGiamGia(dong) && (
-        <label>Lý do giảm giá *<input value={lyDoGiam} onChange={(e) => setLyDoGiam(e.target.value)} placeholder="Admin xem lại mỗi tối" /></label>
+      {(coGiamGia(dong) || (coTangGia(dong) && duocTangGia)) && (
+        <label>{coGiamGia(dong) && coTangGia(dong) ? 'Lý do đổi giá' : coTangGia(dong) ? 'Lý do tăng giá' : 'Lý do giảm giá'} *<input value={lyDoGiam} onChange={(e) => setLyDoGiam(e.target.value)} placeholder="Admin xem lại mỗi tối" /></label>
       )}
 
       {!khongGiao && coVo && (
