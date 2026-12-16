@@ -76,8 +76,8 @@ export function theoThu(ds: PhieuGio[]): { nhan: string; giaTri: number; luot: n
 
 /**
  * Chuyến "Về kho" chưa chốt (15/12/2026): chuyến của NGÀY TRƯỚC là trễ; nếu xe
- * đó có chuyến hôm nay chưa chạy thì xe đang BỊ CHẶN (máy chủ batDauGiao không
- * cho bắt đầu khi xe còn chuyến chưa chốt).
+ * đó có chuyến hôm nay chưa chạy: `chan` (từ 17/12 không còn chặn — máy chủ
+ * chuyển hàng sang chuyến sau; giữ để thống kê).
  */
 export function chuyenChuaChot<T extends { id: string; XeId: string; BienSo: string; SoChuyen: number; Ngay: string; TrangThai: string }>(veKho: T[], chuyenHomNay: T[], homNay: string) {
   const choChay = new Set(chuyenHomNay.filter((c) => c.TrangThai === 'LapKeHoach').map((c) => c.XeId))

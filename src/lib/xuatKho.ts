@@ -42,4 +42,7 @@ export interface DoiSoatChuyen {
   TienMatPhaiNop: number
   TenNguoi: string
   GhiChu: string | null
+  /** Chuyến đã chuyển hàng sang chuyến sau (17/12/2026) — không đếm. */
+  HangChuyenSang?: { ChuyenId: string | null; SoChuyen: number | null }
+  DoVeKho?: { Day: Record<string, number>; VoRong: Record<string, number> }
 }
