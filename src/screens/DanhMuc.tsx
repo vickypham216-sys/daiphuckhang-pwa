@@ -20,6 +20,10 @@ export interface Truong {
   kieu: KieuTruong
   batBuoc?: boolean
   luaChon?: { giaTri: string; nhan: string }[]
+  /** Lựa chọn lấy từ chính danh mục (vd. sản phẩm gốc cho hàng KM). `tuId` = bản ghi đang sửa. */
+  luaChonDong?: (tatCa: BanGhi[], tuId: string | undefined) => { giaTri: string; nhan: string }[]
+  /** Chữ hiện ở cột bảng / Excel thay cho giá trị thô. */
+  hienO?: (x: BanGhi) => string
   goiY?: string
   /** Chỉ hiện ô này khi điều kiện đúng (vd giá cọc vỏ chỉ khi CoVo). */
   hienKhi?: (d: BanGhi) => boolean
@@ -190,7 +194,7 @@ export function FormBanGhi({
         .filter((t) => !tabs.length || tabCua(t) === tab)
         .filter((t) => !t.hienKhi || t.hienKhi(d))
         .map((t) => (
-          <OTruong key={t.ma} t={t} gt={d[t.ma]} doi={(v) => setD({ ...d, [t.ma]: v })} />
+          <OTruong key={t.ma} t={t.luaChonDong ? { ...t, luaChon: t.luaChonDong(tatCa, dau.id) } : t} gt={d[t.ma]} doi={(v) => setD({ ...d, [t.ma]: v })} />
         ))}
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">
@@ -256,7 +260,7 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
   const [locTT, setLocTT] = useState<'dung' | 'ngung' | 'tatca'>('dung')
   const [moLoc, setMoLoc] = useState(false)
   const cotDM: DinhNghiaCot<BanGhi>[] = useMemo(() => [
-    ...ch.truong.map((t, i) => ({ ma: t.ma, ten: t.nhan.replace(/\s*\(.*\)\s*$/, ''), nhom: t.tab ?? 'Thông tin', macDinh: !t.tab && i < 6, lay: (x: BanGhi) => giaTriO(t, x[t.ma]) })),
+    ...ch.truong.map((t, i) => ({ ma: t.ma, ten: t.nhan.replace(/\s*\(.*\)\s*$/, ''), nhom: t.tab ?? 'Thông tin', macDinh: !t.tab && i < 6, lay: (x: BanGhi) => (t.hienO ? t.hienO(x) : giaTriO(t, x[t.ma])) })),
     { ma: '_tt', ten: 'Trạng thái', nhom: 'Thông tin', macDinh: true, lay: (x: BanGhi) => (x.TrangThai === 'Inactive' ? 'Ngưng dùng' : 'Đang dùng') },
   ], [ch])
   const { cot, chon, luu: luuCot } = useCot('dm:' + ch.boSuuTap, cotDM)

@@ -9,13 +9,14 @@ import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
 import { bienDongTu, canVo, canVoChung, haoHut, xnt, type CanVo, type TheoSp, type XNT } from '../lib/baoCaoKho'
 import { VO, tongVo } from '../../functions/src/vo'
 import TonKhoHienTai from './TonKhoHienTai'
+import { lapBangTon } from '../../functions/src/tonTheo'
 import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
 import type { DinhNghiaCot } from '../lib/cotBang'
 
 const KY: MaKy[] = ['homnay', 'homqua', '7ngay', 'thangnay', 'thangtruoc']
 const LUI_TOI_DA = 93 // ngày — XNT phải đọc mọi chứng từ từ đầu kỳ tới hôm nay
 
-interface SP { Ten: string; DonVi: string; CoVo?: boolean; TrangThai?: string }
+interface SP { TonTheo?: string | null; Ten: string; DonVi: string; CoVo?: boolean; TrangThai?: string }
 
 /** Một dòng bảng tổng hợp: số hiện tại + nhập–xuất–tồn trong kỳ của một sản phẩm. */
 interface DongKho { id: string; sp: SP; c: CanVo; x: XNT }
@@ -110,8 +111,10 @@ function ChiTietKho() {
   const { ds: ttVo } = useNghe<{ Ngay?: string; VoTra?: number }>(
     () => query(collection(db, 'PhieuTatToanVo'), where('Ngay', '>=', tu)), [tu])
 
-  const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive').sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
   const tonMap = new Map((ton ?? []).map((t) => [t.id, t]))
+  // Hàng KM tồn chung: không có dòng XNT riêng (trừ khi còn tồn riêng cũ chưa gộp).
+  const bangTon = lapBangTon(spRaw ?? [])
+  const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive' && (!bangTon[s.id] || (tonMap.get(s.id)?.Day ?? 0) !== 0)).sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
   const bd = useMemo(() => bienDongTu(nhap ?? [], xuat ?? [], ds ?? [],
     (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), [...(thuVp ?? []), ...(ttVo ?? []).map((t) => ({ Ngay: t.Ngay, Nguon: 'VanPhong', VoVaoKho: t.VoTra ?? 0 }))], huy ?? []), [nhap, xuat, ds, dc, thuVp, ttVo, huy])
   const dsKy = (ds ?? []).filter((d) => d.Ngay >= ky.tu && d.Ngay <= ky.den)

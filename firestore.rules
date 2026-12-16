@@ -170,6 +170,8 @@ service cloud.firestore {
       allow create, update: if coQuyen('sanpham') && trangThaiHopLe() && chuoiCo('Ten', 100)
         && request.resource.data.GiaBan is number && request.resource.data.GiaBan >= 0
         && request.resource.data.CoVo is bool && soHoacNull('GiaCocVo')
+        // Tồn chung (17/12/2026): mã sản phẩm gốc hoặc null; không tự trỏ.
+        && (request.resource.data.get('TonTheo', null) == null || (request.resource.data.TonTheo is string && request.resource.data.TonTheo.size() <= 100 && request.resource.data.TonTheo != id))
         && (resource == null || coNhatKy('SanPham', id));
       allow delete: if false;
     }

@@ -9,8 +9,11 @@ import { ngayVN } from '../lib/donHang'
 import { taiXlsx } from '../lib/xuatExcel'
 import { dongTon, hangDonCho, hangTrenXe, khopTinhTrang, tomTheoDonVi, type TheoSp, type TinhTrang } from '../lib/tonKho'
 import { VO } from '../../functions/src/vo'
+import { lapBangTon } from '../../functions/src/tonTheo'
+import { useQuyen } from '../lib/quyen'
+import { goi, loiMayChu } from '../lib/goiMayChu'
 
-interface SP { Ten: string; DonVi?: string; CoVo?: boolean; TrangThai?: string }
+interface SP { TonTheo?: string | null; Ten: string; DonVi?: string; CoVo?: boolean; TrangThai?: string }
 type Dong = { sp: SP & { id: string } } & ReturnType<typeof dongTon>
 
 const TT: [TinhTrang, string][] = [['tatca', 'Tất cả'], ['con', 'Còn hàng'], ['het', 'Hết hàng'], ['am', 'Tồn âm'], ['vuot', 'Đơn chờ vượt tồn']]
@@ -24,6 +27,8 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
   const [tt, setTt] = useState<TinhTrang>('tatca')
   const [chiDangBan, setChiDangBan] = useState(true)
   const [tim, setTim] = useState('')
+  const { co } = useQuyen()
+  const [gopTin, setGopTin] = useState<string | null>(null)
 
   const { ds: spRaw } = useNghe<SP>(() => collection(db, 'SanPham'), [])
   const { ds: ton, loi } = useNghe<{ Day?: number; VoRong?: number }>(() => collection(db, 'TonKho'), [])
@@ -37,14 +42,27 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
   const { ds: giao } = useNghe<{ ChuyenId: string; Dong: { SanPhamId: string; SoLuong: number }[] }>(
     () => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tu)), [tu])
 
-  const xe = useMemo(() => hangTrenXe(trenXe ?? [], chuyen ?? [], giao ?? []), [trenXe, chuyen, giao])
-  const cho = useMemo(() => hangDonCho(don ?? [], chuyen ?? []), [don, chuyen])
+  // Hàng KM tồn chung (tonTheo.ts): không có dòng riêng, số nằm ở dòng sản phẩm gốc.
+  const bang = useMemo(() => lapBangTon(spRaw ?? []), [spRaw])
+  const xe = useMemo(() => hangTrenXe(trenXe ?? [], chuyen ?? [], giao ?? [], bang), [trenXe, chuyen, giao, bang])
+  const cho = useMemo(() => hangDonCho(don ?? [], chuyen ?? [], bang), [don, chuyen, bang])
   const daTai = !!spRaw && !!ton
   const xeDaTai = !!trenXe && !!chuyen && !!giao
   const tonMap = new Map((ton ?? []).map((t) => [t.id, t]))
+  // Hàng KM tồn chung còn số tồn RIÊNG từ trước (nhập / đặt tồn riêng) → gộp về gốc.
+  const tenSp = (id: string) => (spRaw ?? []).find((s) => s.id === id)?.Ten ?? id
+  const kmCu = (spRaw ?? []).filter((s) => bang[s.id] && (tonMap.get(s.id)?.Day ?? 0) !== 0)
+  const kmCua = (id: string) => (spRaw ?? []).filter((s) => bang[s.id] === id).map((s) => s.Ten)
+  async function gop(id: string) {
+    setGopTin(null)
+    try {
+      const kq = await goi<{ gop: number }>('gopTonChung', { SanPhamId: id })
+      setGopTin(`Đã gộp ${so(kq.gop)} ${tenSp(id)} vào ${tenSp(bang[id])}.`)
+    } catch (e) { setGopTin(loiMayChu(e)) }
+  }
 
   const coSo: Dong[] = (spRaw ?? [])
-    .filter((s) => !chiDangBan || s.TrangThai !== 'Inactive')
+    .filter((s) => !bang[s.id] && (!chiDangBan || s.TrangThai !== 'Inactive'))
     .sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
     .map((s) => ({ sp: s, ...dongTon(s.id, tonMap.get(s.id)?.Day ?? 0, xe, cho) }))
   const dem = Object.fromEntries(TT.map(([m]) => [m, coSo.filter((d) => khopTinhTrang(d, m)).length])) as Record<TinhTrang, number>
@@ -143,7 +161,7 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
                   <tr key={d.id} className={bam ? 'bam-duoc' : ''} onClick={() => bam?.(d.id)}>
                     <td>
                       <strong>{d.sp.Ten}</strong>
-                      <small className="ghi-chu tk-phu">{[d.sp.DonVi, d.sp.CoVo && 'có vỏ', d.sp.TrangThai === 'Inactive' && 'ngưng bán'].filter(Boolean).join(' · ')}</small>
+                      <small className="ghi-chu tk-phu">{[d.sp.DonVi, d.sp.CoVo && 'có vỏ', d.sp.TrangThai === 'Inactive' && 'ngưng bán', kmCua(d.id).length > 0 && `tồn chung: ${kmCua(d.id).join(', ')}`].filter(Boolean).join(' · ')}</small>
                       {(d.xe !== 0 || d.cho !== 0) && (
                         <small className="ghi-chu tk-chi-hep">{[d.xe && `trên xe ${so(d.xe)}`, d.cho && `đơn chờ ${so(d.cho)}`].filter(Boolean).join(' · ')}</small>
                       )}
@@ -161,6 +179,19 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
           )}
           {daTai && moRong?.(VO) && <div className="tk-mo-vo">{moRong(VO)}</div>}
         </section>
+
+        {daTai && (kmCu.length > 0 || gopTin) && (
+          <section className="the the-rong">
+            <h2>Tồn riêng cũ của hàng tồn chung</h2>
+            <p className="ghi-chu">Các mã này giờ dùng tồn của sản phẩm gốc. Số tồn riêng còn lại từ trước cần gộp về gốc để kho khớp.</p>
+            {kmCu.map((s) => (
+              <p key={s.id}>{s.Ten}: <strong>{so(tonMap.get(s.id)?.Day ?? 0)}</strong> → {tenSp(bang[s.id])}{' '}
+                {co('datton') ? <button className="nut-vien" onClick={() => gop(s.id)}>Gộp vào {tenSp(bang[s.id])}</button> : <small className="ghi-chu">(nhờ người có quyền Đặt tồn gộp)</small>}
+              </p>
+            ))}
+            {gopTin && <p className="ghi-chu" role="status">{gopTin}</p>}
+          </section>
+        )}
 
         {noNcc.size > 0 && tongNoNcc !== 0 && (
           <section className="the the-rong">

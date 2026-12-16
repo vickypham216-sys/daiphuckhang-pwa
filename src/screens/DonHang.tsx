@@ -282,7 +282,9 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
   // Có thể bán = tồn − đơn chờ xuất (lib/tonKho.ts). Sửa đơn: cộng lại phần của chính đơn này.
   const tk = useCoTheBan()
   const cuaDau = useMemo(() => (laSua ? tk?.cuaDon(dau) ?? {} : {}), [tk, dau, laSua])
-  const duocBan = tk ? (id: string) => conChoDon(tk.coTheBan(id), cuaDau[id] ?? 0) : undefined
+  const duocBan = tk ? (id: string) => conChoDon(tk.coTheBan(id), cuaDau[tk.idTon(id)] ?? 0) : undefined
+  // Hàng KM tồn chung: cảnh báo theo TỔNG các dòng cùng tồn (30 Lavie + 3 KM = 33).
+  const soCungTon = (id: string) => (tk ? Object.entries(sl).filter(([k]) => tk.idTon(k) === tk.idTon(id)).reduce((t, [, v]) => t + Number(v || 0), 0) : Number(sl[id] || 0))
 
   // Sản phẩm đã ngưng nhưng có trong đơn cũ vẫn phải hiện để sửa được đơn.
   const dsSp = useMemo(() => {
@@ -536,7 +538,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
                   <Icon ten="thungrac" co={20} />
                 </button>
                 {duocBan && (() => {
-                  const cb = canhBaoLenDon(Number(sl[s.id] || 0), duocBan(s.id), String(s.DonVi ?? '').toLowerCase())
+                  const cb = canhBaoLenDon(soCungTon(s.id), duocBan(s.id), String(s.DonVi ?? '').toLowerCase())
                   return cb && <p className="canh-bao-ton" role="status">⚠ {cb}</p>
                 })()}
               </div>
