@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { addDoc, collection, doc, documentId, getDocs, query, serverTimestamp, where, type Timestamp } from 'firebase/firestore'
 import { useQuyen } from '../lib/quyen'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
+import { FormHuyHD, FormSuaHD } from '../components/SuaHoaDon'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
@@ -230,7 +231,11 @@ function GhiChuHD({ id, uid, tenToi }: { id: string; uid: string; tenToi: string
   )
 }
 
-function ChiTiet({ h, kh, don, moDon, uid, tenToi }: { h: CoId<HD>; kh?: BanGhi; don?: CoId<DonHang>; moDon: (id: string) => void; uid: string; tenToi: string }) {
+function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?: BanGhi; don?: CoId<DonHang>; moDon: (id: string) => void; uid: string; tenToi: string; baoTin: (t: string) => void }) {
+  const { co } = useQuyen()
+  // Sửa / huỷ hoá đơn (17/12/2026) — quyền 'suahd' / 'huyhd'.
+  const [che, setChe] = useState<'sua' | 'huy' | null>(null)
+  const xong = (t: string) => { setChe(null); if (t) baoTin(t) }
   const xuat = kh ? tomTatXuatHD(kh as XuatHD) : null
   const s = soSanh(h)
   const tt = thanhToanHD(h, s.tienHang)
@@ -316,6 +321,18 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi }: { h: CoId<HD>; kh?: BanGhi;
         {h.TT.ChuyenKhoan > 0 && (<><dt>Chuyển khoản<small>{TEN_CK[h.CK?.TrangThai ?? ''] ?? ''}</small></dt><dd>{dinhDangSo(h.TT.ChuyenKhoan)}</dd></>)}
         {tt.ghiNo > 0 && (<><dt>Ghi nợ</dt><dd>{dinhDangSo(tt.ghiNo)}</dd></>)}
       </dl>
+
+      {h.TT.GhiNo < 0 && <p className="ghi-chu">Khách trả dư {dinhDangSo(-h.TT.GhiNo)}đ — đã trừ vào công nợ.</p>}
+      {(h as { SoLanSua?: number }).SoLanSua ? <p className="ghi-chu">✎ Đã sửa {(h as { SoLanSua?: number }).SoLanSua} lần{(h as { TenNguoiSua?: string }).TenNguoiSua ? `, gần nhất bởi ${(h as { TenNguoiSua?: string }).TenNguoiSua}` : ''} (xem Nhật ký thay đổi).</p> : null}
+
+      {(co('suahd') || co('huyhd')) && !che && (
+        <div className="hang-nut">
+          {co('suahd') && !h.KhongGiao && <button className="nut-vien" onClick={() => setChe('sua')}>Sửa hoá đơn</button>}
+          {co('huyhd') && <button className="nut-vien nut-nguy-vien" onClick={() => setChe('huy')}>Huỷ hoá đơn</button>}
+        </div>
+      )}
+      {che === 'sua' && <FormSuaHD key={h.id} h={h} dong={xong} />}
+      {che === 'huy' && <FormHuyHD key={h.id} h={h} dong={xong} />}
 
       {!h.KhongGiao && <KyNhanHD h={h} ma={maHoaDon(h.id, don?.MaDon)} />}
 
@@ -449,6 +466,7 @@ export default function HoaDon({ uid, tenToi }: { uid: string; tenToi: string })
     )
   const soLocPhu = [locTT, xe, nguoiGiao, nguoiLen, khuVuc].filter(Boolean).length + (ttChon.length !== TT_HD.length ? 1 : 0)
   const dangMo = mo ? tatCa.find((x) => x.h.id === mo) : undefined
+  const [tinHD, setTinHD] = useState<string | null>(null)
   const tongHang = hien.reduce((t, x) => t + x.s.tienHang, 0)
   const tongDaTra = hien.reduce((t, x) => t + x.tt.daTra, 0)
   const tongConThu = hien.reduce((t, x) => t + x.conThu, 0)
@@ -566,6 +584,7 @@ export default function HoaDon({ uid, tenToi }: { uid: string; tenToi: string })
         </div>
 
         {/* Chi tiết hoá đơn: ngăn bên phải (máy tính) / toàn màn (điện thoại). */}
+        {tinHD && <p className="tin-tot" role="status" onClick={() => setTinHD(null)}>{tinHD}</p>}
         {dangMo && (
           <div className="dh2-ngan-nen" onMouseDown={(e) => e.target === e.currentTarget && setMo(null)}>
             <aside className="dh2-ngan" role="dialog" aria-modal="true" aria-label={`Hoá đơn ${dangMo.ma}`}>
@@ -573,7 +592,7 @@ export default function HoaDon({ uid, tenToi }: { uid: string; tenToi: string })
                 <h2>{dangMo.ma} · {dangMo.h.TenKhach}</h2>
                 <button className="hop-dong" onClick={() => setMo(null)} aria-label="Đóng">✕</button>
               </div>
-              <div className="hd2-ngan-than"><ChiTiet h={dangMo.h} kh={dangMo.kh} don={dangMo.don} moDon={setXemDon} uid={uid} tenToi={tenToi} /></div>
+              <div className="hd2-ngan-than"><ChiTiet h={dangMo.h} kh={dangMo.kh} don={dangMo.don} moDon={setXemDon} uid={uid} tenToi={tenToi} baoTin={setTinHD} /></div>
             </aside>
           </div>
         )}

@@ -27,11 +27,24 @@ export interface NhomQuyen { ten: string; quyen: MucQuyen[] }
 
 export const NHOM_QUYEN: NhomQuyen[] = [
   {
-    ten: "Bán hàng & điều phối",
+    ten: "Đơn hàng",
     quyen: [
       { ma: "donhang", ten: "Lên đơn", mo: "tạo đơn mới, sao chép đơn" },
-      { ma: "suadon", ten: "Sửa đơn", mo: "sửa đơn chưa gán xe" },
-      { ma: "huydon", ten: "Huỷ đơn", mo: "huỷ đơn chưa gán xe, kèm lý do" },
+      { ma: "suadon", ten: "Sửa đơn", mo: "sửa đơn chưa giao (chưa gán xe, hoặc đã gán mà chuyến chưa xuất kho)" },
+      { ma: "huydon", ten: "Huỷ đơn", mo: "huỷ đơn chưa giao (như trên), kèm lý do" },
+    ],
+  },
+  {
+    // Hoá đơn = phiếu giao (17/12/2026, Vicky): sửa / huỷ sau khi đã giao.
+    ten: "Hoá đơn",
+    quyen: [
+      { ma: "suahd", ten: "Sửa hoá đơn", mo: "sửa số lượng, giá (chưa chốt chuyến: cả tiền, vỏ); đã chốt: chênh lệch vào công nợ khách" },
+      { ma: "huyhd", ten: "Huỷ hoá đơn", mo: "chưa chốt: đơn quay về chờ giao lại; đã chốt: khách trả hàng (hàng về kho, đảo công nợ)" },
+    ],
+  },
+  {
+    ten: "Khách hàng & điều phối",
+    quyen: [
       { ma: "khach", ten: "Thêm khách", mo: "thêm khách mới (cả trong form lên đơn)" },
       { ma: "suakhach", ten: "Sửa khách", mo: "sửa tên, SĐT, địa chỉ, ghi chú" },
       { ma: "ngungkhach", ten: "Ngưng / dùng lại khách", mo: "khách không xoá được, chỉ ngưng dùng" },

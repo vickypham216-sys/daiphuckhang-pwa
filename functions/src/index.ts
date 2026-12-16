@@ -26,6 +26,8 @@ import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
+import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua } from "./suaHoaDonLogic";
+import { coGiamGia, coGiaoThieu, coTangGia, kiemTraPhieuGiao, tienCoc, tienHang, type DongGiao, type VoGiao } from "./giaoLogic";
 import { batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
 
 initializeApp();
@@ -1177,4 +1179,166 @@ export const tatToanVo = onCall(async (req) => {
     kq = t;
   });
   return { id: ref.id, ...kq! };
+});
+
+// ── SỬA / HUỶ HOÁ ĐƠN (phiếu giao) — 17/12/2026 ──────────────────────────
+// Quy tắc: functions/src/suaHoaDonLogic.ts. Chưa chốt chuyến (DangGiao /
+// VeKho) = sửa phiếu, chốt tính theo phiếu mới. Đã chốt (HoanThanh) = điều
+// chỉnh công nợ (+ kho khi hàng trả về). Bản cũ chép sang PhieuGiaoSua.
+
+const CHUA_CHOT = ["DangGiao", "VeKho"];
+const docVoSua = (v: unknown): VoGiao[] | string => {
+  if (!Array.isArray(v) || v.length > 5) return "Vỏ không hợp lệ.";
+  const n = (x: unknown) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 100000;
+  const kq: VoGiao[] = [];
+  for (const x of v as Record<string, unknown>[]) {
+    if (typeof x?.SanPhamId !== "string" || ![x.VoThu, x.NoVo, x.CocVo, x.TraNoVo ?? 0, x.HoanCocVo ?? 0].every(n)) return "Số vỏ phải là số nguyên không âm.";
+    kq.push({ SanPhamId: x.SanPhamId, Ten: String(x.Ten ?? TEN_VO).slice(0, 60), VoThu: x.VoThu as number, NoVo: x.NoVo as number, CocVo: x.CocVo as number,
+      GiaCocVo: typeof x.GiaCocVo === "number" && x.GiaCocVo >= 0 ? x.GiaCocVo : 0, TraNoVo: (x.TraNoVo as number) ?? 0, HoanCocVo: (x.HoanCocVo as number) ?? 0 });
+  }
+  return kq;
+};
+
+export const suaHoaDon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "suahd");
+  const id = req.data?.PhieuId;
+  if (typeof id !== "string" || !id) throw new HttpsError("invalid-argument", "Thiếu hoá đơn.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do sửa.");
+  const dongSua = docDongSua(req.data?.Dong);
+  if (typeof dongSua === "string") throw new HttpsError("invalid-argument", dongSua);
+  const traVeKho = req.data?.TraVeKho === true;
+
+  return db().runTransaction(async (tx) => {
+    const ref = db().collection("PhieuGiao").doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError("not-found", "Hoá đơn không còn (có thể đã huỷ).");
+    const cu = snap.data()!;
+    if (cu.KhongGiao === true) throw new HttpsError("failed-precondition", "Phiếu \"không giao được\" — huỷ phiếu để giao lại thay vì sửa.");
+    const c = await tx.get(db().collection("Chuyen").doc(String(cu.ChuyenId)));
+    const tt = String(c.data()?.TrangThai ?? "");
+    const daChot = tt === "HoanThanh";
+    if (!daChot && !CHUA_CHOT.includes(tt)) throw new HttpsError("failed-precondition", "Chuyến của hoá đơn này không ở trạng thái sửa được.");
+    const luc = FieldValue.serverTimestamp();
+    const ten = `${String(cu.TenKhach ?? "")} · ${String(cu.Ngay ?? "")}`;
+    let sau: Record<string, unknown>;
+    let ketQua: { daChot: boolean; noTienThem?: number; noVoThem?: number; traKho?: number };
+
+    if (daChot) {
+      const kq = tinhSuaSauChot(cu as PhieuSua, dongSua);
+      if (typeof kq === "string") throw new HttpsError("invalid-argument", kq);
+      const khId: string | null = cu.KhachHangId ?? null;
+      const refCn = khId ? db().collection("CongNoKhach").doc(khId) : null;
+      const cn = refCn ? (await tx.get(refCn)).data() ?? {} : {};
+      const bang = traVeKho && Object.keys(kq.Giam).length ? await docBangTon(tx) : {};
+      const traKho = gopTheoTon(traVeKho ? kq.Giam : {}, bang);
+      const refTon = Object.keys(traKho).map((sp) => db().collection("TonKho").doc(sp));
+      const snapTon = await Promise.all(refTon.map((r) => tx.get(r)));
+      // ── ghi ──
+      sau = { Dong: kq.Dong, Vo: kq.Vo, TT: kq.TT, TienHang: kq.TienHang, PhaiThu: kq.PhaiThu,
+        CoGiamGia: coGiamGia(kq.Dong), CoTangGia: coTangGia(kq.Dong), CoGiaoThieu: !cu.TaiCho && coGiaoThieu(kq.Dong) };
+      tx.update(ref, { ...sau, DaSuaSauChot: true, SuaLuc: luc, SuaBoi: nguoi.uid, TenNguoiSua: nguoi.HoTen, SoLanSua: FieldValue.increment(1) });
+      if (refCn && (kq.NoTienThem || kq.NoVoThem))
+        tx.set(refCn, { KhachHangId: khId, TenKhach: cn.TenKhach ?? cu.TenKhach ?? "", NoTien: (cn.NoTien ?? 0) + kq.NoTienThem,
+          NoVo: voMap(tongVo(cn.NoVo) + kq.NoVoThem), CapNhat: luc }, { merge: true });
+      Object.entries(traKho).forEach(([sp, n], i) => tx.set(refTon[i], { Day: (snapTon[i].data()?.Day ?? 0) + n, CapNhat: luc }, { merge: true }));
+      ketQua = { daChot: true, noTienThem: kq.NoTienThem, noVoThem: kq.NoVoThem, traKho: Object.values(traKho).reduce((s, n) => s + n, 0) };
+    } else {
+      const dong = apDong(cu.Dong as DongGiao[], dongSua);
+      if (typeof dong === "string") throw new HttpsError("invalid-argument", dong);
+      const vo = req.data?.Vo === undefined ? (cu.Vo as VoGiao[]) : docVoSua(req.data.Vo);
+      if (typeof vo === "string") throw new HttpsError("invalid-argument", vo);
+      // Giá cọc không đổi qua sửa hoá đơn.
+      const giaCoc = (cu.Vo as VoGiao[] | undefined)?.[0]?.GiaCocVo;
+      for (const v of vo) if (giaCoc !== undefined) v.GiaCocVo = giaCoc;
+      const t = req.data?.TT ?? cu.TT;
+      const TT = { TienMat: Number(t?.TienMat), ChuyenKhoan: Number(t?.ChuyenKhoan), GhiNo: Number(t?.GhiNo) };
+      if (![TT.TienMat, TT.ChuyenKhoan, TT.GhiNo].every(Number.isInteger)) throw new HttpsError("invalid-argument", "Số tiền không hợp lệ.");
+      if (!cu.KhachHangId && TT.GhiNo !== 0) throw new HttpsError("invalid-argument", "Khách lẻ không ghi nợ được.");
+      const ck = cu.CK as { TrangThai: string } | null | undefined;
+      if (ck && ck.TrangThai !== "ChoXacNhan" && TT.ChuyenKhoan !== cu.TT.ChuyenKhoan)
+        throw new HttpsError("failed-precondition", "Chuyển khoản của hoá đơn đã được kế toán xác nhận — không đổi số tiền CK được.");
+      const lyDoGiam = typeof req.data?.LyDoGiamGia === "string" && req.data.LyDoGiamGia.trim() ? req.data.LyDoGiamGia.trim().slice(0, 200) : cu.LyDoGiamGia ?? null;
+      const lyDoThieu = typeof req.data?.LyDoGiaoThieu === "string" && req.data.LyDoGiaoThieu.trim() ? req.data.LyDoGiaoThieu.trim().slice(0, 200) : cu.LyDoGiaoThieu ?? null;
+      const loi = kiemTraPhieuGiao({ Dong: dong, Vo: vo, TT, LyDoGiaoThieu: lyDoThieu, LyDoGiamGia: lyDoGiam, KhongGiao: false,
+        taiCho: cu.TaiCho === true, duocTangGia: nguoi.coQuyen("doigia") });
+      if (loi) throw new HttpsError("invalid-argument", loi);
+      const CK = TT.ChuyenKhoan > 0
+        ? (ck && ck.TrangThai !== "ChoXacNhan" ? ck : { ...(ck ?? {}), TrangThai: "ChoXacNhan", NoiDung: (ck as { NoiDung?: string } | null)?.NoiDung ?? `DPK HD ${id.slice(0, 8)}` })
+        : null;
+      const th = tienHang(dong), coc = tienCoc(vo);
+      sau = { Dong: dong, Vo: vo, TT, TienHang: th, TienCoc: coc, PhaiThu: th + coc, CK,
+        CoGiamGia: coGiamGia(dong), CoTangGia: coTangGia(dong), LyDoGiamGia: coGiamGia(dong) || coTangGia(dong) ? lyDoGiam : null,
+        CoGiaoThieu: !cu.TaiCho && coGiaoThieu(dong), LyDoGiaoThieu: !cu.TaiCho && coGiaoThieu(dong) ? lyDoThieu : null };
+      tx.update(ref, { ...sau, SuaLuc: luc, SuaBoi: nguoi.uid, TenNguoiSua: nguoi.HoTen, SoLanSua: FieldValue.increment(1) });
+      ketQua = { daChot: false };
+    }
+    tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: id, Loai: "Sua", DaChot: daChot, TraVeKho: daChot && traVeKho,
+      Truoc: cu, Sau: sau, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "PhieuGiao", MaDoiTuong: id, TenDoiTuong: ten,
+      MoTa: daChot ? "Sửa hoá đơn đã chốt (chênh lệch vào công nợ)" : "Sửa hoá đơn (chưa chốt chuyến)",
+      ThayDoi: soSanh({ Dong: cu.Dong, TT: cu.TT, Vo: cu.Vo }, { Dong: sau.Dong, TT: sau.TT, Vo: sau.Vo }), LyDo: lyDo });
+    return ketQua;
+  });
+});
+
+export const huyHoaDon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "huyhd");
+  const id = req.data?.PhieuId;
+  if (typeof id !== "string" || !id) throw new HttpsError("invalid-argument", "Thiếu hoá đơn.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do huỷ.");
+
+  return db().runTransaction(async (tx) => {
+    const ref = db().collection("PhieuGiao").doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError("not-found", "Hoá đơn không còn (có thể đã huỷ).");
+    const cu = snap.data()!;
+    const c = await tx.get(db().collection("Chuyen").doc(String(cu.ChuyenId)));
+    const tt = String(c.data()?.TrangThai ?? "");
+    const daChot = tt === "HoanThanh";
+    if (!daChot && !CHUA_CHOT.includes(tt)) throw new HttpsError("failed-precondition", "Chuyến của hoá đơn này không ở trạng thái huỷ được.");
+    const khId: string | null = cu.KhachHangId ?? null;
+    const refCn = khId ? db().collection("CongNoKhach").doc(khId) : null;
+    const cn = refCn ? (await tx.get(refCn)).data() ?? {} : {};
+    const refDon = cu.DonId ? db().collection("DonHang").doc(String(cu.DonId)) : null;
+    const don = refDon ? await tx.get(refDon) : null;
+    const luc = FieldValue.serverTimestamp();
+    const ck = cu.CK as { TrangThai: string } | null | undefined;
+    const ckDaXuLy = !!ck && ck.TrangThai !== "ChoXacNhan" && (cu.TT?.ChuyenKhoan ?? 0) > 0;
+
+    let traKho: Record<string, number> = {};
+    let snapTon: FirebaseFirestore.DocumentSnapshot[] = [];
+    let dNo: { NoTien: number; NoVo: number; CocVo: number; TienCoc: number } = { NoTien: 0, NoVo: 0, CocVo: 0, TienCoc: 0 };
+    if (daChot) {
+      const kq = tinhHuySauChot(cu as PhieuTinh);
+      if (!khId && (cu.TT?.GhiNo ?? 0) === 0 && (cu.TT?.TienMat ?? 0) + (cu.TT?.ChuyenKhoan ?? 0) > 0)
+        throw new HttpsError("failed-precondition", "Khách lẻ: không ghi được khoản trả lại tiền vào công nợ — hoàn tiền trực tiếp rồi ghi chi phí / sổ quỹ.");
+      dNo = kq;
+      traKho = gopTheoTon(kq.TraKho, await docBangTon(tx));
+      snapTon = await Promise.all(Object.keys(traKho).map((sp) => tx.get(db().collection("TonKho").doc(sp))));
+    } else if (ckDaXuLy) {
+      // CK đã xác nhận (tiền đã vào) hoặc "không thấy" (đã cộng vào nợ) → đảo về.
+      if (!khId) throw new HttpsError("failed-precondition", "Khách lẻ đã có chuyển khoản được xác nhận — không huỷ được, dùng sửa hoá đơn.");
+      dNo.NoTien = 0 - cu.TT.ChuyenKhoan;
+    }
+
+    // ── ghi ──
+    tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: id, Loai: "Huy", DaChot: daChot, Truoc: cu, Sau: null,
+      CongNo: dNo, TraKho: traKho, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
+    tx.delete(ref);
+    tx.delete(db().collection("ChuKy").doc(id));
+    if (refCn && (dNo.NoTien || dNo.NoVo || dNo.CocVo || dNo.TienCoc))
+      tx.set(refCn, { KhachHangId: khId, TenKhach: cn.TenKhach ?? cu.TenKhach ?? "", NoTien: (cn.NoTien ?? 0) + dNo.NoTien,
+        NoVo: voMap(tongVo(cn.NoVo) + dNo.NoVo), CocVo: voMap(tongVo(cn.CocVo) + dNo.CocVo), TienCoc: (cn.TienCoc ?? 0) + dNo.TienCoc, CapNhat: luc }, { merge: true });
+    Object.entries(traKho).forEach(([, n], i) => tx.set(snapTon[i].ref, { Day: (snapTon[i].data()?.Day ?? 0) + n, CapNhat: luc }, { merge: true }));
+    if (refDon && don?.exists) {
+      if (daChot) tx.update(refDon, { TrangThai: "Huy", LyDoHuy: `Huỷ hoá đơn (khách trả hàng): ${lyDo}`, SuaLuc: luc, SuaBoi: nguoi.uid });
+      else tx.update(refDon, { TrangThai: "DaGan", PhieuGiaoId: FieldValue.delete(), SuaLuc: luc, SuaBoi: nguoi.uid });
+    }
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "huy", BoSuuTap: "PhieuGiao", MaDoiTuong: id, TenDoiTuong: `${String(cu.TenKhach ?? "")} · ${String(cu.Ngay ?? "")}`,
+      MoTa: daChot ? "Huỷ hoá đơn đã chốt (khách trả hàng)" : "Huỷ hoá đơn (chưa chốt — đơn chờ giao lại)",
+      ThayDoi: [{ Truong: "Phải thu", Cu: String(cu.PhaiThu ?? ""), Moi: "" }], LyDo: lyDo });
+    return { daChot, noTien: dNo.NoTien, traKho: Object.values(traKho).reduce((s, n) => s + n, 0), chuyenVeKho: tt === "VeKho" };
+  });
 });
