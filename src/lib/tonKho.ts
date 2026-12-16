@@ -10,6 +10,9 @@
 //                 "lập kế hoạch". Đơn đã xuất lên xe thì hàng đã rời kho.
 //   Có thể bán  = Trong kho − Đơn chờ.
 
+import { idTon, type BangTon } from '../../functions/src/tonTheo'
+
+// Hàng KM tồn chung (tonTheo.ts): `bang` quy mã KM về mã gốc.
 export type TheoSp = Record<string, number>
 export const CHUYEN_DANG_CHAY = ['DaXuatKho', 'DangGiao', 'VeKho'] as const
 
@@ -20,13 +23,14 @@ export function hangTrenXe(
   trenXe: { id: string; Hang?: TheoSp }[],
   chuyen: { id: string; XeId: string; TrangThai: string }[],
   phieuGiao: { ChuyenId: string; Dong: { SanPhamId: string; SoLuong: number }[] }[],
+  bang: BangTon = {},
 ): TheoSp {
   const dangChay = new Map(chuyen.filter((c) => (CHUYEN_DANG_CHAY as readonly string[]).includes(c.TrangThai)).map((c) => [c.id, c.XeId]))
   const kq: TheoSp = {}
-  for (const x of trenXe) for (const [sp, n] of Object.entries(x.Hang ?? {})) cong(kq, sp, n)
+  for (const x of trenXe) for (const [sp, n] of Object.entries(x.Hang ?? {})) cong(kq, idTon(bang, sp), n)
   for (const p of phieuGiao) {
     if (!dangChay.has(p.ChuyenId)) continue
-    for (const d of p.Dong) cong(kq, d.SanPhamId, -d.SoLuong)
+    for (const d of p.Dong) cong(kq, idTon(bang, d.SanPhamId), -d.SoLuong)
   }
   return kq
 }
@@ -35,12 +39,13 @@ export function hangTrenXe(
 export function hangDonCho(
   don: { TrangThai: string; ChuyenId?: string | null; Dong: { SanPhamId: string; SoLuong: number }[] }[],
   chuyen: { id: string; TrangThai: string }[],
+  bang: BangTon = {},
 ): TheoSp {
   const lapKH = new Set(chuyen.filter((c) => c.TrangThai === 'LapKeHoach').map((c) => c.id))
   const kq: TheoSp = {}
   for (const d of don) {
     const cho = d.TrangThai === 'Moi' || (d.TrangThai === 'DaGan' && (!d.ChuyenId || lapKH.has(d.ChuyenId)))
-    if (cho) for (const x of d.Dong) cong(kq, x.SanPhamId, x.SoLuong)
+    if (cho) for (const x of d.Dong) cong(kq, idTon(bang, x.SanPhamId), x.SoLuong)
   }
   return kq
 }

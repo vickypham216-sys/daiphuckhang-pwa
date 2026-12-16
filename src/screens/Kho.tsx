@@ -12,6 +12,7 @@ import { hienNgay, ngayVN } from '../lib/donHang'
 import type { BanGhi } from './DanhMuc'
 import XuatKho from './XuatKho'
 import TonKhoHienTai from './TonKhoHienTai'
+import { lapBangTon } from '../../functions/src/tonTheo'
 import XuatHuy from './XuatHuy'
 import { tomTatNhap } from '../lib/nhapKho'
 import { TEN_VO, VO } from '../../functions/src/vo'
@@ -378,6 +379,9 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
   )
 
   const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive').sort((a, b) => String(a.Ten).localeCompare(String(b.Ten), 'vi'))
+  // Hàng KM tồn chung (tonTheo.ts): không nhập / huỷ / đặt tồn riêng — làm trên sản phẩm gốc.
+  const bangTon = lapBangTon(sanPham.map((s) => ({ id: s.id, TonTheo: s.TonTheo })))
+  const spTon = sanPham.filter((s) => !bangTon[s.id])
   const ncc = (nccRaw ?? []).filter((n) => n.TrangThai !== 'Inactive')
   const ton = new Map((tonRaw ?? []).map((t) => [t.id, t]))
   // Vỏ chung: cộng mọi tài liệu (dữ liệu cũ còn ghi vỏ theo từng sản phẩm).
@@ -399,13 +403,13 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
       {muc === 'xuat' && <XuatKho sanPham={sanPham} ton={ton} />}
       {muc === 'huy' && (
         <XuatHuy laAdmin={co('xuathuy')} voKho={voKho} tonDay={new Map([...ton].map(([k, t]) => [k, t.Day ?? 0]))}
-          sanPham={sanPham.map((s) => ({ id: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? ''), CoVo: s.CoVo === true }))} />
+          sanPham={spTon.map((s) => ({ id: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? ''), CoVo: s.CoVo === true }))} />
       )}
 
       {(muc === 'ton' || muc === 'nhap') && duocNhap && !moNhap && !(dangSua && muc === 'nhap') && (
         <button onClick={() => { setMoNhap(true); setTin(null) }}>+ Nhập hàng</button>
       )}
-      {moNhap && <FormNhap laAdmin={traNcc} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
+      {moNhap && <FormNhap laAdmin={traNcc} sanPham={spTon} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
 
       {muc === 'ton' && !moNhap && (
         <TonKhoHienTai
@@ -413,14 +417,14 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
           bam={co('datton') ? (id) => setDatTon(datTon === id ? null : id) : undefined}
           moRong={(id) => datTon !== id ? null : id === VO
             ? <FormDatTon sp={{ id: VO, Ten: TEN_VO } as CoId<BanGhi>} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />
-            : sanPham.some((s) => s.id === id) && <FormDatTon sp={sanPham.find((s) => s.id === id)!} ton={ton.get(id)} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />}
+            : spTon.some((s) => s.id === id) && <FormDatTon sp={spTon.find((s) => s.id === id)!} ton={ton.get(id)} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />}
         />
       )}
 
       {muc === 'ton' && !moNhap && laAdmin && <VeKhong xong={xong} />}
 
       {dangSua && muc === 'nhap' && (
-        <FormNhap laAdmin={traNcc} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={sanPham} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
+        <FormNhap laAdmin={traNcc} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={spTon} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
       )}
       {muc === 'nhap' && !moNhap && !dangSua && (
         <section className="the the-rong">

@@ -1144,3 +1144,15 @@ Vicky tick "Sửa đơn" cho tài xế nhưng vẫn không sửa giá được: 
 - Phiếu giao có thêm `CoTangGia`. Form Giao gắn nhãn "TĂNG GIÁ" hoặc "KHÔNG ĐƯỢC TĂNG GIÁ".
 - Màn "Soát giảm giá" đổi tên thành "Soát đổi giá" và có mục Tăng giá riêng. Tổng quan đếm cả phiếu tăng giá. Hoá đơn ghi "Lý do đổi giá".
 - Giới hạn: giống quy tắc giảm giá có từ trước, chặn giá chỉ nằm ở app (rules PhieuGiao không duyệt từng dòng giá). Phát hiện sai sót dựa vào việc soát mỗi tối.
+
+## Hàng KM dùng chung tồn với sản phẩm gốc (17/12/2026)
+
+Vicky: "Hàng Khuyến Mãi (Lavie Kiềm Vòi 18,5L)" thực tế là chính bình Lavie đó. Lập mã riêng thì phải nhập tồn KM riêng. Cần gộp chung tồn kho.
+
+- `SanPham.TonTheo` = id sản phẩm gốc (form sản phẩm: "Dùng chung tồn với (hàng KM / quà tặng)"). Có thêm `TenTonTheo` để hiển thị. Chỉ một tầng: gốc không được tự trỏ tiếp, trỏ chuỗi / vòng thì bị bỏ qua.
+- Logic chung nằm ở `functions/src/tonTheo.ts` (`lapBangTon`, `idTon`, `gopTheoTon`, `dongTheoTon`), test ở `tonTheo.test.ts`.
+- Chứng từ bán (đơn, phiếu giao, hoá đơn) GIỮ mã KM để in đúng tên và giá 0. Mọi chỗ tính tồn quy về mã gốc:
+  - Máy chủ: `xuatKho` / `batDauGiao` quy đơn về gốc (30 + 3 KM → phiếu xuất 33 bình gốc). `ketThucChuyen` quy phiếu giao, TrenXe cũ và số đếm về gốc. `nhapHang`, `datTonKho`, `xuatHuy` chặn mã KM; `suaPhieuNhap` chỉ cho giữ dòng KM có sẵn trong phiếu cũ.
+  - App: lib/tonKho (`hangTrenXe` / `hangDonCho` nhận `bang`), "có thể bán" khi lên đơn (cảnh báo theo tổng các dòng cùng tồn), Xuất kho, Tồn kho, Hàng hoá, XNT, Chuyến của tôi, form Giao (kiểm "trên xe còn" theo tổng dòng cùng tồn).
+- Tồn riêng cũ của mã KM KHÔNG tự chuyển. Màn Tồn kho có mục "Tồn riêng cũ của hàng tồn chung", với nút "Gộp vào …" (quyền datton) gọi `gopTonChung`. Hàm này chuyển hết số sang gốc trong một transaction, ghi DieuChinhTon cả hai dòng và nhật ký.
+- Rules SanPham: `TonTheo` null hoặc chuỗi ≤100, không tự trỏ.

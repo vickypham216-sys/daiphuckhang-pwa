@@ -39,3 +39,14 @@ assert.equal(canhBaoLenDon(0, -5, 'bình'), null)
 assert.match(canhBaoLenDon(5, 2, 'bình')!, /Vượt 3 bình — chỉ còn 2/)
 assert.match(canhBaoLenDon(1, 0, 'bình')!, /hết hàng có thể bán/)
 console.log('kiemTraTonKho (lên đơn): OK')
+
+// Hàng KM tồn chung (17/12/2026): quy về mã gốc.
+{
+  const bang = { km: 'lv' }
+  const xe = hangTrenXe([{ id: 'x1', Hang: { lv: 33, km: 2 } }], [{ id: 'c1', XeId: 'x1', TrangThai: 'DangGiao' }],
+    [{ ChuyenId: 'c1', Dong: [{ SanPhamId: 'lv', SoLuong: 30 }, { SanPhamId: 'km', SoLuong: 3 }] }], bang)
+  assert.deepEqual(xe, { lv: 2 })
+  const cho = hangDonCho([{ TrangThai: 'Moi', Dong: [{ SanPhamId: 'lv', SoLuong: 30 }, { SanPhamId: 'km', SoLuong: 3 }] }], [], bang)
+  assert.deepEqual(cho, { lv: 33 })
+  console.log('kiemTraTonKho (tồn chung KM): OK')
+}

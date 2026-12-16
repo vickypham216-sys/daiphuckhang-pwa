@@ -63,15 +63,30 @@ export const SAN_PHAM: CauHinhDanhMuc = {
     { ma: 'GiaBan', nhan: 'Giá bán mặc định (đ)', kieu: 'tien', batBuoc: true },
     // Vỏ chung mọi loại bình, không cọc (vo.ts, 07/12/2026).
     { ma: 'CoVo', nhan: 'Có vỏ phải thu về (vỏ chung mọi loại bình)', kieu: 'co' },
+    // Tồn chung (17/12/2026): hàng KM / quà tặng là CHÍNH sản phẩm gốc — tồn kho,
+    // xuất kho, hàng trên xe tính chung với gốc (functions/src/tonTheo.ts).
+    {
+      ma: 'TonTheo', nhan: 'Dùng chung tồn với (hàng KM / quà tặng)', kieu: 'chon',
+      luaChonDong: (tatCa, tuId) => [
+        { giaTri: '', nhan: '— Tồn riêng (sản phẩm bình thường) —' },
+        ...tatCa.filter((x) => x.id !== tuId && !x.TonTheo && x.TrangThai !== 'Inactive')
+          .sort((a, b) => String(a.Ten).localeCompare(String(b.Ten), 'vi'))
+          .map((x) => ({ giaTri: String(x.id), nhan: String(x.Ten) })),
+      ],
+      hienO: (x) => String(x.TenTonTheo ?? ''),
+    },
   ],
   macDinh: { DonVi: 'Bình', CoVo: false },
   tieuDe: (d) => String(d.Ten ?? ''),
   phu: (d) =>
-    [`${dinhDangSo(d.GiaBan as number)}đ / ${String(d.DonVi ?? '').toLowerCase()}`, d.CoVo ? 'có vỏ' : null]
+    [`${dinhDangSo(d.GiaBan as number)}đ / ${String(d.DonVi ?? '').toLowerCase()}`, d.CoVo ? 'có vỏ' : null, d.TonTheo ? `tồn chung với ${String(d.TenTonTheo ?? '')}` : null]
       .filter(Boolean)
       .join(' · '),
   kiemTra: (d, tatCa) => {
     d.ThuongHieu = chuanThuongHieu(d.ThuongHieu)
+    const goc = d.TonTheo ? tatCa.find((x) => x.id === d.TonTheo) : undefined
+    if (d.TonTheo && (!goc || goc.TonTheo)) return 'Sản phẩm gốc phải là sản phẩm bình thường (không tự dùng chung tồn với mã khác).'
+    d.TenTonTheo = goc ? String(goc.Ten ?? '') : null
     return tatCa.some((x) => String(x.Ten ?? '').toLowerCase() === String(d.Ten).toLowerCase()) ? `Đã có sản phẩm tên "${String(d.Ten)}".` : null
   },
 }

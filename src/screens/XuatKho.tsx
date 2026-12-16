@@ -11,15 +11,19 @@ import { hienNgay, ngayVN, type DonHang } from '../lib/donHang'
 import { TEN_TRANG_THAI_CHUYEN, type Chuyen } from '../lib/dieuPhoi'
 import { gioPhut, type PhieuXuat } from '../lib/xuatKho'
 import type { BanGhi } from './DanhMuc'
+import { idTon, lapBangTon } from '../../functions/src/tonTheo'
 import { FormKetThuc, KetQuaDoiSoat } from './KetThucChuyen'
 
 interface TonKho { Day: number }
 
-function FormXuat({ c, don, sanPham, ton, xong, huy }: {
+function FormXuat({ c, don, sanPham: dsSp, ton, xong, huy }: {
   c: CoId<Chuyen>; don: CoId<DonHang>[]; sanPham: CoId<BanGhi>[]; ton: Map<string, TonKho>; xong: (t: string) => void; huy: () => void
 }) {
+  // Hàng KM tồn chung (tonTheo.ts): xuất theo mã gốc — 30 Lavie + 3 KM = xuất 33 Lavie.
+  const bang = lapBangTon(dsSp.map((s) => ({ id: s.id, TonTheo: s.TonTheo })))
+  const sanPham = dsSp.filter((s) => !bang[s.id])
   const theoDon: Record<string, number> = {}
-  for (const d of don) if (c.DonIds.includes(d.id) && d.TrangThai !== 'Huy') for (const x of d.Dong) theoDon[x.SanPhamId] = (theoDon[x.SanPhamId] ?? 0) + x.SoLuong
+  for (const d of don) if (c.DonIds.includes(d.id) && d.TrangThai !== 'Huy') for (const x of d.Dong) theoDon[idTon(bang, x.SanPhamId)] = (theoDon[idTon(bang, x.SanPhamId)] ?? 0) + x.SoLuong
   const [sl, setSl] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(theoDon).map(([k, v]) => [k, String(v)])))
   const [ghiChu, setGhiChu] = useState('')
   const [loi, setLoi] = useState<string | null>(null)

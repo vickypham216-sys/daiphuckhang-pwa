@@ -18,6 +18,7 @@ import type { BanGhi } from './DanhMuc'
 import FormGiao from './GiaoHang'
 import FormThuNo from './ThuNo'
 import type { PhieuThuSo } from '../../functions/src/thuNoLogic'
+import { gopTheoTon, idTon, lapBangTon } from '../../functions/src/tonTheo'
 import type { DongGiao, ThanhToan } from '../../functions/src/giaoLogic'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import { maHoaDon, type HoaDon } from '../lib/hoaDon'
@@ -79,9 +80,11 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
   const phieuThu = usePhieuThu(c.id, dangGiao || c.TrangThai === 'VeKho' || c.TrangThai === 'HoanThanh')
 
   // Hàng còn trên xe chưa giao = xuất − đã giao (theo phiếu của chuyến này).
-  const conTrenXe: Record<string, number> = { ...(phieu?.DauChuyen?.Hang ?? {}) }
-  for (const d of phieu?.Dong ?? []) conTrenXe[d.SanPhamId] = (conTrenXe[d.SanPhamId] ?? 0) + d.SoLuong
-  for (const p of phieuGiao) for (const d of p.Dong) conTrenXe[d.SanPhamId] = (conTrenXe[d.SanPhamId] ?? 0) - d.SoLuong
+  // Hàng KM tồn chung (tonTheo.ts): tính theo mã gốc — giao KM trừ vào bình gốc trên xe.
+  const bangTon = lapBangTon(chung.sanPham.map((s) => ({ id: s.id, TonTheo: s.TonTheo })))
+  const conTrenXe: Record<string, number> = gopTheoTon(phieu?.DauChuyen?.Hang, bangTon)
+  for (const d of phieu?.Dong ?? []) conTrenXe[idTon(bangTon, d.SanPhamId)] = (conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0) + d.SoLuong
+  for (const p of phieuGiao) for (const d of p.Dong) conTrenXe[idTon(bangTon, d.SanPhamId)] = (conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0) - d.SoLuong
   const giaoTheoDon = new Map(phieuGiao.filter((p) => p.DonId).map((p) => [p.DonId!, p]))
   const taiCho = phieuGiao.filter((p) => p.TaiCho)
   const tong = phieuGiao.reduce((t, p) => ({ tm: t.tm + p.TT.TienMat, ck: t.ck + p.TT.ChuyenKhoan, no: t.no + p.TT.GhiNo }), { tm: 0, ck: 0, no: 0 })

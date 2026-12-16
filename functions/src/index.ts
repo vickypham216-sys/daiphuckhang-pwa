@@ -25,9 +25,17 @@ import { apChinhXuat, chuyenNenTuHuy, congLenXe, docDongXuat, tinhXuat, tinhXuat
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
+import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
 
 initializeApp();
+/** Bảng tồn chung (tonTheo.ts): đọc cả danh mục sản phẩm (ít dòng) trong transaction. */
+async function docBangTon(tx: Transaction): Promise<BangTon> {
+  const s = await tx.get(db().collection("SanPham"));
+  return lapBangTon(s.docs.map((d) => ({ id: d.id, TonTheo: d.data().TonTheo })));
+}
+const loiTonChung = (ten: string) => `${ten} dùng chung tồn với sản phẩm gốc — nhập / điều chỉnh / huỷ trên sản phẩm gốc.`;
+
 setGlobalOptions({ region: "asia-southeast1", maxInstances: 5 });
 
 const db = () => getFirestore();
@@ -223,6 +231,7 @@ export const nhapHang = onCall(async (req) => {
       if (!s.exists) throw new HttpsError("not-found", `Không tìm thấy sản phẩm ${dong[i].Ten}.`);
       dong[i].CoVo = s.data()?.CoVo === true;
       dong[i].Ten = String(s.data()?.Ten ?? dong[i].Ten);
+      if (s.data()?.TonTheo) throw new HttpsError("invalid-argument", loiTonChung(dong[i].Ten));
       if (!dong[i].CoVo && dong[i].VoTra > 0) throw new HttpsError("invalid-argument", `${dong[i].Ten} không có vỏ.`);
     });
     const refTon = dong.map((d) => db().collection("TonKho").doc(d.SanPhamId));
@@ -301,6 +310,7 @@ export const suaPhieuNhap = onCall(async (req) => {
         if (!s.exists) throw new HttpsError("not-found", `Không tìm thấy sản phẩm ${d.Ten}.`);
         d.CoVo = s.data()?.CoVo === true;
         d.Ten = String(s.data()?.Ten ?? d.Ten);
+        if (s.data()?.TonTheo && !((cu.Dong ?? []) as DongNhap[]).some((x) => x.SanPhamId === d.SanPhamId)) throw new HttpsError("invalid-argument", loiTonChung(d.Ten));
         if (!d.CoVo && d.VoTra > 0) throw new HttpsError("invalid-argument", `${d.Ten} không có vỏ.`);
       });
     }
@@ -345,6 +355,40 @@ export const suaPhieuNhap = onCall(async (req) => {
  * Đặt tồn đầu kỳ / điều chỉnh sau kiểm kho (Admin). Ghi vết từ số nào sang số
  * nào, ai, vì sao — không có vết thì sau này không truy được sai lệch.
  */
+/**
+ * Gộp tồn cũ của hàng tồn chung (17/12/2026): hàng KM trước đây có TonKho riêng
+ * (nhập / đặt tồn riêng). Chuyển hết số đó sang sản phẩm gốc, KM về 0 — một
+ * transaction, ghi DieuChinhTon cả hai dòng + nhật ký. Tổng hàng không đổi.
+ */
+export const gopTonChung = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "datton");
+  const spId = req.data?.SanPhamId;
+  if (typeof spId !== "string" || !spId) throw new HttpsError("invalid-argument", "Thiếu sản phẩm.");
+  return db().runTransaction(async (tx) => {
+    const bang = await docBangTon(tx);
+    const gocId = bang[spId];
+    if (!gocId) throw new HttpsError("failed-precondition", "Sản phẩm này chưa đặt \"Dùng chung tồn với\" sản phẩm gốc.");
+    const refKm = db().collection("TonKho").doc(spId), refGoc = db().collection("TonKho").doc(gocId);
+    const [km, goc, spKm, spGoc] = await Promise.all([tx.get(refKm), tx.get(refGoc),
+      tx.get(db().collection("SanPham").doc(spId)), tx.get(db().collection("SanPham").doc(gocId))]);
+    const n = Number(km.data()?.Day ?? 0);
+    if (!n) return { gop: 0 };
+    const tenKm = String(spKm.data()?.Ten ?? spId), tenGoc = String(spGoc.data()?.Ten ?? gocId);
+    const truocGoc = Number(goc.data()?.Day ?? 0);
+    const luc = FieldValue.serverTimestamp();
+    const lyDo = `Gộp tồn ${tenKm} vào ${tenGoc} (tồn chung)`;
+    tx.set(refKm, { Day: 0, CapNhat: luc }, { merge: true });
+    tx.set(refGoc, { SanPhamId: gocId, Ten: tenGoc, CoVo: spGoc.data()?.CoVo === true, Day: truocGoc + n, CapNhat: luc }, { merge: true });
+    for (const [id, ten, truoc, sau] of [[spId, tenKm, n, 0], [gocId, tenGoc, truocGoc, truocGoc + n]] as const) {
+      tx.set(db().collection("DieuChinhTon").doc(), { SanPhamId: id, Ten: ten, Truoc: { Day: truoc, VoRong: 0 }, Sau: { Day: sau, VoRong: 0 },
+        LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "TonKho", MaDoiTuong: id, TenDoiTuong: ten, MoTa: "Gộp tồn chung",
+        ThayDoi: soSanh({ Day: truoc }, { Day: sau }), LyDo: lyDo });
+    }
+    return { gop: n };
+  });
+});
+
 export const datTonKho = onCall(async (req) => {
   const nguoi = await batBuocQuyen(req, "datton");
   const spId = req.data?.SanPhamId;
@@ -372,6 +416,7 @@ export const datTonKho = onCall(async (req) => {
     const sp = await tx.get(db().collection("SanPham").doc(spId));
     if (!sp.exists) throw new HttpsError("not-found", "Không tìm thấy sản phẩm.");
     if (voRong > 0) throw new HttpsError("invalid-argument", "Vỏ rỗng giờ là số chung — điều chỉnh ở dòng \"Vỏ rỗng\".");
+    if (sp.data()?.TonTheo) throw new HttpsError("invalid-argument", loiTonChung(String(sp.data()?.Ten ?? "")));
     const refTon = db().collection("TonKho").doc(spId);
     const cu = (await tx.get(refTon)).data();
     tx.set(refTon, { SanPhamId: spId, Ten: sp.data()?.Ten ?? "", CoVo: sp.data()?.CoVo === true, Day: day, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
@@ -515,6 +560,7 @@ export const xuatHuy = onCall(async (req) => {
       // CoVo, tên lấy từ danh mục, không tin app.
       p.Dong[i].CoVo = s.data()?.CoVo === true;
       p.Dong[i].Ten = String(s.data()?.Ten ?? p.Dong[i].Ten);
+      if (s.data()?.TonTheo) throw new HttpsError("invalid-argument", loiTonChung(p.Dong[i].Ten));
       if (!p.Dong[i].CoVo) p.Dong[i].GiuVo = false;
     });
     const refTon = p.Dong.map((d) => db().collection("TonKho").doc(d.SanPhamId));
@@ -555,9 +601,14 @@ export const xuatKho = onCall(async (req) => {
 
     const donIds: string[] = cd.DonIds ?? [];
     const don = await Promise.all(donIds.map((id) => tx.get(db().collection("DonHang").doc(id))));
-    const theoDon = tongTheoSanPham(don.map((d) => d.data() as { TrangThai: string; Dong: { SanPhamId: string; SoLuong: number }[] }));
-    const sp = await Promise.all(vao.map((d) => tx.get(db().collection("SanPham").doc(d.SanPhamId))));
-    const dong: DongXuat[] = vao.map((d, i) => {
+    const bang = await docBangTon(tx);
+    // Hàng KM tồn chung → quy về mã gốc (phiếu xuất, trên xe chỉ có mã gốc).
+    const theoDon = gopTheoTon(tongTheoSanPham(don.map((d) => d.data() as { TrangThai: string; Dong: { SanPhamId: string; SoLuong: number }[] })), bang);
+    const gop: Record<string, number> = {};
+    for (const d of vao) gop[idTon(bang, d.SanPhamId)] = (gop[idTon(bang, d.SanPhamId)] ?? 0) + d.SoLuong;
+    const vaoTon = Object.entries(gop).map(([SanPhamId, SoLuong]) => ({ SanPhamId, SoLuong }));
+    const sp = await Promise.all(vaoTon.map((d) => tx.get(db().collection("SanPham").doc(d.SanPhamId))));
+    const dong: DongXuat[] = vaoTon.map((d, i) => {
       if (!sp[i].exists) throw new HttpsError("not-found", "Có sản phẩm không còn trong danh mục.");
       const x = sp[i].data()!;
       return { SanPhamId: d.SanPhamId, Ten: String(x.Ten ?? ""), DonVi: String(x.DonVi ?? ""), CoVo: x.CoVo === true, SoLuong: d.SoLuong, TheoDon: theoDon[d.SanPhamId] ?? 0 };
@@ -707,7 +758,8 @@ export const batDauGiao = onCall(async (req) => {
 
     const donIds: string[] = cd.DonIds ?? [];
     const don = await Promise.all(donIds.map((id) => tx.get(db().collection("DonHang").doc(id))));
-    const theoDon = tongTheoSanPham(don.filter((d) => d.exists).map((d) => d.data() as { TrangThai: string; Dong: { SanPhamId: string; SoLuong: number }[] }));
+    const bang = await docBangTon(tx);
+    const theoDon = gopTheoTon(tongTheoSanPham(don.filter((d) => d.exists).map((d) => d.data() as { TrangThai: string; Dong: { SanPhamId: string; SoLuong: number }[] })), bang);
     const ids = Object.keys(theoDon).filter((k) => theoDon[k] > 0);
     const refXe = db().collection("TrenXe").doc(String(cd.XeId));
     const [sp, snapTon, xe] = await Promise.all([
@@ -836,18 +888,21 @@ export const ketThucChuyen = onCall(async (req) => {
 
     const refXe = db().collection("TrenXe").doc(String(cd.XeId));
     const xe = (await tx.get(refXe)).data() ?? {};
-    const pc = soPhaiCo(xe, phieu);
+    // Tồn chung (tonTheo.ts): hàng KM trên phiếu giao / trên xe (dữ liệu cũ) / số đếm → mã gốc.
+    const bang = await docBangTon(tx);
+    const pc = soPhaiCo({ ...xe, Hang: gopTheoTon(xe.Hang, bang) }, phieu.map((p) => ({ ...p, Dong: dongTheoTon(p.Dong, bang) })));
+    const demDayTon = demDay ? gopTheoTon(demDay, bang) : null;
     for (const t of phieuThu) {
       const td = tacDongChuyen(t.data() as PhieuThuSo);
       pc.TienMat += td.TienMat;
       pc.VoRong = cong(pc.VoRong, td.VoRong);
     }
-    const dDay = demDay ?? pc.Day, dVo = demVo ? gopVo(demVo) : pc.VoRong;
+    const dDay = demDayTon ?? pc.Day, dVo = demVo ? gopVo(demVo) : pc.VoRong;
     // Phiếu xuất TỰ ĐỘNG (không ai đếm lúc lên xe): phần đếm lệch là số lên xe
     // thực khác số tự tính → chỉnh phiếu xuất + tồn kho, không tính hao hụt.
     const refPx = db().collection("PhieuXuat").doc(chuyenId);
     const px = await tx.get(refPx);
-    const tuDong = px.data()?.TuDong === true && !!demDay;
+    const tuDong = px.data()?.TuDong === true && !!demDayTon;
     const chinh: TheoSp = tuDong ? Object.fromEntries(Object.entries(chenhLech(pc.Day, dDay)).filter(([, n]) => n)) : {};
     for (const [k, n] of Object.entries(chinh)) pc.Day[k] = (pc.Day[k] ?? 0) + n;
     const clDay = chenhLech(pc.Day, dDay), clVo = chenhLech(pc.VoRong, dVo);

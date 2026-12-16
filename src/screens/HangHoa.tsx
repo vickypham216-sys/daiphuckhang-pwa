@@ -11,8 +11,9 @@ import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import { dongTon, hangDonCho, hangTrenXe, khopTinhTrang, tomTheoDonVi, type TheoSp, type TinhTrang } from '../lib/tonKho'
 import { banTrungBinh, duKienHet, giaNhapGanNhat, type PhieuGiaoSL, type PhieuNhapGV } from '../lib/hangHoa'
+import { gopTheoTon, lapBangTon } from '../../functions/src/tonTheo'
 
-interface SP { Ten: string; DonVi?: string; GiaBan?: number; CoVo?: boolean; TrangThai?: string; TaoLuc?: { toDate(): Date } }
+interface SP { TonTheo?: string | null; Ten: string; DonVi?: string; GiaBan?: number; CoVo?: boolean; TrangThai?: string; TaoLuc?: { toDate(): Date } }
 type LocTon = TinhTrang | 'saphet'
 const LOC_TON: [LocTon, string][] = [['tatca', 'Tất cả'], ['con', 'Còn hàng trong kho'], ['het', 'Hết hàng'], ['am', 'Âm kho'], ['saphet', 'Sắp hết (≤ 7 ngày)'], ['vuot', 'Đơn đặt vượt tồn']]
 const SO_NGAY_TB = 30
@@ -39,13 +40,16 @@ export default function HangHoa() {
   const { ds: nhap } = useNghe<PhieuNhapGV>(
     () => query(collection(db, xemGiaVon ? 'PhieuNhap' : 'SanPham'), ...(xemGiaVon ? [orderBy('Ngay', 'desc'), limit(300)] : [limit(1)])), [xemGiaVon])
 
-  const xe = useMemo(() => hangTrenXe(trenXe ?? [], chuyen ?? [], giao ?? []), [trenXe, chuyen, giao])
-  const cho = useMemo(() => hangDonCho(don ?? [], chuyen ?? []), [don, chuyen])
+  // Hàng KM tồn chung (tonTheo.ts): không có dòng riêng, số (cả bán TB/ngày) nằm ở dòng gốc.
+  const bang = useMemo(() => lapBangTon(spRaw ?? []), [spRaw])
+  const xe = useMemo(() => hangTrenXe(trenXe ?? [], chuyen ?? [], giao ?? [], bang), [trenXe, chuyen, giao, bang])
+  const cho = useMemo(() => hangDonCho(don ?? [], chuyen ?? [], bang), [don, chuyen, bang])
   const gv = useMemo(() => (xemGiaVon ? giaNhapGanNhat(nhap ?? []) : {}), [nhap, xemGiaVon])
-  const tb = useMemo(() => banTrungBinh((giao ?? []).filter((p) => p.Ngay < homNay), SO_NGAY_TB), [giao, homNay])
+  const tb = useMemo(() => gopTheoTon(banTrungBinh((giao ?? []).filter((p) => p.Ngay < homNay), SO_NGAY_TB), bang), [giao, homNay, bang])
   const tonMap = new Map((ton ?? []).map((t) => [t.id, t.Day ?? 0]))
 
   const tatCa = (spRaw ?? [])
+    .filter((s) => !bang[s.id])
     .filter((s) => trangThai === 'tatca' || (trangThai === 'ngung') === (s.TrangThai === 'Inactive'))
     .sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
     .map((s) => {

@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { useNgheMot } from '../lib/nghe'
 import { useQuyen } from '../lib/quyen'
+import { idTon, lapBangTon } from '../../functions/src/tonTheo'
 import { db } from '../lib/firebase'
 import { dinhDangSo, docSo } from '../lib/so'
 import type { DonHang } from '../lib/donHang'
@@ -66,11 +67,14 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     : []
 
   // ── Dòng hàng ──────────────────────────────────────────────────────
+  const bangTon = useMemo(() => lapBangTon(sanPham.map((s) => ({ id: s.id, TonTheo: s.TonTheo }))), [sanPham])
   const dongGoc: DongGiao[] = don
     ? don.Dong.map((d) => ({ SanPhamId: d.SanPhamId, Ten: d.Ten, DonVi: d.DonVi, CoVo: d.CoVo, SoLuongDon: d.SoLuong, SoLuong: d.SoLuong, GiaDon: d.DonGia, DonGia: d.DonGia }))
     : (tuDo
         ? [...new Set([...Object.keys(conTrenXe).filter((id) => conTrenXe[id] > 0), ...sanPham.filter((x) => x.TrangThai !== 'Inactive').map((x) => x.id)])]
-        : Object.keys(conTrenXe).filter((id) => conTrenXe[id] > 0))
+        : [...Object.keys(conTrenXe).filter((id) => conTrenXe[id] > 0),
+          // Hàng KM tồn chung: bán được khi bình gốc còn trên xe.
+          ...sanPham.filter((x) => x.TrangThai !== 'Inactive' && bangTon[x.id] && (conTrenXe[bangTon[x.id]] ?? 0) > 0).map((x) => x.id)])
         .map((id) => {
           const s = spTheoId.get(id)
           const gia = Number(s?.GiaBan ?? 0)
@@ -138,8 +142,12 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     setLoi(null)
     if (taiCho && !kh) return setLoi('Chưa chọn khách (hoặc nhập tên khách lẻ).')
     if (taiCho && !tuDo)
-      for (const d of dong)
-        if (d.SoLuong > (conTrenXe[d.SanPhamId] ?? 0)) return setLoi(`${d.Ten}: trên xe chỉ còn ${conTrenXe[d.SanPhamId] ?? 0}.`)
+      for (const d of dong) {
+        // Cộng mọi dòng cùng tồn (bình gốc + hàng KM của nó).
+        const can = dong.filter((x) => idTon(bangTon, x.SanPhamId) === idTon(bangTon, d.SanPhamId)).reduce((t, x) => t + x.SoLuong, 0)
+        const co = conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0
+        if (can > co) return setLoi(`${d.Ten}: trên xe chỉ còn ${co}${can !== d.SoLuong ? ' (tính chung với hàng khuyến mãi)' : ''}.`)
+      }
     const l = kiemTraPhieuGiao({
       Dong: dong, Vo: vo, TT, KhongGiao: khongGiao, taiCho,
       LyDoGiaoThieu: lyDoThieu.trim() || null, LyDoGiamGia: lyDoGiam.trim() || null,
@@ -220,7 +228,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
               <div key={d.SanPhamId} className="bang-giao-dong">
                 <span>
                   {d.Ten}
-                  <small>{taiCho ? (tuDo && (conTrenXe[d.SanPhamId] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[d.SanPhamId] ?? 0}`) : `đơn ${d.SoLuongDon}`}{x < d.SoLuongDon && !taiCho && !khongGiao ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : g > d.GiaDon && x > 0 ? (duocTangGia ? ' · TĂNG GIÁ' : ' · KHÔNG ĐƯỢC TĂNG GIÁ') : ''}</small>
+                  <small>{taiCho ? (tuDo && (conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0}`) : `đơn ${d.SoLuongDon}`}{x < d.SoLuongDon && !taiCho && !khongGiao ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : g > d.GiaDon && x > 0 ? (duocTangGia ? ' · TĂNG GIÁ' : ' · KHÔNG ĐƯỢC TĂNG GIÁ') : ''}</small>
                 </span>
                 <input inputMode="numeric" aria-label={`Giao ${d.Ten}`} placeholder="0" value={sl[d.SanPhamId] ?? ''}
                   onChange={(e) => setSl({ ...sl, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
