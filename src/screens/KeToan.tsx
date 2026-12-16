@@ -28,6 +28,7 @@ import type { DongGiao, ThanhToan } from '../../functions/src/giaoLogic'
 import { tongVo } from '../../functions/src/vo'
 import KhungLoc, { NhomLoc, ORadio } from '../components/KhungLoc'
 import { taiXlsx } from '../lib/xuatExcel'
+import { chenhNo, khoangNgay, type BanSua } from '../lib/hoaDonSua'
 
 interface PhieuGiao {
   Ngay: string; BienSo: string; SoChuyen: number; TenKhach: string; TaiCho: boolean; Dong: DongGiao[]; TT: ThanhToan; PhaiThu: number
@@ -244,6 +245,7 @@ function SoatNgay() {
           <small>Lý do: {p.LyDoGiamGia}</small>
         </div>
       ))}
+      <SuaSauChot ngay={ngay} />
       <h3>Giao thiếu / không giao ({thieu.length})</h3>
       {thieu.length === 0 && <p className="ghi-chu">Không có.</p>}
       {thieu.map((p) => (
@@ -254,6 +256,37 @@ function SoatNgay() {
         </div>
       ))}
     </section>
+  )
+}
+
+/** Hoá đơn sửa / huỷ SAU khi chuyến đã chốt (17/12/2026): tiền tài xế đã nộp giữ
+ *  nguyên, chênh lệch vào công nợ khách — dễ thành đường "xoá nợ", nên soát mỗi tối. */
+function SuaSauChot({ ngay }: { ngay: string }) {
+  const { co } = useQuyen()
+  const xem = co('baocao') || co('suahd') || co('huyhd')
+  const [tu, den] = khoangNgay(ngay)
+  const { ds, loi } = useNghe<BanSua>(() => query(collection(db, 'PhieuGiaoSua'), where('Luc', '>=', tu), where('Luc', '<', den)), [ngay])
+  if (!xem) return null
+  const sau = (ds ?? []).filter((b) => b.DaChot).sort((a, b) => (b.Luc?.toMillis() ?? 0) - (a.Luc?.toMillis() ?? 0))
+  const giamNo = sau.reduce((s, b) => s + Math.min(0, chenhNo(b)), 0)
+  return (
+    <>
+      <h3>Hoá đơn sửa / huỷ sau chốt ({sau.length}){giamNo < 0 && <> · công nợ giảm {dinhDangSo(-giamNo)}đ</>}</h3>
+      {loi && <p className="loi">{loi}</p>}
+      {sau.length === 0 && <p className="ghi-chu">Không có.</p>}
+      {sau.map((b) => {
+        const n = chenhNo(b)
+        return (
+          <div key={b.id} className="dong-soat">
+            <strong>{b.Truoc.TenKhach ?? '—'}</strong> · {b.Loai === 'Huy' ? 'HUỶ (khách trả hàng)' : 'sửa'} bởi {b.TenNguoi}
+            <small>HĐ ngày {b.Truoc.Ngay ? hienNgay(b.Truoc.Ngay) : '?'} · {b.Truoc.BienSo} C{b.Truoc.SoChuyen}
+              {b.Sau ? ` · phải thu ${dinhDangSo(b.Truoc.PhaiThu ?? 0)} → ${dinhDangSo(b.Sau.PhaiThu ?? 0)}đ` : ''}</small>
+            <small>Công nợ khách {n >= 0 ? '+' : '−'}{dinhDangSo(Math.abs(n))}đ{b.Loai === 'Huy' ? (b.TraKho ? ` · ${b.TraKho} hàng về kho` : '') : b.TraVeKho ? ' · có tick hàng về kho' : ''}</small>
+            <small>Lý do: {b.LyDo}</small>
+          </div>
+        )
+      })}
+    </>
   )
 }
 
