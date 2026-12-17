@@ -1,5 +1,6 @@
 // Màn Đơn hàng — Sales (và Admin, Điều phối) nhập đơn cho ngày giao.
 import GhiChuThem from '../components/GhiChuThem'
+import { DONG_CONG_TY } from '../lib/congTy'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { addDoc, collection, doc, setDoc, increment, onSnapshot, query, serverTimestamp, where } from 'firebase/firestore'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
@@ -718,7 +719,7 @@ function inDon(d: CoId<Don>, sp: Map<string, SPGia>, kh: BanGhi | undefined) {
   w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Phiếu đặt hàng ${thoat(d.MaDon ?? '')}</title>
 <style>body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:14px 0}
 th,td{border-bottom:1px solid #ccc;padding:6px 4px;text-align:left}td.s,th.s{text-align:right}.tong td{font-weight:700;border:0}p{margin:2px 0}.nho{color:#555;font-size:12px}</style></head><body>
-<h1>ĐẠI PHÚC KHANG — PHIẾU ĐẶT HÀNG</h1><p class="nho">${thoat(d.MaDon ?? '')} · giao ${thoat(hienNgay(d.NgayGiao))}${d.XeGan ? ' · xe ' + thoat(d.XeGan) : ''}</p>
+<p class="nho">${DONG_CONG_TY.map(thoat).join('<br>')}</p><h1 style="margin-top:10px">PHIẾU ĐẶT HÀNG</h1><p class="nho">${thoat(d.MaDon ?? '')} · giao ${thoat(hienNgay(d.NgayGiao))}${d.XeGan ? ' · xe ' + thoat(d.XeGan) : ''}</p>
 <p><b>Khách:</b> ${thoat(d.TenKhach)}${kh?.MaKH ? ' (' + thoat(kh.MaKH) + ')' : ''}</p><p><b>Điện thoại:</b> ${thoat(d.SoDienThoai ?? '')}</p><p><b>Địa chỉ:</b> ${thoat(d.DiaChi)}</p>
 ${d.GhiChuKhach ? `<p><b>Ghi chú giao:</b> ${thoat(d.GhiChuKhach)}</p>` : ''}
 <table><thead><tr><th>Mã</th><th>Tên hàng</th><th class="s">SL</th><th class="s">Đơn giá</th><th class="s">Giảm</th><th class="s">Thành tiền</th></tr></thead><tbody>

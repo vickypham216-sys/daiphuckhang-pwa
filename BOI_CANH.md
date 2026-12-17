@@ -1267,3 +1267,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Chuyến của tôi: dòng đã giao hiện PhieuGiao.GhiChuGiao (🚚, nền vàng `.ghi-chu-don`).
 - Ảnh/PDF hoá đơn (anhHoaDon.veCanvasHoaDon): thêm dòng "Giao hộ n: …" (DiemGiao) và "Ghi chú: …" (GhiChuGiao), tự xuống dòng. Ghi chú NỘI BỘ của đơn (GhiChu) KHÔNG in lên hoá đơn gửi khách.
 - Không đổi rules. Tài xế chưa sửa được ghi chú sau khi đã lưu phiếu.
+
+## Thông tin công ty trên hoá đơn (17/12/2026)
+- `src/lib/congTy.ts` (CONG_TY, DONG_CONG_TY): tên công ty, ĐC, Kho, ĐT — sửa một chỗ.
+- Ảnh/PDF hoá đơn: 4 dòng công ty ngay dưới thanh xanh, chữ 14px (nhỏ hơn phần còn lại 16–20px).
+- Cũng in ở phiếu đặt hàng (DonHang inDon) và phiếu thu/chi (noKhach inPhieu), chữ nhỏ.

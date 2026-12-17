@@ -1,6 +1,7 @@
 // Ảnh hoá đơn để gửi khách (Zalo) / lưu máy (15/12/2026). Vẽ bằng canvas —
 // không cần thư viện, chạy được trên điện thoại tài xế.
 import { dinhDangSo } from './so'
+import { DONG_CONG_TY } from './congTy'
 import { hienNgay, diemGiaoCua } from './donHang'
 import { soSanh, thanhToanHD, type HoaDon } from './hoaDon'
 
@@ -45,7 +46,7 @@ export async function veCanvasHoaDon(h: HoaDon, ma: string, chuKy: string | null
     ...diem.flatMap((d, i) => ngat(`Giao hộ ${i + 1}: ${d.Ten}${d.SoDienThoai ? ' · ' + d.SoDienThoai : ''}${d.DiaChi ? ' · ' + d.DiaChi : ''}${d.Hang ? ' · ' + d.Hang : ''}`, R - L)),
     ...(h.GhiChuGiao?.trim() ? ngat('Ghi chú: ' + h.GhiChuGiao.trim(), R - L) : []),
   ]
-  const H = 250 + dong.length * 52 + (vo ? 40 : 0) + (dongGhiChu.length ? 16 + dongGhiChu.length * 24 : 0) + tien.length * 34 + 60 + (anhKy ? 190 : 60)
+  const H = 250 + DONG_CONG_TY.length * 20 + 14 + dong.length * 52 + (vo ? 40 : 0) + (dongGhiChu.length ? 16 + dongGhiChu.length * 24 : 0) + tien.length * 34 + 60 + (anhKy ? 190 : 60)
   c.width = W * 2; c.height = H * 2
   x.scale(2, 2)
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H)
@@ -59,7 +60,11 @@ export async function veCanvasHoaDon(h: HoaDon, ma: string, chuKy: string | null
   x.fillStyle = '#0070f4'; x.fillRect(0, 0, W, 64)
   chu(TEN_CTY, L, 41, { size: 24, dam: true, mau: '#fff' })
   chu('HOÁ ĐƠN GIAO HÀNG', R, 40, { size: 16, dam: true, mau: '#fff', can: 'right' })
-  let y = 100
+  // Thông tin công ty — chữ nhỏ hơn phần còn lại (14px).
+  let y = 64 + 6
+  for (const t of DONG_CONG_TY) { y += 20; chu(t, L, y, { size: 14, mau: '#4b5563' }) }
+  y += 12; ke(y)
+  y += 36
   chu(ma, L, y, { size: 20, dam: true }); chu(`${hienNgay(h.Ngay)}${h.GioMay ? ' ' + new Date(h.GioMay).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : ''}`, R, y, { can: 'right', mau: '#4b5563' })
   y += 32; chu('Khách: ' + cat(h.TenKhach, R - L - 70), L, y, { dam: true })
   y += 26; if (h.DiaChi) chu(cat(h.DiaChi, R - L), L, y, { size: 16, mau: '#4b5563' })
