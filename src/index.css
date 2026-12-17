@@ -1596,3 +1596,8 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .fd-diem-dau { display: flex; justify-content: space-between; align-items: center; grid-column: 1 / -1; }
 .ds-diem-giao { margin: 4px 0; padding-left: 20px; display: grid; gap: 4px; }
 .ds-diem-giao small { display: block; color: var(--chu-phu); }
+/* Gửi / lưu hoá đơn: menu ảnh / PDF (17/12/2026) */
+.nut-hd { position: relative; display: inline-flex; flex-direction: column; gap: 4px; }
+.nut-hd-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 260px; display: grid; background: var(--nen, #fff); border: 1px solid var(--vien); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 4px; }
+.nut-hd-menu button { background: none; color: var(--chu); border: none; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 6px; font-weight: 500; }
+.nut-hd-menu button:hover, .nut-hd-menu button:focus { background: var(--nen-phu, #eef4ff); }
