@@ -202,6 +202,13 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
         <DsDiemGiao ds={diemGiaoCua(don!)} />
       </>}
       {!taiCho && <p className="ghi-chu">📍 {don!.DiaChi}</p>}
+      {!taiCho && (don!.GhiChuKhach || don!.GhiChu) && <p className="ghi-chu-don">📝 {[don!.GhiChuKhach, don!.GhiChu].filter(Boolean).join(' · ')}</p>}
+      {/* Ghi chú giao hàng để LÊN ĐẦU form (17/12/2026) — trước đây nằm cuối, tài xế không thấy. */}
+      <label className="ghi-chu-giao">📝 Ghi chú giao hàng
+        <textarea rows={2} maxLength={300} value={ghiChuGiao} onChange={(e) => setGhiChuGiao(e.target.value)}
+          placeholder="VD: gửi bảo vệ, khách hẹn lấy vỏ lần sau, cổng sau…" />
+      </label>
+
 
       {taiCho &&
         (kh ? (
@@ -331,11 +338,6 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
           {batBuocKy && !chuKy && <p className="ghi-chu">Khách này bắt buộc ký nhận (cài trong hồ sơ khách).</p>}
         </div>
       )}
-
-      <label className="ghi-chu-giao">Ghi chú giao hàng
-        <textarea rows={2} maxLength={300} value={ghiChuGiao} onChange={(e) => setGhiChuGiao(e.target.value)}
-          placeholder="VD: gửi bảo vệ, khách hẹn lấy vỏ lần sau, cổng sau…" />
-      </label>
 
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">

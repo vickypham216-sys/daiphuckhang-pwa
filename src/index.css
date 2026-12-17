@@ -1601,3 +1601,5 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .nut-hd-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 260px; display: grid; background: var(--nen, #fff); border: 1px solid var(--vien); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 4px; }
 .nut-hd-menu button { background: none; color: var(--chu); border: none; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 6px; font-weight: 500; }
 .nut-hd-menu button:hover, .nut-hd-menu button:focus { background: var(--nen-phu, #eef4ff); }
+/* Ghi chú đơn / ghi chú giao trên màn tài xế (17/12/2026) */
+.ghi-chu-don { color: #92400e; background: #fffbeb; border-left: 3px solid #f59e0b; padding: 4px 8px; border-radius: 4px; white-space: pre-wrap; }

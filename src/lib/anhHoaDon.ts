@@ -1,7 +1,7 @@
 // Ảnh hoá đơn để gửi khách (Zalo) / lưu máy (15/12/2026). Vẽ bằng canvas —
 // không cần thư viện, chạy được trên điện thoại tài xế.
 import { dinhDangSo } from './so'
-import { hienNgay } from './donHang'
+import { hienNgay, diemGiaoCua } from './donHang'
 import { soSanh, thanhToanHD, type HoaDon } from './hoaDon'
 
 const TEN_CTY = 'Đại Phúc Khang'
@@ -24,11 +24,29 @@ export async function veCanvasHoaDon(h: HoaDon, ma: string, chuKy: string | null
   if (h.TT.ChuyenKhoan) tien.push(['Chuyển khoản', h.TT.ChuyenKhoan])
   if (tt.ghiNo) tien.push(['Ghi nợ', tt.ghiNo, true])
   const anhKy = chuKy ? await taiAnh(chuKy).catch(() => null) : null
-  const H = 250 + dong.length * 52 + (vo ? 40 : 0) + tien.length * 34 + 60 + (anhKy ? 190 : 60)
-
   const c = document.createElement('canvas')
-  c.width = W * 2; c.height = H * 2
   const x = c.getContext('2d')!
+  // Ghi chú (17/12/2026): ghi chú tài xế lúc giao + các điểm giao hộ — xuống dòng theo bề rộng.
+  const ngat = (t: string, toiDa: number) => {
+    x.font = '16px system-ui, -apple-system, sans-serif'
+    const kq: string[] = []
+    for (const doan of t.split(/\n+/)) {
+      let u = ''
+      for (const tu of doan.split(/\s+/).filter(Boolean)) {
+        const thu = u ? u + ' ' + tu : tu
+        if (u && x.measureText(thu).width > toiDa) { kq.push(u); u = tu } else u = thu
+      }
+      if (u) kq.push(u)
+    }
+    return kq
+  }
+  const diem = diemGiaoCua(h as Parameters<typeof diemGiaoCua>[0])
+  const dongGhiChu = [
+    ...diem.flatMap((d, i) => ngat(`Giao hộ ${i + 1}: ${d.Ten}${d.SoDienThoai ? ' · ' + d.SoDienThoai : ''}${d.DiaChi ? ' · ' + d.DiaChi : ''}${d.Hang ? ' · ' + d.Hang : ''}`, R - L)),
+    ...(h.GhiChuGiao?.trim() ? ngat('Ghi chú: ' + h.GhiChuGiao.trim(), R - L) : []),
+  ]
+  const H = 250 + dong.length * 52 + (vo ? 40 : 0) + (dongGhiChu.length ? 16 + dongGhiChu.length * 24 : 0) + tien.length * 34 + 60 + (anhKy ? 190 : 60)
+  c.width = W * 2; c.height = H * 2
   x.scale(2, 2)
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H)
   const chu = (t: string, a: number, b: number, o: { size?: number; dam?: boolean; mau?: string; can?: CanvasTextAlign } = {}) => {
@@ -53,6 +71,7 @@ export async function veCanvasHoaDon(h: HoaDon, ma: string, chuKy: string | null
     y += 18; chu(d.DonVi.toLowerCase(), L, y, { size: 13, mau: '#9ca3af' })
   }
   if (vo) { y += 34; chu('Vỏ: ' + vo, L, y, { size: 16, mau: '#374151' }) }
+  if (dongGhiChu.length) { y += 16; for (const t of dongGhiChu) { y += 24; chu(t, L, y, { size: 16, mau: '#92400e' }) } }
   y += 18; ke(y); y += 6
   for (const [nhan, so, dam] of tien) { y += 34; chu(nhan, L, y, { dam }); chu(dinhDangSo(so) + 'đ', R, y, { dam, can: 'right' }) }
   y += 22; ke(y)
