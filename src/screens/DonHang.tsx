@@ -26,7 +26,7 @@ import { useQuyen } from '../lib/quyen'
 import { luaChonXe, type Chuyen } from '../lib/dieuPhoi'
 import { ganDonVaoChuyen } from '../lib/ganDon'
 import { Icon } from '../components/BieuTuong'
-import { useNghe } from '../lib/nghe'
+import { useNghe, useNgheMot } from '../lib/nghe'
 import { taiXlsx } from '../lib/xuatExcel'
 import { laLoiMatMang, taoCoMa } from '../lib/maSo'
 import { DS_PTTT, TEN_PTTT, ptttHienThi, ptttTheoDon, type PTTT, CHUA_GIAO, TEN_LOC_TRA, khopTra, type LocTra, daTraTheoDon, giaoTheoDon, gopDon, locDon, quaHan, soNgayCho, type KyDon } from '../lib/dsDon'
@@ -228,6 +228,8 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
   const laSua = !!dau && !saoChep
   // Sửa đơn ĐÃ GÁN XE (chuyến chưa xuất kho, 17/12/2026): giữ nguyên ngày, xe, chuyến.
   const suaDaGan = laSua && dau?.TrangThai === 'DaGan'
+  const chuyenDon = useNgheMot<{ TrangThai: string; BienSo: string; SoChuyen: number }>(() => (suaDaGan && dau?.ChuyenId ? doc(db, 'Chuyen', dau.ChuyenId) : null), [suaDaGan, dau?.ChuyenId])
+  const chuyenDangChay = !!chuyenDon && ['DaXuatKho', 'DangGiao'].includes(chuyenDon.TrangThai)
   // Đơn MỚI (không sửa, không chép): tiếp tục nháp đã lưu trên máy nếu có.
   const coNhap = !dau
   const [nhap] = useState(() => (coNhap ? docNhap(uid) : null))
@@ -552,7 +554,10 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
           </div>
           <div className="fd-khoi">
             <span className="fd-nhan">Ngày giao *</span>
-            {suaDaGan ? <p className="ghi-chu">{hienNgay(ngay)} · đã gán xe {dau?.XeGan ?? ''} — đổi ngày / xe ở Điều phối (bỏ khỏi chuyến).</p> : <>
+            {suaDaGan ? <>
+              <p className="ghi-chu">{hienNgay(ngay)} · đã gán xe {dau?.XeGan ?? ''} — đổi ngày / xe ở Điều phối (bỏ khỏi chuyến).</p>
+              {chuyenDangChay && <p className="canh-bao">Chuyến đang giao: tài xế thấy số mới khi máy có mạng. Tăng số thì kiểm hàng trên xe còn đủ; số lên xe thực được chỉnh theo số kho đếm lúc chốt chuyến.</p>}
+            </> : <>
             <div className="dai-chip">
               {ngayNhanh.map(([n, t]) => (
                 <button key={n} type="button" className={ngay === n ? 'chip dang-chon' : 'chip'} onClick={() => setNgay(n)}>{t}</button>
@@ -764,13 +769,14 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
         <dt>Khách đã trả</dt><dd className={daTra != null && daTra !== canTra ? 'so-am' : ''}>{dinhDangSo(daTra ?? 0)}</dd>
       </dl>
       <div className="ctd-nut">
+        {sua && <button className="ctd-sua chi-dien-thoai" onClick={sua}>Sửa đơn</button>}
         <div>
           {huy && <button className="nut-vien nut-nguy-vien" onClick={huy}>Huỷ đơn</button>}
           {saoChep && <button className="nut-vien" onClick={saoChep}>Sao chép</button>}
           <button className="nut-vien" onClick={xuat}>Xuất file</button>
         </div>
         <div>
-          {sua && <button onClick={sua}>Sửa đơn</button>}
+          {sua && <button className="chi-may-tinh-flex" onClick={sua}>Sửa đơn</button>}
           <button className="nut-vien" onClick={() => inDon(d, sp, kh)}>In</button>
         </div>
       </div>
@@ -899,6 +905,9 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const tuPhieu = tu < '2000' ? '2000-01-01' : tu
   const { ds: chuyenLKH } = useNghe<{ TrangThai: string }>(() => query(collection(db, 'Chuyen'), where('TrangThai', '==', 'LapKeHoach')), [])
   const lapKH = useMemo(() => new Set((chuyenLKH ?? []).map((c) => c.id)), [chuyenLKH])
+  // Chuyến đang chạy (17/12/2026): đơn chưa giao trong chuyến này vẫn sửa được.
+  const { ds: chuyenChay } = useNghe<{ TrangThai: string }>(() => query(collection(db, 'Chuyen'), where('TrangThai', 'in', ['DaXuatKho', 'DangGiao'])), [])
+  const dangChay = useMemo(() => new Set((chuyenChay ?? []).map((c) => c.id)), [chuyenChay])
   const { ds: phieu } = useNghe<{ DonId?: string | null; KhongGiao?: boolean; TT: { TienMat: number; ChuyenKhoan: number; GhiNo?: number }; Dong: { SanPhamId: string; SoLuong: number }[] }>(
     () => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tuPhieu)), [tuPhieu])
   const daTra = useMemo(() => daTraTheoDon(phieu ?? []), [phieu])
@@ -996,7 +1005,8 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const coPhieu = new Set((phieu ?? []).map((p) => p.DonId).filter(Boolean))
   // Đơn đã gán xe mà chuyến chưa xuất kho: vẫn sửa / huỷ được (17/12/2026).
   const chuaXuat = (d: CoId<Don>) => d.TrangThai === 'DaGan' && !!d.ChuyenId && lapKH.has(d.ChuyenId)
-  const suaDuoc = (d: CoId<Don>) => coSua && (d.TrangThai === 'Moi' || chuaXuat(d))
+  const chuaGiaoTrenXe = (d: CoId<Don>) => d.TrangThai === 'DaGan' && !!d.ChuyenId && dangChay.has(d.ChuyenId) && !coPhieu.has(d.id)
+  const suaDuoc = (d: CoId<Don>) => coSua && (d.TrangThai === 'Moi' || chuaXuat(d) || chuaGiaoTrenXe(d))
   const ketXe = (d: CoId<Don>) => d.TrangThai === 'DaGan' && d.NgayGiao < homNay && !coPhieu.has(d.id)
   const huyDuoc = (d: CoId<Don>) => ((d.TrangThai === 'Moi' || chuaXuat(d)) && coHuy) || (laAdmin && ketXe(d))
   const dangChon = hien.filter((d) => chon.has(d.id) && huyDuoc(d))

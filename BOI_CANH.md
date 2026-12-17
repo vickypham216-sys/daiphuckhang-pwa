@@ -1204,3 +1204,11 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Form đơn: bỏ khung "Đơn gần nhất … ↻ Lặp lại đơn này" (và truy vấn đơn cũ của khách). Nút "Sao chép" ở chi tiết đơn giữ nguyên.
 - Trường mới `DonHang.NgayTao` (YYYY-MM-DD): ô "Ngày tạo đơn" trong form (mặc định hôm nay; tối đa hôm nay, lùi tối đa LUI_NGAY_TOI_DA ngày), sửa được khi sửa đơn. Không được sau ngày giao (app + rules `donNoiDung`).
 - `TaoLuc` (giờ nhập thật) KHÔNG đổi — giữ dấu vết. Hiện "Thời gian tạo" = NgayTao, kèm "(nhập lúc …)" nếu khác ngày nhập. Đơn cũ không có NgayTao: dùng ngày của TaoLuc. "Số ngày chờ" tính theo ngày tạo này.
+
+## 17/12/2026 — Sửa đơn hàng khi chuyến đang giao
+
+- Trước đây "Sửa đơn" chỉ hiện với đơn Mới hoặc đơn đã gán vào chuyến còn Lập kế hoạch. Đơn của chuyến đã xuất kho / đang giao (vd DH000030) không sửa được.
+- Nay: đơn **Đã gán** thuộc chuyến **DaXuatKho / DangGiao** mà **chưa có phiếu giao** sửa được (quyền `suadon`), giữ nguyên chuyến, xe, ngày giao. Tài xế thấy số mới khi máy có mạng; số lên xe thực vẫn chỉnh theo số kho đếm lúc chốt chuyến. Form sửa hiện cảnh báo.
+- Huỷ đơn qua đường này vẫn chỉ khi chuyến còn Lập kế hoạch (chuyến đang chạy: Admin dùng đường huỷ đơn kẹt như cũ). Đơn đã giao → dùng Sửa hoá đơn.
+- Điện thoại: nút "Sửa đơn" nằm đầu, rộng hết hàng trong chi tiết đơn (trước bị đẩy khỏi màn hình).
+- Luật `DonHang` update sắp lại: kiểm trạng thái (rẻ) trước khi kiểm quyền (đọc hồ sơ) để không vượt 1000 biểu thức; `suaDonDaGan` tách `suaDonDaGanChuyen` để chỉ `get` chuyến một lần.
