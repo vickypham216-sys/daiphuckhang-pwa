@@ -1585,3 +1585,11 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .pq-nhom-dau label.pq-o { display: flex; flex-direction: row; align-items: center; margin: 0; gap: 10px; }
 .pq-nhom-dau label.pq-o input { margin-top: 0; }
 .pq-cot label.pq-o { display: flex; flex-direction: row; margin: 0; }
+/* Giao hộ (17/12/2026) */
+.fd-giaoho { margin-top: 8px; display: grid; gap: 8px; }
+.fd-giaoho label.fd-giaoho-bat { display: flex; flex-direction: row; gap: 8px; align-items: center; cursor: pointer; margin: 0; }
+.fd-giaoho-bat input { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+.fd-giaoho-bat small { color: var(--chu-phu); }
+.fd-giaoho-o { display: grid; gap: 8px; padding: 10px; border: 1px dashed var(--vien); border-radius: 8px; }
+@media (min-width: 700px) { .fd-giaoho-o { grid-template-columns: 1fr 1fr; } .fd-giaoho-dc, .fd-giaoho-o .ghi-chu { grid-column: 1 / -1; } }
+.giao-ho { color: #b45309; }
