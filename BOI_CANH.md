@@ -1212,3 +1212,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Huỷ đơn qua đường này vẫn chỉ khi chuyến còn Lập kế hoạch (chuyến đang chạy: Admin dùng đường huỷ đơn kẹt như cũ). Đơn đã giao → dùng Sửa hoá đơn.
 - Điện thoại: nút "Sửa đơn" nằm đầu, rộng hết hàng trong chi tiết đơn (trước bị đẩy khỏi màn hình).
 - Luật `DonHang` update sắp lại: kiểm trạng thái (rẻ) trước khi kiểm quyền (đọc hồ sơ) để không vượt 1000 biểu thức; `suaDonDaGan` tách `suaDonDaGanChuyen` để chỉ `get` chuyến một lần.
+
+## 17/12/2026 — Nhập hàng kiểu KiotViet (chọn mặt hàng)
+
+- Form nhập hàng không còn liệt kê hết sản phẩm. Ô "Tìm hàng hoá theo mã hoặc tên" (không dấu cũng được, Enter = thêm dòng đầu) + chip thương hiệu để duyệt; bấm để thêm vào bảng. Bảng chỉ có mặt hàng đã chọn: STT, Mã hàng, Tên, ĐVT, Số lượng, Đơn giá, Vỏ trả NCC, Thành tiền, ✕ bỏ.
+- Bảng trống: gợi ý "Hay nhập từ NCC này" (mặt hàng có trong phiếu 30 ngày gần đây của NCC đang chọn).
+- Cột phải (máy tính): NCC, ngày nhập, tổng tiền hàng, trả NCC (Admin), cần trả NCC, ghi chú, Huỷ / Hoàn thành. Điện thoại: xếp dưới bảng, mỗi dòng hàng thành thẻ.
+- Sửa phiếu: mở sẵn các dòng của phiếu cũ. Logic lưu (nhapHang / suaPhieuNhap), bước "Kiểm lại trước khi lưu" giữ nguyên. Chưa làm: nhập từ Excel, giảm giá phiếu, lưu tạm.

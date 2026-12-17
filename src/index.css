@@ -1523,3 +1523,49 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .viec-chan { border-color: #f04438; background: #fef3f2; }
 .viec-chan strong, .viec-chan > span:nth-child(2) { color: #b42318; }
 .ctd-nut > .ctd-sua { width: 100%; order: -1; }
+/* Nhập hàng kiểu KiotViet (17/12/2026): bảng chỉ mặt hàng đã chọn + cột phải */
+.nhap-kv { display: grid; gap: 14px; }
+@media (min-width: 1000px) { .nhap-kv { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .nhap-kv-phai { position: sticky; top: 12px; border-left: 1px solid var(--vien); padding-left: 14px; } }
+.nhap-kv-trai, .nhap-kv-phai { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.nhap-kv-dau { display: grid; gap: 8px; }
+@media (min-width: 700px) { .nhap-kv-dau h2 { margin: 0; } }
+.nhap-kv-tim { position: relative; }
+.nhap-kv-tim input { width: 100%; }
+.nhap-kv-ds { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); background: var(--nen, #fff); border: 1px solid var(--vien); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 320px; overflow-y: auto; padding: 4px; }
+.nhap-kv-ds button { display: grid; width: 100%; text-align: left; background: none; color: var(--chu); border: none; border-radius: 6px; padding: 8px 10px; min-height: 44px; font-weight: 400; }
+.nhap-kv-ds button:hover, .nhap-kv-ds button:focus { background: var(--nen-phu, #eef4ff); }
+.nhap-kv-ds small { color: var(--chu-phu); }
+.nhap-kv-th .chip small { opacity: .7; margin-left: 2px; }
+@media (min-width: 900px) { .nhap-kv-th { flex-wrap: wrap; overflow: visible; } }
+.nhap-kv-bang { border: 1px solid var(--vien); border-radius: 8px; overflow: hidden; }
+.nhap-kv-hang { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; padding: 10px; border-top: 1px solid var(--vien); align-items: center; }
+.nhap-kv-hang:first-child { border-top: none; }
+.nhap-kv-tieude { display: none; }
+.nk-stt, .nk-dvt, .nk-ma { display: none; }
+.nk-ten { font-weight: 600; grid-column: 1; }
+.nhap-kv-hang .nhap-bo { grid-column: 2; grid-row: 1; }
+.nk-o { display: grid; gap: 2px; font-size: .8rem; color: var(--chu-phu); }
+.nk-o input { padding: 10px 6px; text-align: right; min-width: 0; min-height: 44px; }
+.nk-tien { text-align: right; font-weight: 600; }
+@media (max-width: 699px) {
+  .nhap-kv-hang { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  .nk-ten { grid-column: 1 / 4; }
+  .nhap-kv-hang .nhap-bo { grid-column: 4; }
+  .nk-tien { grid-column: 1 / -1; }
+  .nk-tien::before { content: 'Thành tiền: '; font-weight: 400; color: var(--chu-phu); }
+}
+@media (min-width: 700px) {
+  .nhap-kv-hang { grid-template-columns: 36px 90px minmax(0, 1fr) 60px 80px 100px 80px 100px 32px; }
+  .nhap-kv-tieude { display: grid; background: var(--nen-phu, #eaf2fd); font-weight: 600; font-size: .85rem; }
+  .nhap-kv-tieude span:nth-child(n+5):nth-child(-n+8) { text-align: right; }
+  .nk-stt, .nk-dvt, .nk-ma { display: block; color: var(--chu-phu); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; }
+  .nk-ten, .nhap-kv-hang .nhap-bo { grid-column: auto; grid-row: auto; }
+  .nk-o small { display: none; }
+}
+.nhap-kv-trong { padding: 28px 12px; text-align: center; display: grid; gap: 6px; justify-items: center; }
+.nhap-goi-y { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.nhap-goi-y button { background: var(--nen-phu, #f1f5f9); color: var(--chu); border: 1px solid var(--vien); padding: 8px 10px; border-radius: 8px; font-weight: 500; min-height: 40px; }
+.nhap-bo { background: none; border: none; color: var(--chu-phu); padding: 4px 6px; min-height: 0; font-size: .9rem; }
+.nhap-kv-dong { display: flex; justify-content: space-between; gap: 8px; }
+.nhap-kv-can strong { color: var(--chinh); font-size: 1.1rem; }
+.nhap-kv-phai .hang-nut button { flex: 1; }
