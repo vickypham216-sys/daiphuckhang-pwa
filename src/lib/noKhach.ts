@@ -1,6 +1,7 @@
 // Dữ liệu nợ của MỘT khách — dùng chung cho màn chi tiết khách và form thu nợ
 // (chọn hoá đơn để thu, 10/12/2026). Kèm in phiếu thu / chi.
 import { useEffect, useMemo, useState } from 'react'
+import { DONG_CONG_TY } from './congTy'
 import { collection, doc, documentId, getDocs, query, where, type Timestamp } from 'firebase/firestore'
 import { db } from './firebase'
 import { useNghe, useNgheMot } from './nghe'
@@ -41,7 +42,7 @@ export function inPhieu(p: Phieu, kh: BanGhi) {
 <style>@page{size:A5 landscape;margin:12mm}body{font:14px/1.6 system-ui,sans-serif;margin:24px;color:#111}.dau{display:flex;justify-content:space-between}
 h1{text-align:center;font-size:22px;margin:14px 0 0}.ngay{text-align:center;margin:0 0 14px;color:#333}p{margin:3px 0}.nho{color:#555;font-size:12px}
 table{border-collapse:collapse;margin:6px 0 4px}td{padding:2px 14px 2px 0}td.s{text-align:right}.ky{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:26px}.ky small{display:block;color:#555}</style></head><body>
-<div class="dau"><div><b>ĐẠI PHÚC KHANG</b></div><div>Số: <b>${thoat(p.ma)}</b></div></div>
+<div class="dau"><div class="nho">${DONG_CONG_TY.map((t, i) => i ? thoat(t) : '<b style="color:#111;font-size:13px">' + thoat(t) + '</b>').join('<br>')}</div><div>Số: <b>${thoat(p.ma)}</b></div></div>
 <h1>${ten}</h1><p class="ngay">Ngày ${d} tháng ${m} năm ${y}</p>
 <p>${p.loai === 'thu' ? 'Họ tên người nộp tiền' : 'Họ tên người nhận tiền'}: <b>${thoat(kh.Ten)}</b>${kh.MaKH ? ' (' + thoat(kh.MaKH) + ')' : ''}</p>
 <p>Địa chỉ: ${thoat(kh.DiaChi)}${kh.SoDienThoai ? ' · ĐT: ' + thoat(kh.SoDienThoai) : ''}</p>
