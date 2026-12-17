@@ -64,7 +64,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
   const [nccId, setNccId] = useState(phieu?.NCCId ?? (ncc.length === 1 ? ncc[0].id : ''))
   const [ngay, setNgay] = useState(phieu?.Ngay ?? ngayVN())
   const [sl, setSl] = useState<Record<string, string>>(() => theoSp((d) => String(d.SoLuong)))
-  // Chọn thương hiệu (15/12/2026): chỉ hiện sản phẩm của thương hiệu đó; dòng đã nhập số vẫn hiện.
+  // Chọn mặt hàng (17/12/2026, Vicky): bảng chỉ có mặt hàng đã chọn, không liệt kê hết.
+  // Thêm bằng ô tìm / lọc thương hiệu / gợi ý "hay nhập từ NCC này".
+  const [chon, setChon] = useState<string[]>(() => (phieu?.Dong ?? []).map((d) => d.SanPhamId))
+  const [tim, setTim] = useState('')
   const [thChon, setThChon] = useState('')
   const thSp = useMemo(() => thuongHieuTheoSp(sanPham), [sanPham])
   const dsTh = useMemo(() => dsThuongHieu(thSp), [thSp])
@@ -82,7 +85,9 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
   // Bước xác nhận: xem tóm tắt trước khi ghi vào kho.
   const [xem, setXem] = useState(false)
 
-  const dong = sanPham
+  const dong = chon
+    .map((id) => sanPham.find((s) => s.id === id))
+    .filter((s): s is CoId<BanGhi> => !!s)
     .map((s) => {
       const SoLuong = soVao(sl[s.id] ?? '')
       const coVo = s.CoVo === true
@@ -124,6 +129,24 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
   }
 
   const tong = dong.reduce((s, d) => s + d.SoLuong * (d.DonGia ?? 0), 0)
+
+  const conLai = useMemo(() => [...sanPham].filter((s) => !chon.includes(s.id))
+    .sort((a, b) => dsTh.indexOf(thSp.get(a.id)?.ten ?? '') - dsTh.indexOf(thSp.get(b.id)?.ten ?? '') || String(a.Ten).localeCompare(String(b.Ten), 'vi')),
+  [sanPham, chon, dsTh, thSp])
+  const boDau = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+  const khopTim = (s: CoId<BanGhi>) => !tim.trim() || boDau(String(s.Ten) + ' ' + (thSp.get(s.id)?.ten ?? '')).includes(boDau(tim.trim()))
+  // Gợi ý: mặt hàng hay nhập từ NCC đang chọn (theo phiếu 30 ngày gần đây), nhiều lần trước.
+  const hayNhap = useMemo(() => {
+    const dem = new Map<string, number>()
+    for (const p of phieuGan) if (p.NCCId === nccId) for (const d of p.Dong) dem.set(d.SanPhamId, (dem.get(d.SanPhamId) ?? 0) + 1)
+    return conLai.filter((s) => dem.has(s.id)).sort((a, b) => (dem.get(b.id) ?? 0) - (dem.get(a.id) ?? 0)).slice(0, 8)
+  }, [phieuGan, nccId, conLai])
+  function them(id: string) { setChon((c) => c.includes(id) ? c : [...c, id]); setTim('') }
+  function bo(id: string) {
+    setChon((c) => c.filter((x) => x !== id))
+    const xoa = (o: Record<string, string>) => { const n = { ...o }; delete n[id]; return n }
+    setSl(xoa); setGia(xoa); setVo(xoa)
+  }
 
   if (xem) {
     const { dong: tt, vo } = tomTatNhap(dong, new Map([...ton].map(([k, t]) => [k, t.Day ?? 0])), voKho, phieuGan, phieu)
@@ -177,78 +200,114 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
     )
   }
 
+  const goiY = conLai.filter((s) => (!thChon || thSp.get(s.id)?.ten === thChon) && khopTim(s))
+  const ma = (s: CoId<BanGhi>) => (s.MaHang ? String(s.MaHang) : '')
   return (
-    <section className="the the-rong">
-      <h2>{phieu ? `Sửa phiếu nhập ${hienNgay(phieu.Ngay)} · ${phieu.TenNCC}` : 'Nhập hàng'}</h2>
-      <label>
-        Nhà cung cấp *
-        <select value={nccId} onChange={(e) => setNccId(e.target.value)}>
-          <option value="">— Chọn —</option>
-          {ncc.map((n) => <option key={n.id} value={n.id}>{String(n.Ten)}</option>)}
-        </select>
-      </label>
-      {ncc.length === 0 && <p className="ghi-chu">Chưa có nhà cung cấp. Admin thêm ở Danh mục → Nhà cung cấp.</p>}
-      <label>
-        Ngày nhập
-        <input type="date" value={ngay} max={ngayVN()} onChange={(e) => setNgay(e.target.value)} />
-      </label>
-      {dsTh.length > 1 && (
-        <div className="nhap-th">
-          <span className="nhap-th-nhan">Thương hiệu</span>
-          <div className="dai-chip" role="group" aria-label="Chọn thương hiệu">
-            {['', ...dsTh].map((t) => {
-              const dem = sanPham.filter((s) => !t || thSp.get(s.id)?.ten === t).length
-              const daNhap = sanPham.some((s) => (!t || thSp.get(s.id)?.ten === t) && soVao(sl[s.id] ?? '') > 0)
-              return (
-                <button key={t || 'tatca'} type="button" className={'chip' + (thChon === t ? ' dang-chon' : '')} aria-pressed={thChon === t} onClick={() => setThChon(t)}>
-                  {t || 'Tất cả'} <small>{dem}</small>{daNhap && t ? ' •' : ''}
-                </button>
-              )
-            })}
+    <section className="the the-rong nhap-kv">
+      <div className="nhap-kv-trai">
+        <div className="nhap-kv-dau">
+          {phieu && <h2>{`Sửa phiếu nhập ${hienNgay(phieu.Ngay)} · ${phieu.TenNCC}`}</h2>}
+          <div className="nhap-kv-tim">
+            <input type="search" placeholder="🔍 Tìm hàng hoá theo mã hoặc tên" aria-label="Tìm mặt hàng để thêm" value={tim}
+              onChange={(e) => setTim(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && tim.trim() && goiY.length > 0) { e.preventDefault(); them(goiY[0].id) } }} />
+            {(tim.trim() || thChon) && (
+              <div className="nhap-kv-ds" role="listbox">
+                {goiY.map((s) => (
+                  <button key={s.id} type="button" role="option" aria-selected={false} onClick={() => them(s.id)}>
+                    <strong>{String(s.Ten)}</strong>
+                    <small>{[ma(s), String(s.DonVi ?? '').toLowerCase(), s.CoVo ? 'có vỏ' : '', `tồn ${dinhDangSo(ton.get(s.id)?.Day ?? 0)}`].filter(Boolean).join(' · ')}</small>
+                  </button>
+                ))}
+                {goiY.length === 0 && <p className="ghi-chu">Không còn mặt hàng nào khớp.</p>}
+              </div>
+            )}
           </div>
         </div>
-      )}
-      <div className="bang-nhap">
-        <div className="bang-nhap-dau"><span>Sản phẩm</span><span>Số nhập</span><span>Giá nhập</span><span>Vỏ trả NCC</span></div>
-        {[...sanPham]
-          .filter((s) => !thChon || thSp.get(s.id)?.ten === thChon || soVao(sl[s.id] ?? '') > 0)
-          .sort((a, b) => (thChon ? 0 : dsTh.indexOf(thSp.get(a.id)?.ten ?? '') - dsTh.indexOf(thSp.get(b.id)?.ten ?? '')))
-          .map((s, i, arr) => [
-          !thChon && dsTh.length > 1 && thSp.get(s.id)?.ten !== thSp.get(arr[i - 1]?.id ?? '')?.ten
-            ? <div key={'th-' + s.id} className="bang-nhap-nhom">{thSp.get(s.id)?.ten}</div> : null,
-          <div key={s.id} className={'bang-nhap-dong' + (thChon && thSp.get(s.id)?.ten !== thChon ? ' khac-th' : '')}>
-            <span>{String(s.Ten)}<small>{String(s.DonVi ?? '').toLowerCase()}{s.CoVo ? ' · có vỏ' : ''}</small></span>
-            <input inputMode="numeric" aria-label={`Số nhập ${String(s.Ten)}`} placeholder="0" value={sl[s.id] ?? ''}
-              onChange={(e) => setSl({ ...sl, [s.id]: e.target.value.replace(/\D/g, '') })} />
-            <input inputMode="numeric" aria-label={`Giá nhập ${String(s.Ten)}`} placeholder="—" value={gia[s.id] ? dinhDangSo(soVao(gia[s.id])) : ''}
-              onChange={(e) => setGia({ ...gia, [s.id]: e.target.value.replace(/\D/g, '') })} />
-            {s.CoVo ? (
-              <input inputMode="numeric" aria-label={`Vỏ trả ${String(s.Ten)}`}
-                value={vo[s.id] ?? (sl[s.id] ?? '')}
-                onChange={(e) => setVo({ ...vo, [s.id]: e.target.value.replace(/\D/g, '') })} />
-            ) : <span className="ghi-chu">—</span>}
-          </div>,
-        ])}
+        {dsTh.length > 1 && (
+          <div className="dai-chip nhap-kv-th" role="group" aria-label="Lọc thương hiệu">
+            {dsTh.map((t) => (
+              <button key={t} type="button" className={'chip' + (thChon === t ? ' dang-chon' : '')} aria-pressed={thChon === t}
+                onClick={() => setThChon(thChon === t ? '' : t)}>
+                {t} <small>{sanPham.filter((s) => thSp.get(s.id)?.ten === t && !chon.includes(s.id)).length}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="nhap-kv-bang">
+          <div className="nhap-kv-hang nhap-kv-tieude">
+            <span>STT</span><span>Mã hàng</span><span>Tên hàng</span><span>ĐVT</span><span>Số lượng</span><span>Đơn giá</span><span>Vỏ trả NCC</span><span>Thành tiền</span><span />
+          </div>
+          {chon.map((id) => sanPham.find((s) => s.id === id)).filter((s): s is CoId<BanGhi> => !!s).map((s, i) => {
+            const so = soVao(sl[s.id] ?? ''); const g = gia[s.id] ? soVao(gia[s.id]) : 0
+            return (
+              <div key={s.id} className="nhap-kv-hang">
+                <span className="nk-stt">{i + 1}</span>
+                <span className="nk-ma">{ma(s) || '—'}</span>
+                <span className="nk-ten">{String(s.Ten)}</span>
+                <span className="nk-dvt">{String(s.DonVi ?? '').toLowerCase()}</span>
+                <label className="nk-o"><small>SL</small><input inputMode="numeric" aria-label={`Số nhập ${String(s.Ten)}`} placeholder="0" value={sl[s.id] ?? ''}
+                  onChange={(e) => setSl({ ...sl, [s.id]: e.target.value.replace(/\D/g, '') })} /></label>
+                <label className="nk-o"><small>Đơn giá</small><input inputMode="numeric" aria-label={`Giá nhập ${String(s.Ten)}`} placeholder="—" value={gia[s.id] ? dinhDangSo(soVao(gia[s.id])) : ''}
+                  onChange={(e) => setGia({ ...gia, [s.id]: e.target.value.replace(/\D/g, '') })} /></label>
+                {s.CoVo ? (
+                  <label className="nk-o"><small>Vỏ trả</small><input inputMode="numeric" aria-label={`Vỏ trả ${String(s.Ten)}`}
+                    value={vo[s.id] ?? (sl[s.id] ?? '')}
+                    onChange={(e) => setVo({ ...vo, [s.id]: e.target.value.replace(/\D/g, '') })} /></label>
+                ) : <span className="nk-o ghi-chu">—</span>}
+                <span className="nk-tien">{so * g > 0 ? dinhDangSo(so * g) : '—'}</span>
+                <button type="button" className="nhap-bo" aria-label={`Bỏ ${String(s.Ten)}`} onClick={() => bo(s.id)}>✕</button>
+              </div>
+            )
+          })}
+          {chon.length === 0 && (
+            <div className="nhap-kv-trong">
+              <p><strong>Chưa có mặt hàng nào</strong></p>
+              <p className="ghi-chu">Gõ tên / mã hàng ở ô tìm, hoặc bấm thương hiệu để chọn.</p>
+              {hayNhap.length > 0 && (
+                <div className="nhap-goi-y">
+                  <span className="ghi-chu">Hay nhập từ NCC này:</span>
+                  {hayNhap.map((s) => <button key={s.id} type="button" onClick={() => them(s.id)}>+ {String(s.Ten)}</button>)}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <p className="ghi-chu">Vỏ rỗng trong kho: <strong>{dinhDangSo(voKho)}</strong> (vỏ chung mọi loại bình). Vỏ trả NCC tự điền bằng số nhập (đổi 1-1). Trả ít hơn → công ty nợ NCC thêm vỏ; trả nhiều hơn → bớt nợ vỏ.</p>
       </div>
-      <p className="ghi-chu">Vỏ rỗng trong kho: <strong>{dinhDangSo(voKho)}</strong> (vỏ chung mọi loại bình). Vỏ trả NCC tự điền bằng số nhập (đổi 1-1). Trả ít hơn → công ty nợ NCC thêm vỏ; trả nhiều hơn → bớt nợ vỏ.</p>
-      {tong > 0 && <p>Tổng tiền hàng: <strong>{dinhDangSo(tong)}đ</strong></p>}
-      {laAdmin && (
-        <fieldset className="tra-ncc">
-          <legend>Đã trả NCC lúc nhập <small className="ghi-chu">(bỏ trống = ghi nợ; trả sau ở Công nợ NCC)</small></legend>
-          <label>Tiền mặt (két)<input inputMode="numeric" aria-label="Trả NCC tiền mặt" placeholder="0" value={traTM ? dinhDangSo(soVao(traTM)) : ''} onChange={(e) => setTraTM(e.target.value.replace(/\D/g, ''))} /></label>
-          <label>Chuyển khoản<input inputMode="numeric" aria-label="Trả NCC chuyển khoản" placeholder="0" value={traCK ? dinhDangSo(soVao(traCK)) : ''} onChange={(e) => setTraCK(e.target.value.replace(/\D/g, ''))} /></label>
-          {tong > 0 && <button type="button" className="nut-lien" onClick={() => { setTraTM(String(tong)); setTraCK('') }}>Trả đủ {dinhDangSo(tong)}đ tiền mặt</button>}
-        </fieldset>
-      )}
-      <label>Ghi chú<textarea rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>
-      {phieu && (
-        <label>Lý do sửa *<input value={lyDo} placeholder="VD: nhập nhầm số lượng, thực tế 80 bình" onChange={(e) => setLyDo(e.target.value)} /></label>
-      )}
-      {loi && <p className="loi" role="alert">{loi}</p>}
-      <div className="hang-nut">
-        <button onClick={gui} disabled={ban}>{phieu ? 'Xem lại phiếu đã sửa ›' : 'Xem lại & lưu ›'}</button>
-        <button className="nut-vien" onClick={huy} disabled={ban}>{phieu ? 'Thôi, không sửa' : 'Huỷ'}</button>
-      </div>
+      <aside className="nhap-kv-phai">
+        <label>
+          Nhà cung cấp *
+          <select value={nccId} onChange={(e) => setNccId(e.target.value)}>
+            <option value="">— Chọn —</option>
+            {ncc.map((n) => <option key={n.id} value={n.id}>{String(n.Ten)}</option>)}
+          </select>
+        </label>
+        {ncc.length === 0 && <p className="ghi-chu">Chưa có nhà cung cấp. Admin thêm ở Danh mục → Nhà cung cấp.</p>}
+        <label>
+          Ngày nhập
+          <input type="date" value={ngay} max={ngayVN()} onChange={(e) => setNgay(e.target.value)} />
+        </label>
+        <div className="nhap-kv-dong"><span>Tổng tiền hàng <small>({dong.length})</small></span><strong>{dinhDangSo(tong)}</strong></div>
+        {laAdmin && (
+          <fieldset className="tra-ncc">
+            <legend>Đã trả NCC lúc nhập <small className="ghi-chu">(bỏ trống = ghi nợ)</small></legend>
+            <label>Tiền mặt (két)<input inputMode="numeric" aria-label="Trả NCC tiền mặt" placeholder="0" value={traTM ? dinhDangSo(soVao(traTM)) : ''} onChange={(e) => setTraTM(e.target.value.replace(/\D/g, ''))} /></label>
+            <label>Chuyển khoản<input inputMode="numeric" aria-label="Trả NCC chuyển khoản" placeholder="0" value={traCK ? dinhDangSo(soVao(traCK)) : ''} onChange={(e) => setTraCK(e.target.value.replace(/\D/g, ''))} /></label>
+            {tong > 0 && <button type="button" className="nut-lien" onClick={() => { setTraTM(String(tong)); setTraCK('') }}>Trả đủ {dinhDangSo(tong)}đ tiền mặt</button>}
+          </fieldset>
+        )}
+        <div className="nhap-kv-dong nhap-kv-can"><span>Cần trả nhà cung cấp</span><strong>{dinhDangSo(Math.max(0, tong - daTra))}</strong></div>
+        <label>Ghi chú<textarea rows={2} value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>
+        {phieu && (
+          <label>Lý do sửa *<input value={lyDo} placeholder="VD: nhập nhầm số lượng, thực tế 80 bình" onChange={(e) => setLyDo(e.target.value)} /></label>
+        )}
+        {loi && <p className="loi" role="alert">{loi}</p>}
+        <div className="hang-nut">
+          <button className="nut-vien" onClick={huy} disabled={ban}>{phieu ? 'Thôi, không sửa' : 'Huỷ'}</button>
+          <button onClick={gui} disabled={ban}>{phieu ? 'Xem lại phiếu đã sửa ›' : 'Hoàn thành ›'}</button>
+        </div>
+      </aside>
     </section>
   )
 }
