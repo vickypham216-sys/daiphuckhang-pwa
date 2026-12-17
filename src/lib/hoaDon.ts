@@ -14,6 +14,8 @@ export interface HoaDon {
   KhachHangId: string | null
   TenKhach: string
   DiaChi: string
+  /** Giao hộ cho khách của đại lý (17/12/2026) — chép từ đơn. */
+  GiaoHo?: { Ten: string; SoDienThoai: string | null; DiaChi: string } | null
   Dong: DongHD[]
   Vo: VoHD[]
   TT: { TienMat: number; ChuyenKhoan: number; GhiNo: number }

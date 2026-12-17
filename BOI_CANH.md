@@ -1233,3 +1233,11 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Màn Phân quyền dựng lại: mục lớn (Đơn hàng, Khách hàng, Kho hàng, Mua hàng, Sổ quỹ & kế toán, Thiết lập, Phân tích & báo cáo) → nhóm (tick cả nhóm, thu gọn được) → cột Xem / Tạo / Chỉnh sửa / Huỷ-Ngưng / Khác; mục lục bên phải có đếm x/y quyền. Dòng "✓" xám = việc ai cũng làm / đi theo chuyến, không tick được.
 - Chỉ đổi CÁCH HIỂN THỊ: mã quyền, rules, máy chủ giữ nguyên. Bố cục ở `BO_CUC_QUYEN` (functions/src/quyenLogic.ts); test kiểm mỗi mã đúng một ô.
 - Thông báo lỗi khi tài xế tăng giá không có quyền chỉ rõ chỗ cấp: Đơn hàng → Giao hàng → "Tăng giá khi giao".
+
+## 17/12/2026 — Đơn giao hộ (đại lý đặt, giao tới khách của đại lý)
+
+- Form đơn: sau khi chọn khách có ô "🚚 Giao hộ tới khách của …" → Người nhận *, SĐT, Địa chỉ giao *. Lưu `DonHang.GiaoHo {Ten, SoDienThoai, DiaChi}`; `DiaChi` / `SoDienThoai` của đơn = của điểm giao (tài xế, điều phối thấy đúng nơi). `KhachHangId` / `TenKhach` vẫn là đại lý → công nợ tiền + vỏ tính cho đại lý (không đổi logic chốt chuyến).
+- Nhiều điểm = nhiều đơn: lưu đơn 1 → Sao chép → đổi người nhận / địa chỉ.
+- Tài xế: tên hiện là người nhận + dòng cam "Giao hộ cho đại lý X — tiền, vỏ ghi cho đại lý". PhieuGiao chép `GiaoHo`. Chi tiết đơn, hoá đơn, điều phối hiện "Giao hộ tới".
+- Rules `donNoiDung`: GiaoHo null hoặc map {Ten 1–80, DiaChi 1–200, SoDienThoai}.
+- Chưa làm: ảnh / bản in hoá đơn vẫn in tên đại lý + giá (khách cuối có thể thấy giá sỉ của đại lý).

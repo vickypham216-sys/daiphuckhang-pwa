@@ -167,7 +167,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     b.set(ref, {
       ChuyenId: c.id, Ngay: c.Ngay, XeId: c.XeId, BienSo: c.BienSo, SoChuyen: c.SoChuyen,
       DonId: don?.id ?? null, TaiCho: taiCho,
-      KhachHangId: don?.KhachHangId ?? kh?.id ?? null, TenKhach: tenKhach, DiaChi: don?.DiaChi ?? kh?.DiaChi ?? '',
+      KhachHangId: don?.KhachHangId ?? kh?.id ?? null, TenKhach: tenKhach, DiaChi: don?.DiaChi ?? kh?.DiaChi ?? '', GiaoHo: don?.GiaoHo ?? null,
       Dong: dong, Vo: vo.filter((v) => giaoCoVo > 0 || v.VoThu > 0),
       TT, TienHang: can - tienCoc(vo), TienCoc: tienCoc(vo), PhaiThu: can,
       KhongGiao: khongGiao,
@@ -195,7 +195,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const tc = tienCoc(vo)
   return (
     <div className="form-giao">
-      <h3>{taiCho ? 'Đơn tại chỗ' : `Giao: ${don!.TenKhach}`}</h3>
+      <h3>{taiCho ? 'Đơn tại chỗ' : `Giao: ${don!.GiaoHo ? don!.GiaoHo.Ten : don!.TenKhach}`}</h3>
+      {!taiCho && don!.GiaoHo && <p className="giao-ho">🚚 Giao hộ cho đại lý <b>{don!.TenKhach}</b>. Tiền và vỏ ghi cho đại lý — thu tiền theo dặn của đại lý.</p>}
       {!taiCho && <p className="ghi-chu">📍 {don!.DiaChi}</p>}
 
       {taiCho &&

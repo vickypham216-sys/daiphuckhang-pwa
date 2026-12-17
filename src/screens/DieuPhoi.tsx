@@ -15,7 +15,7 @@ import {
 import { db } from '../lib/firebase'
 import { ganDonVaoChuyen } from '../lib/ganDon'
 import { dinhDangSo } from '../lib/so'
-import { hienNgay, ngayVN, tomTatDong, type DonHang as Don } from '../lib/donHang'
+import { hienNgay, ngayVN, nhanGiaoHo, tomTatDong, type DonHang as Don } from '../lib/donHang'
 import {
   PHU_XE_TOI_DA,
   TEN_TRANG_THAI_CHUYEN,
@@ -407,6 +407,7 @@ export default function DieuPhoi({ uid }: { uid: string }) {
                 />
                 <span>
                   <strong>{d.TenKhach}</strong>
+                  {d.GiaoHo && <small>🚚 {nhanGiaoHo(d.GiaoHo)}</small>}
                   <small>📍 {d.DiaChi}</small>
                   <small>{tomTatDong(d.Dong)}</small>
                   {d.XeDuKien && <small>🚚 Dự kiến xe {d.XeDuKien.BienSo}</small>}

@@ -168,7 +168,8 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
           return (
             <li key={d.id} className={pg ? 'da-giao' : ''}>
               <span>
-                <strong>{d.TenKhach}</strong>
+                <strong>{d.GiaoHo ? d.GiaoHo.Ten : d.TenKhach}</strong>
+                {d.GiaoHo && <small className="giao-ho">🚚 Giao hộ cho đại lý <b>{d.TenKhach}</b> — tiền, vỏ ghi cho đại lý</small>}
                 <small>📍 {d.DiaChi}</small>
                 {d.SoDienThoai && <small>📞 <a className="goi" href={`tel:${d.SoDienThoai}`}>{d.SoDienThoai}</a></small>}
                 <small>{tomTatDong(d.Dong)}</small>

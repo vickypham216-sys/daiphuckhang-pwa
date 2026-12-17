@@ -252,6 +252,8 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
   const [oSlMoi, setOSlMoi] = useState<string | null>(null)
   const [ghiChu, setGhiChu] = useState(dau?.GhiChu ?? nhap?.ghiChu ?? '')
   const [pttt, setPttt] = useState<PTTT | ''>(dau?.ThanhToanDuKien ?? (nhap?.pttt as PTTT | '' | undefined) ?? '')
+  // Giao hộ (17/12/2026): đại lý đặt, giao tới khách của đại lý — công nợ vẫn của đại lý.
+  const [giaoHo, setGiaoHo] = useState(() => ({ bat: !!dau?.GiaoHo, Ten: dau?.GiaoHo?.Ten ?? '', SoDienThoai: dau?.GiaoHo?.SoDienThoai ?? '', DiaChi: dau?.GiaoHo?.DiaChi ?? '' }))
   // Xe giao: '' = để điều phối xếp; 'c:<chuyến>' = vào thẳng chuyến; 'x:<xe>' = xe dự kiến.
   const [xeChon, setXeChon] = useState(dau?.XeDuKien && !saoChep ? `x:${dau.XeDuKien.XeId}` : nhap?.xeChon ?? '')
   // Tự lưu nháp mỗi lần đổi (chỉ đơn mới). Rỗng → xoá nháp.
@@ -352,14 +354,19 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
     if (l) return setLoi(l)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ngayTaoDon) || ngayTaoDon > homNay) return setLoi('Ngày tạo đơn không hợp lệ (không được sau hôm nay).')
     if (ngay < ngayTaoDon) return setLoi(`Ngày giao (${hienNgay(ngay)}) trước ngày tạo đơn (${hienNgay(ngayTaoDon)}).`)
+    if (giaoHo.bat && (!giaoHo.Ten.trim() || !giaoHo.DiaChi.trim())) return setLoi('Giao hộ: cần tên người nhận và địa chỉ giao.')
     setBan(true)
     const xeX = !suaDaGan && xeHien.startsWith('x:') ? dsXe.find((x) => x.id === xeHien.slice(2)) : undefined
     const xeDuKien = suaDaGan ? dau?.XeDuKien ?? null : xeX ? { XeId: xeX.id, BienSo: xeX.BienSo } : null
+    // Đơn giao hộ: địa chỉ / SĐT của đơn là của điểm giao; của đại lý lấy lại từ danh sách khách.
+    const goc = khach.find((k) => k.id === kh!.id)
+    const gh = giaoHo.bat ? { Ten: giaoHo.Ten.trim().slice(0, 80), SoDienThoai: giaoHo.SoDienThoai.replace(/[^\d+]/g, '') || null, DiaChi: giaoHo.DiaChi.trim().slice(0, 200) } : null
     const du = {
       KhachHangId: kh!.id,
       TenKhach: kh!.Ten,
-      DiaChi: kh!.DiaChi,
-      SoDienThoai: kh!.SoDienThoai ?? null,
+      DiaChi: gh ? gh.DiaChi : goc ? String(goc.DiaChi ?? '') : kh!.DiaChi,
+      SoDienThoai: gh?.SoDienThoai ?? (goc ? (goc.SoDienThoai as string) ?? null : kh!.SoDienThoai ?? null),
+      GiaoHo: gh,
       GhiChuKhach: kh!.GhiChu ?? null,
       NgayGiao: ngay,
       NgayTao: ngayTaoDon,
@@ -460,13 +467,29 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
               <div className="khach-da-chon">
                 <div>
                   <strong>{kh.Ten}</strong>
-                  <small>{[kh.SoDienThoai, kh.DiaChi].filter(Boolean).join(' · ')}</small>
+                  {(() => { const g = khach.find((k) => k.id === kh.id); return <small>{(g ? [g.SoDienThoai, g.DiaChi] : [kh.SoDienThoai, kh.DiaChi]).filter(Boolean).join(' · ')}</small> })()}
                   {kh.GhiChu && <small>📝 {kh.GhiChu}</small>}
                   {no && ((no.NoTien ?? 0) > 0 || noVo > 0) && (
                     <small className="fd-no">Đang nợ {(no.NoTien ?? 0) > 0 ? `${dinhDangSo(no.NoTien)}đ` : ''}{(no.NoTien ?? 0) > 0 && noVo > 0 ? ' · ' : ''}{noVo > 0 ? `${noVo} vỏ` : ''}</small>
                   )}
                 </div>
                 <button type="button" className="nut-vien" onClick={() => setKh(null)}>Đổi</button>
+              </div>
+            ) : null}
+            {kh ? (
+              <div className="fd-giaoho">
+                <label className="fd-giaoho-bat">
+                  <input type="checkbox" checked={giaoHo.bat} onChange={(e) => setGiaoHo({ ...giaoHo, bat: e.target.checked })} />
+                  <span>🚚 Giao hộ tới khách của {kh.Ten} <small>(tiền và vỏ vẫn tính cho {kh.Ten})</small></span>
+                </label>
+                {giaoHo.bat && (
+                  <div className="fd-giaoho-o">
+                    <label>Người nhận *<input value={giaoHo.Ten} maxLength={80} placeholder="VD: Quán cà phê Mai" onChange={(e) => setGiaoHo({ ...giaoHo, Ten: e.target.value })} /></label>
+                    <label>SĐT người nhận<input inputMode="tel" value={giaoHo.SoDienThoai} placeholder="Để trống nếu không có" onChange={(e) => setGiaoHo({ ...giaoHo, SoDienThoai: e.target.value })} /></label>
+                    <label className="fd-giaoho-dc">Địa chỉ giao *<input value={giaoHo.DiaChi} maxLength={200} placeholder="Số nhà, đường, phường" onChange={(e) => setGiaoHo({ ...giaoHo, DiaChi: e.target.value })} /></label>
+                    <p className="ghi-chu">Mỗi điểm giao một đơn. Điểm thứ hai: lưu đơn này rồi bấm "Sao chép" và đổi người nhận / địa chỉ.</p>
+                  </div>
+                )}
               </div>
             ) : (
               <ChonKhach
@@ -716,7 +739,8 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
     <div className="ctd">
       <div className="ctd-luoi">
         <dl>
-          <dt>Người nhận</dt><dd><b>{d.TenKhach}</b></dd>
+          <dt>{d.GiaoHo ? 'Khách (đại lý)' : 'Người nhận'}</dt><dd><b>{d.TenKhach}</b></dd>
+          {d.GiaoHo && <><dt>Giao hộ tới</dt><dd><b>{d.GiaoHo.Ten}</b> <small className="ghi-chu">· công nợ tính cho {d.TenKhach}</small></dd></>}
           <dt>Điện thoại</dt><dd>{d.SoDienThoai ? <a className="goi" href={`tel:${d.SoDienThoai}`}>{d.SoDienThoai}</a> : '—'}</dd>
           <dt>Địa chỉ</dt><dd>{d.DiaChi}</dd>
           {(kh?.KhuVuc || kh?.PhuongXa) ? <><dt>Khu vực</dt><dd>{[kh?.PhuongXa, kh?.KhuVuc].filter(Boolean).join(', ')}</dd></> : null}

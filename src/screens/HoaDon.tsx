@@ -142,7 +142,7 @@ function ChiTietDonDat({ id }: { id: string }) {
     <div className="dong-nv-than">
       <p><span className={'nhan-tt tt-' + d.TrangThai}>{tt}</span>{d.LyDoHuy && <span className="ghi-chu"> · lý do huỷ: {d.LyDoHuy}</span>}</p>
       <dl className="hd-tt">
-        <dt>Khách</dt><dd>{d.TenKhach}{d.SoDienThoai && <small>📞 {d.SoDienThoai}</small>}{d.DiaChi && <small>📍 {d.DiaChi}</small>}</dd>
+        <dt>Khách</dt><dd>{d.TenKhach}{d.GiaoHo && <small>🚚 Giao hộ tới: {d.GiaoHo.Ten}</small>}{d.SoDienThoai && <small>📞 {d.SoDienThoai}</small>}{d.DiaChi && <small>📍 {d.DiaChi}</small>}</dd>
         <dt>Người lên đơn</dt><dd>{d.TenNguoiTao}</dd>
         {d.NguoiNhanDat && (<><dt>Người nhận đặt</dt><dd>{d.NguoiNhanDat}</dd></>)}
         {d.KenhBan && (<><dt>Kênh bán</dt><dd>{d.KenhBan}</dd></>)}
@@ -201,7 +201,7 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?:
   return (
     <div className="dong-nv-than">
       <dl className="hd-tt">
-        <dt>Khách</dt><dd>{h.TenKhach}{h.DiaChi && <small>📍 {h.DiaChi}</small>}</dd>
+        <dt>Khách</dt><dd>{h.TenKhach}{h.GiaoHo && <small>🚚 Giao hộ tới: {[h.GiaoHo.Ten, h.GiaoHo.SoDienThoai].filter(Boolean).join(' · ')}</small>}{h.DiaChi && <small>📍 {h.DiaChi}</small>}</dd>
         <dt>Người giao</dt><dd>{h.TenNguoiTao}</dd>
         <dt>Xe</dt><dd>{h.BienSo} · C{h.SoChuyen}</dd>
         <dt>Ngày giao</dt><dd>{hienNgay(h.Ngay)} {gio(h.GioMay)}</dd>
