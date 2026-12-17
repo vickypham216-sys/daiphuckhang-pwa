@@ -275,9 +275,10 @@ service cloud.firestore {
         && request.resource.data.TrangThai == 'Moi'
         && request.resource.data.TaoBoi == request.auth.uid;
       // Sửa (Moi → Moi) cần 'suadon'; huỷ (Moi → Huy) cần 'huydon' (tách 14/12/2026).
-      allow update: if ((request.resource.data.TrangThai == 'Moi' ? coQuyen('suadon') : coQuyen('huydon'))
-        && resource.data.TrangThai == 'Moi'
+      // Kiểm điều kiện rẻ (trạng thái) TRƯỚC quyền — mỗi coQuyen đọc hồ sơ, dễ vượt 1000 biểu thức.
+      allow update: if (resource.data.TrangThai == 'Moi'
         && request.resource.data.TrangThai in ['Moi', 'Huy']
+        && (request.resource.data.TrangThai == 'Moi' ? coQuyen('suadon') : coQuyen('huydon'))
         && request.resource.data.TaoBoi == resource.data.TaoBoi
         && donHopLe(request.resource.data)
         && (request.resource.data.TrangThai == 'Moi'
@@ -299,11 +300,11 @@ service cloud.firestore {
     function huyDonKet(id) {
       let moi = request.resource.data;
       let cu = resource.data;
-      return laAdmin()
-        && cu.TrangThai == 'DaGan' && cu.ChuyenId is string
+      return cu.TrangThai == 'DaGan' && cu.ChuyenId is string
         && moi.TrangThai == 'Huy'
         && moi.diff(cu).affectedKeys().hasOnly(['TrangThai', 'LyDoHuy', 'SuaLuc', 'SuaBoi', 'NhatKyId'])
         && moi.LyDoHuy is string && moi.LyDoHuy.size() > 0
+        && laAdmin()
         && !exists(/databases/$(database)/documents/PhieuGiao/$(id))
         && (get(/databases/$(database)/documents/Chuyen/$(cu.ChuyenId)).data.TrangThai in ['VeKho', 'HoanThanh', 'Huy']
             || ngayDaQua(get(/databases/$(database)/documents/Chuyen/$(cu.ChuyenId)).data.Ngay))
@@ -313,12 +314,22 @@ service cloud.firestore {
     // Sửa / huỷ đơn ĐÃ GÁN XE khi chuyến chưa xuất kho (17/12/2026, Vicky):
     // 'suadon' giữ nguyên chuyến, xe, ngày giao; 'huydon' → Huy kèm lý do
     // (xuất kho / chốt chuyến bỏ qua đơn huỷ).
+    // 17/12/2026: sửa được cả đơn của chuyến ĐANG CHẠY (DaXuatKho / DangGiao) khi đơn
+    // CHƯA có phiếu giao — tài xế thấy số mới; hàng lên xe tự chỉnh theo số kho đếm lúc chốt.
+    // Huỷ đơn qua đường này vẫn chỉ khi chuyến còn LapKeHoach.
     function suaDonDaGan(id) {
       let moi = request.resource.data;
       let cu = resource.data;
       return cu.TrangThai == 'DaGan' && cu.ChuyenId is string
-        && get(/databases/$(database)/documents/Chuyen/$(cu.ChuyenId)).data.TrangThai == 'LapKeHoach'
-        && moi.ChuyenId == cu.ChuyenId && moi.get('XeGan', null) == cu.get('XeGan', null)
+        && moi.TrangThai in ['DaGan', 'Huy']
+        && moi.ChuyenId == cu.ChuyenId
+        && suaDonDaGanChuyen(id, moi, cu, get(/databases/$(database)/documents/Chuyen/$(cu.ChuyenId)).data.TrangThai);
+    }
+    function suaDonDaGanChuyen(id, moi, cu, ttChuyen) {
+      return (ttChuyen == 'LapKeHoach'
+            || (ttChuyen in ['DaXuatKho', 'DangGiao'] && moi.TrangThai == 'DaGan'
+                && !exists(/databases/$(database)/documents/PhieuGiao/$(id))))
+        && moi.get('XeGan', null) == cu.get('XeGan', null)
         && moi.NgayGiao == cu.NgayGiao && moi.TaoBoi == cu.TaoBoi
         && donNoiDung(moi)
         && ((moi.TrangThai == 'DaGan' && coQuyen('suadon'))
@@ -336,8 +347,9 @@ service cloud.firestore {
     function ganHoacBoDon(id) {
       let moi = request.resource.data;
       let cu = resource.data;
-      return laDieuPhoi()
-        && moi.diff(cu).affectedKeys().hasOnly(['ChuyenId', 'TrangThai', 'XeGan', 'XeDuKien', 'SuaLuc', 'SuaBoi'])
+      return moi.diff(cu).affectedKeys().hasOnly(['ChuyenId', 'TrangThai', 'XeGan', 'XeDuKien', 'SuaLuc', 'SuaBoi'])
+        && moi.TrangThai != cu.TrangThai
+        && laDieuPhoi()
         && (
           (cu.TrangThai == 'Moi' && cu.ChuyenId == null
             && moi.TrangThai == 'DaGan' && moi.ChuyenId is string
