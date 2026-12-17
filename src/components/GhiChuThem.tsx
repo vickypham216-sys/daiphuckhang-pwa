@@ -3,9 +3,9 @@
 // Hoá đơn và đơn đặt cùng id (PhieuGiao.DonId == id), nên màn này hiện thêm
 // ghi chú của chứng từ kia (chỉ đọc) để không ai phải mở hai nơi.
 import { useState } from 'react'
-import { addDoc, collection, serverTimestamp, type Timestamp } from 'firebase/firestore'
+import { addDoc, collection, doc, serverTimestamp, type Timestamp } from 'firebase/firestore'
 import { db } from '../lib/firebase'
-import { useNghe } from '../lib/nghe'
+import { useNghe, useNgheMot } from '../lib/nghe'
 
 type Noi = 'DonHang' | 'PhieuGiao'
 interface GC { NoiDung: string; TenNguoiTao: string; Luc?: Timestamp }
@@ -43,11 +43,18 @@ export default function GhiChuThem({ noi, id, kem, uid, tenToi, coGhi, goiY }: {
     setBan(false)
   }
   const dsBen = kem && !ben.loi ? ben.ds : []
+  // Ghi chú tài xế ghi lúc giao (PhieuGiao.GhiChuGiao, 17/12/2026) — hiện ở cả đơn và hoá đơn.
+  const idPhieu = noi === 'PhieuGiao' ? id : kem ?? null
+  const phieu = useNgheMot<{ GhiChuGiao?: string | null; TenNguoiTao?: string; TaoLuc?: Timestamp }>(
+    () => (idPhieu ? doc(db, 'PhieuGiao', idPhieu) : null), [idPhieu])
   return (
     <div className="hd-khoi hd-ghichu">
       <h3>Ghi chú {ten}{minh.ds.length > 0 && ` (${minh.ds.length})`}</h3>
       {minh.loi && <p className="loi">{minh.loi}</p>}
-      {!minh.tai && minh.ds.length === 0 && <p className="ghi-chu">Chưa có ghi chú.</p>}
+      {phieu?.GhiChuGiao && (
+        <ul className="hd-gc-ds"><li><p>🚚 {phieu.GhiChuGiao}</p><small className="ghi-chu">Ghi lúc giao · {phieu.TenNguoiTao ?? ''} · {lucTs(phieu.TaoLuc)}</small></li></ul>
+      )}
+      {!minh.tai && minh.ds.length === 0 && !phieu?.GhiChuGiao && <p className="ghi-chu">Chưa có ghi chú.</p>}
       {minh.ds.length > 0 && (
         <ul className="hd-gc-ds">
           {minh.ds.map((g) => <li key={g.id}><p>{g.NoiDung}</p><small className="ghi-chu">{g.TenNguoiTao} · {lucTs(g.Luc)}</small></li>)}

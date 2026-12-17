@@ -30,6 +30,8 @@ export interface HoaDon {
   /** Ký nhận (15/12/2026): có ảnh ở ChuKy/{id}; không ký thì có lý do. */
   KyNhan?: boolean
   LyDoKhongKy?: string | null
+  /** Ghi chú của tài xế lúc giao (17/12/2026). */
+  GhiChuGiao?: string | null
 }
 
 /** Mã ngắn dễ đọc. Đơn đặt và hoá đơn của nó dùng chung id → chung đuôi. */

@@ -603,6 +603,8 @@ service cloud.firestore {
         && request.resource.data.Dong is list && request.resource.data.Dong.size() > 0 && request.resource.data.Dong.size() <= 30
         && request.resource.data.Vo is list
         && ttGiaoHopLe(request.resource.data.TT, request.resource.data.PhaiThu)
+        && (request.resource.data.get('GhiChuGiao', null) == null
+            || (request.resource.data.GhiChuGiao is string && request.resource.data.GhiChuGiao.size() <= 300))
         && ((request.resource.data.TT.ChuyenKhoan == 0 && request.resource.data.CK == null)
             || (request.resource.data.TT.ChuyenKhoan > 0 && request.resource.data.CK.TrangThai == 'ChoXacNhan'))
         && ((request.resource.data.TaiCho == false && request.resource.data.DonId == id

@@ -1219,3 +1219,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Bảng trống: gợi ý "Hay nhập từ NCC này" (mặt hàng có trong phiếu 30 ngày gần đây của NCC đang chọn).
 - Cột phải (máy tính): NCC, ngày nhập, tổng tiền hàng, trả NCC (Admin), cần trả NCC, ghi chú, Huỷ / Hoàn thành. Điện thoại: xếp dưới bảng, mỗi dòng hàng thành thẻ.
 - Sửa phiếu: mở sẵn các dòng của phiếu cũ. Logic lưu (nhapHang / suaPhieuNhap), bước "Kiểm lại trước khi lưu" giữ nguyên. Chưa làm: nhập từ Excel, giảm giá phiếu, lưu tạm.
+
+## 17/12/2026 — Ghi chú giao hàng thay ô "Không ký được — lý do"
+
+- Form giao của tài xế: bỏ ô chọn "Không ký được — lý do"; thêm ô **Ghi chú giao hàng** (tuỳ chọn, ≤ 300 ký tự, cả khi không giao được) → `PhieuGiao.GhiChuGiao`.
+- Không ký nay hợp lệ không cần lý do (`kiemTraKy` bỏ `lyDo`); khách có cờ BatBuocKy vẫn phải ký. Hoá đơn cũ có `LyDoKhongKy` vẫn hiện như trước; mới thì "Khách không ký."
+- Ghi chú tài xế hiện đầu khối "Ghi chú" ở chi tiết hoá đơn và chi tiết đơn hàng (🚚 · Ghi lúc giao · tên · giờ).
+- Rules PhieuGiao create: `GhiChuGiao` null hoặc chuỗi ≤ 300.

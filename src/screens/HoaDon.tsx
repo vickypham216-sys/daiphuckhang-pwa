@@ -184,7 +184,7 @@ function KyNhanHD({ h, ma }: { h: CoId<HD>; ma: string }) {
     <div className="hd-khoi">
       <h3>Khách ký nhận</h3>
       {h.KyNhan ? (ky ? <img className="hd-chu-ky" src={ky.Anh} alt="Chữ ký khách" /> : <p className="ghi-chu">{ky === null ? 'Chưa thấy ảnh chữ ký (máy tài xế chưa gửi lên?).' : 'Đang tải chữ ký…'}</p>)
-        : <p className="ghi-chu">{h.LyDoKhongKy ? `Không ký — ${h.LyDoKhongKy}` : 'Hoá đơn trước khi có ký nhận.'}</p>}
+        : <p className="ghi-chu">{h.LyDoKhongKy ? `Không ký — ${h.LyDoKhongKy}` : 'Khách không ký.'}</p>}
       <div className="hang-nut"><NutAnhHoaDon id={h.id} h={h} ma={ma} nho /></div>
     </div>
   )

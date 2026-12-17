@@ -16,7 +16,7 @@ import { noiDungChuyenKhoan, type TaiKhoanNhan } from '../lib/vietQR'
 import type { CoId } from '../lib/nghe'
 import MaQR from '../components/MaQR'
 import KyTen from '../components/KyTen'
-import { LY_DO_KHONG_KY, kiemTraKy } from '../lib/kyNhan'
+import { kiemTraKy } from '../lib/kyNhan'
 import { boDau, type BanGhi } from './DanhMuc'
 import {
   GIA_COC_MAC_DINH,
@@ -132,7 +132,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
 
   // ── Ký nhận (15/12/2026) ───────────────────────────────────────────
   const [chuKy, setChuKy] = useState<string | null>(null)
-  const [lyDoKhongKy, setLyDoKhongKy] = useState('')
+  // Ghi chú giao hàng (17/12/2026, Vicky): thay ô "Không ký được — lý do".
+  const [ghiChuGiao, setGhiChuGiao] = useState('')
   const batBuocKy = !!khId && khach.find((k) => k.id === khId)?.BatBuocKy === true
 
   const [loi, setLoi] = useState<string | null>(null)
@@ -157,7 +158,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     if (can >= 0 && daTra > can) return setLoi(`Khách thanh toán ${dinhDangSo(daTra)}đ — nhiều hơn số phải thu ${dinhDangSo(can)}đ.`)
     if (l) return setLoi(l)
     if (TT.GhiNo !== 0 && taiCho && !kh?.id) return setLoi('Khách lẻ không ghi nợ được — chọn khách có trong danh sách.')
-    const lk = kiemTraKy({ khongGiao, batBuoc: batBuocKy, anh: chuKy, lyDo: lyDoKhongKy })
+    const lk = kiemTraKy({ khongGiao, batBuoc: batBuocKy, anh: chuKy })
     if (lk) return setLoi(lk)
 
     setBan(true)
@@ -175,7 +176,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       LyDoGiamGia: coGiamGia(dong) || coTangGia(dong) ? lyDoGiam.trim() : null,
       CoGiaoThieu: !taiCho && coGiaoThieu(dong), LyDoGiaoThieu: !taiCho && (coGiaoThieu(dong) || khongGiao) ? lyDoThieu.trim() : null,
       CK: TT.ChuyenKhoan > 0 ? { TrangThai: 'ChoXacNhan', NoiDung: noiDungCK } : null,
-      KyNhan: !khongGiao && !!chuKy, LyDoKhongKy: !khongGiao && !chuKy ? lyDoKhongKy.trim() : null,
+      KyNhan: !khongGiao && !!chuKy, GhiChuGiao: ghiChuGiao.trim().slice(0, 300) || null,
       TaoBoi: uid, TenNguoiTao: tenToi, TaoLuc: serverTimestamp(), GioMay: Date.now(),
     })
     // Ảnh chữ ký để riêng (ChuKy/{id phiếu}) — danh sách hoá đơn không phải tải ảnh.
@@ -321,18 +322,15 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       {!khongGiao && (
         <div className="khoi-ky">
           <h3>Khách ký nhận{batBuocKy ? ' *' : ''}</h3>
-          <KyTen doi={(a) => { setChuKy(a); if (a) { setLyDoKhongKy(''); setLoi(null) } }} />
-          {!chuKy && !batBuocKy && (
-            <label>Không ký được — lý do
-              <select value={lyDoKhongKy} onChange={(e) => setLyDoKhongKy(e.target.value)}>
-                <option value="">— Chọn lý do —</option>
-                {LY_DO_KHONG_KY.map((x) => <option key={x} value={x}>{x}</option>)}
-              </select>
-            </label>
-          )}
+          <KyTen doi={(a) => { setChuKy(a); if (a) setLoi(null) }} />
           {batBuocKy && !chuKy && <p className="ghi-chu">Khách này bắt buộc ký nhận (cài trong hồ sơ khách).</p>}
         </div>
       )}
+
+      <label className="ghi-chu-giao">Ghi chú giao hàng
+        <textarea rows={2} maxLength={300} value={ghiChuGiao} onChange={(e) => setGhiChuGiao(e.target.value)}
+          placeholder="VD: gửi bảo vệ, khách hẹn lấy vỏ lần sau, cổng sau…" />
+      </label>
 
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">
