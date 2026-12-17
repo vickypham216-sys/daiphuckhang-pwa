@@ -1226,3 +1226,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Không ký nay hợp lệ không cần lý do (`kiemTraKy` bỏ `lyDo`); khách có cờ BatBuocKy vẫn phải ký. Hoá đơn cũ có `LyDoKhongKy` vẫn hiện như trước; mới thì "Khách không ký."
 - Ghi chú tài xế hiện đầu khối "Ghi chú" ở chi tiết hoá đơn và chi tiết đơn hàng (🚚 · Ghi lúc giao · tên · giờ).
 - Rules PhieuGiao create: `GhiChuGiao` null hoặc chuỗi ≤ 300.
+
+## 17/12/2026 — Màn Phân quyền kiểu KiotViet
+
+- Vì sao tài xế "tích Sửa đơn rồi vẫn không sửa giá được": sửa giá lúc GIAO không thuộc "Sửa đơn". Giảm giá khi giao thì ai giao cũng được; TĂNG giá cần mã `doigia` ("Tăng giá khi giao"), trước nằm lẫn trong nhóm "Khách hàng & điều phối".
+- Màn Phân quyền dựng lại: mục lớn (Đơn hàng, Khách hàng, Kho hàng, Mua hàng, Sổ quỹ & kế toán, Thiết lập, Phân tích & báo cáo) → nhóm (tick cả nhóm, thu gọn được) → cột Xem / Tạo / Chỉnh sửa / Huỷ-Ngưng / Khác; mục lục bên phải có đếm x/y quyền. Dòng "✓" xám = việc ai cũng làm / đi theo chuyến, không tick được.
+- Chỉ đổi CÁCH HIỂN THỊ: mã quyền, rules, máy chủ giữ nguyên. Bố cục ở `BO_CUC_QUYEN` (functions/src/quyenLogic.ts); test kiểm mỗi mã đúng một ô.
+- Thông báo lỗi khi tài xế tăng giá không có quyền chỉ rõ chỗ cấp: Đơn hàng → Giao hàng → "Tăng giá khi giao".

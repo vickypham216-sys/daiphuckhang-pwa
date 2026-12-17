@@ -6,7 +6,7 @@ import { db } from '../lib/firebase'
 import { useNghe } from '../lib/nghe'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { auth } from '../lib/auth'
-import { MAC_DINH, NHOM_QUYEN, VAI_TRO_GIAO_DUOC, chuanQuyen, moRongCu, thayDoiQuyen, tinhQuyen } from '../../functions/src/quyenLogic'
+import { BO_CUC_QUYEN, MAC_DINH, TEN_COT, VAI_TRO_GIAO_DUOC, type CotQuyen, chuanQuyen, moRongCu, thayDoiQuyen, tinhQuyen } from '../../functions/src/quyenLogic'
 import { TEN_VAI_TRO, type NguoiDung } from '../types'
 
 type Vt = (typeof VAI_TRO_GIAO_DUOC)[number]
@@ -20,20 +20,66 @@ function doi(ds: Set<string>, ma: string, bat: boolean): Set<string> {
   return s
 }
 
-function BangTick({ ds, dat, khoa }: { ds: Set<string>; dat: (s: Set<string>) => void; khoa?: boolean }) {
+const COT: CotQuyen[] = ['xem', 'tao', 'sua', 'huy', 'khac']
+const maPhan = (i: number) => `pq-phan-${i}`
+
+/** Bảng tick kiểu KiotViet: mục lớn → nhóm (tick cả nhóm) → cột Xem / Tạo / Chỉnh sửa / Huỷ / Khác. */
+function BangTick({ ds, dat, khoa, tien }: { ds: Set<string>; dat: (s: Set<string>) => void; khoa?: boolean; tien: string }) {
+  const [dong, setDong] = useState<Set<string>>(new Set())
   return (
-    <div className="pq-bang">
-      {NHOM_QUYEN.map((n) => (
-        <fieldset key={n.ten} className="pq-nhom" disabled={khoa}>
-          <legend>{n.ten}</legend>
-          {n.quyen.map((q) => (
-            <label key={q.ma} className="pq-o">
-              <input type="checkbox" checked={ds.has(q.ma)} onChange={(e) => dat(doi(ds, q.ma, e.target.checked))} />
-              <span><b>{q.ten}</b><small>{q.mo}</small></span>
-            </label>
-          ))}
-        </fieldset>
-      ))}
+    <div className="pq-khung">
+      <nav className="pq-muc" aria-label="Mục phân quyền">
+        {BO_CUC_QUYEN.map((p, i) => {
+          const ma = p.nhom.flatMap((n) => n.o.map((o) => o.ma)); const co = ma.filter((m) => ds.has(m)).length
+          return <a key={p.ten} href={'#' + tien + maPhan(i)}>{p.ten} <small>{co}/{ma.length}</small></a>
+        })}
+      </nav>
+      <div className="pq-bang">
+        {BO_CUC_QUYEN.map((p, i) => (
+          <section key={p.ten} id={tien + maPhan(i)} className="pq-phan">
+            <h3>{p.ten}</h3>
+            <p className="ghi-chu">{p.mo}</p>
+            {p.nhom.map((n) => {
+              const ma = n.o.map((o) => o.ma)
+              const co = ma.filter((m) => ds.has(m)).length
+              const k = p.ten + '/' + n.ten
+              const mo = !dong.has(k)
+              const cot = COT.filter((c) => n.o.some((o) => o.cot === c) || n.coDinh?.some((d) => d.cot === c))
+              return (
+                <fieldset key={n.ten} className="pq-nhom" disabled={khoa}>
+                  <div className="pq-nhom-dau">
+                    <label className="pq-o">
+                      <input type="checkbox" checked={co === ma.length} ref={(el) => { if (el) el.indeterminate = co > 0 && co < ma.length }}
+                        onChange={(e) => { let s = new Set(ds); for (const m of ma) s = doi(s, m, e.target.checked); dat(s) }} />
+                      <b>{n.ten}</b>
+                    </label>
+                    <button type="button" className="pq-gap" aria-expanded={mo} aria-label={(mo ? 'Thu gọn ' : 'Mở ') + n.ten}
+                      onClick={() => { const s = new Set(dong); if (mo) s.add(k); else s.delete(k); setDong(s) }}>{mo ? '⌃' : '⌄'}</button>
+                  </div>
+                  {mo && (
+                    <div className="pq-cot-ds">
+                      {cot.map((c) => (
+                        <div key={c} className="pq-cot">
+                          <h4>{TEN_COT[c]}</h4>
+                          {n.o.filter((o) => o.cot === c).map((o) => (
+                            <label key={o.ma} className="pq-o">
+                              <input type="checkbox" checked={ds.has(o.ma)} onChange={(e) => dat(doi(ds, o.ma, e.target.checked))} />
+                              <span>{o.nhan}{o.mo && <small>{o.mo}</small>}</span>
+                            </label>
+                          ))}
+                          {n.coDinh?.filter((d) => d.cot === c).map((d) => (
+                            <p key={d.nhan} className="pq-o pq-codinh"><span aria-hidden>✓</span><span>{d.nhan}</span></p>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
+              )
+            })}
+          </section>
+        ))}
+      </div>
     </div>
   )
 }
@@ -88,8 +134,8 @@ export default function PhanQuyen() {
           ))}
         </div>
         <p className="ghi-chu">{TEN_VAI_TRO[vt]}: {soNguoi(vt).length} người{coRieng(vt) ? ` (${coRieng(vt)} người có quyền riêng)` : ''} · đang dùng {Array.isArray(mauCua(vt)) ? 'mẫu đã chỉnh' : 'quyền mặc định'}.
-          {(vt === 'TaiXe' || vt === 'PhuXe') && ' Việc trên đường (nhận hàng, giao, thu tiền) đi theo chuyến được gán — không cần tick ở đây.'}</p>
-        {mau.ds && <BangTick ds={dangVt} dat={setDsVt} khoa={ban} />}
+          {(vt === 'TaiXe' || vt === 'PhuXe') && ' Việc trên đường (nhận hàng, giao, thu tiền, giảm giá) đi theo chuyến được gán. Cho tăng giá khi giao: Đơn hàng → Giao hàng → "Tăng giá khi giao" (không phải Sửa đơn).'}</p>
+        {mau.ds && <BangTick tien="vt-" ds={dangVt} dat={setDsVt} khoa={ban} />}
         <div className="hang-nut">
           <button disabled={ban || !dsVt} onClick={() => luuVt(chuanQuyen(dangVt))}>Lưu cho {TEN_VAI_TRO[vt]}</button>
           {dsVt && <button className="nut-vien" disabled={ban} onClick={() => setDsVt(null)}>Bỏ thay đổi</button>}
@@ -109,7 +155,7 @@ export default function PhanQuyen() {
         {nv && (
           <>
             <p className="ghi-chu">{nv.HoTen} đang {Array.isArray(nv.Quyen) ? <b>dùng quyền riêng</b> : <>theo vai trò <b>{TEN_VAI_TRO[nv.VaiTro]}</b></>}. Tick khác đi rồi lưu = đặt quyền riêng.</p>
-            <BangTick ds={dangNv} dat={setDsNv} khoa={ban} />
+            <BangTick tien="nv-" ds={dangNv} dat={setDsNv} khoa={ban} />
             <div className="hang-nut">
               <button disabled={ban || !dsNv} onClick={() => luuNv(chuanQuyen(dangNv))}>Lưu quyền riêng</button>
               {dsNv && <button className="nut-vien" disabled={ban} onClick={() => setDsNv(null)}>Bỏ thay đổi</button>}

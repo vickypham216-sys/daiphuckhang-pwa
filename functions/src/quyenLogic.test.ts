@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { MAC_DINH, MA_QUYEN, chuanQuyen, thayDoiQuyen, tinhQuyen } from "./quyenLogic"
+import { BO_CUC_QUYEN, MAC_DINH, MA_QUYEN, chuanQuyen, thayDoiQuyen, tinhQuyen } from "./quyenLogic"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
@@ -32,3 +32,10 @@ const banRules = JSON.parse(m[1].replace(/'/g, '"'))
 assert.deepEqual(banRules, MAC_DINH, "Bảng quyền mặc định trong firestore.rules lệch với quyenLogic.ts")
 for (const ma of rules.match(/coQuyen\('([a-z]+)'\)/g) ?? []) assert.ok(MA_QUYEN.includes(ma.slice(9, -2)), `rules dùng mã quyền lạ ${ma}`)
 console.log("quyenLogic: OK")
+
+// Bố cục màn Phân quyền: mỗi mã đúng một ô.
+{
+  const o = BO_CUC_QUYEN.flatMap((p) => p.nhom.flatMap((n) => n.o.map((x) => x.ma)))
+  assert.deepEqual([...o].sort(), [...MA_QUYEN].sort(), "BO_CUC_QUYEN phải có đủ mọi mã quyền")
+  assert.equal(new Set(o).size, o.length, "BO_CUC_QUYEN có mã lặp")
+}
