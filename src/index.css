@@ -727,10 +727,23 @@ label > * { min-width: 0; }
 .nk-cu { text-decoration: line-through; opacity: 0.7; }
 
 /* Phân quyền */
-.pq-bang { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
-.pq-nhom { border: 1px solid var(--vien-nhat); border-radius: 10px; padding: 8px 10px; margin: 0; min-width: 0; }
-.pq-nhom legend { font-weight: 600; padding: 0 4px; }
-.pq-o { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; min-height: 44px; cursor: pointer; }
+.pq-khung { display: grid; gap: 12px; margin: 10px 0; }
+@media (min-width: 1000px) { .pq-khung { grid-template-columns: minmax(0, 1fr) 200px; align-items: start; } .pq-muc { order: 2; position: sticky; top: 12px; } }
+.pq-muc { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (min-width: 1000px) { .pq-muc { flex-direction: column; border: 1px solid var(--vien-nhat); border-radius: 10px; padding: 6px; } }
+.pq-muc a { padding: 6px 10px; border-radius: 6px; text-decoration: none; color: var(--chu); font-size: .9rem; background: var(--nen-phu, #f1f5f9); }
+.pq-muc a small { color: var(--chu-phu); margin-left: 4px; }
+.pq-bang { display: grid; gap: 14px; min-width: 0; }
+.pq-phan { border: 1px solid var(--vien-nhat); border-radius: 12px; padding: 12px; display: grid; gap: 10px; scroll-margin-top: 70px; }
+.pq-phan h3 { margin: 0; }
+.pq-phan > .ghi-chu { margin: -6px 0 0; }
+.pq-nhom { border: 1px solid var(--vien-nhat); border-radius: 10px; padding: 0; margin: 0; min-width: 0; overflow: hidden; }
+.pq-nhom-dau { display: flex; justify-content: space-between; align-items: center; background: var(--nen-phu, #f4f6fa); padding: 2px 10px; }
+.pq-gap { background: none; border: none; color: var(--chu-phu); font-size: 1.1rem; min-height: 40px; padding: 0 8px; }
+.pq-cot-ds { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; padding: 8px 12px; }
+.pq-cot h4 { margin: 4px 0 0; font-size: .9rem; }
+.pq-codinh { color: var(--chu-phu); margin: 0; cursor: default; }
+.pq-o { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; min-height: 40px; cursor: pointer; }
 .pq-o input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
 .pq-o span { display: flex; flex-direction: column; }
 .pq-o small { color: var(--chu-phu); font-size: 0.8rem; }
@@ -1569,3 +1582,6 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .nhap-kv-dong { display: flex; justify-content: space-between; gap: 8px; }
 .nhap-kv-can strong { color: var(--chinh); font-size: 1.1rem; }
 .nhap-kv-phai .hang-nut button { flex: 1; }
+.pq-nhom-dau label.pq-o { display: flex; flex-direction: row; align-items: center; margin: 0; gap: 10px; }
+.pq-nhom-dau label.pq-o input { margin-top: 0; }
+.pq-cot label.pq-o { display: flex; flex-direction: row; margin: 0; }

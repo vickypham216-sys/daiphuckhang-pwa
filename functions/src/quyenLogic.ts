@@ -49,7 +49,7 @@ export const NHOM_QUYEN: NhomQuyen[] = [
       { ma: "suakhach", ten: "Sửa khách", mo: "sửa tên, SĐT, địa chỉ, ghi chú" },
       { ma: "ngungkhach", ten: "Ngưng / dùng lại khách", mo: "khách không xoá được, chỉ ngưng dùng" },
       { ma: "dieuphoi", ten: "Điều phối", mo: "lập chuyến, gán đơn vào xe, chọn tổ xe" },
-      { ma: "doigia", ten: "Tăng giá khi giao", mo: "giao giá CAO hơn giá đơn, bắt buộc lý do (giảm giá thì ai giao cũng được)" },
+      { ma: "doigia", ten: "Tăng giá khi giao", mo: "giao giá CAO hơn giá đơn, bắt buộc lý do (giảm giá thì ai giao cũng được) — KHÔNG thuộc Sửa đơn" },
     ],
   },
   {
@@ -83,6 +83,106 @@ export const NHOM_QUYEN: NhomQuyen[] = [
       { ma: "ncc", ten: "Nhà cung cấp", mo: "thêm, sửa, ngưng NCC" },
       { ma: "dmcp", ten: "Danh mục chi phí", mo: "thêm, đổi tên, ngưng nhóm chi phí" },
       { ma: "baocao", ten: "Báo cáo", mo: "doanh thu, khách, tồn kho & vỏ" },
+    ],
+  },
+]
+
+// BỐ CỤC MÀN PHÂN QUYỀN (17/12/2026, Vicky — kiểu KiotViet): mục lớn → nhóm →
+// cột Xem / Tạo / Chỉnh sửa / Huỷ / Khác. Chỉ là cách HIỂN THỊ các mã ở trên;
+// mỗi mã xuất hiện đúng MỘT lần (test quyenLogic kiểm). `coDinh` = việc ai
+// cũng làm được / đi theo chuyến — hiện để người xem hiểu, không tick được.
+export type CotQuyen = "xem" | "tao" | "sua" | "huy" | "khac"
+export const TEN_COT: Record<CotQuyen, string> = { xem: "Xem", tao: "Tạo", sua: "Chỉnh sửa", huy: "Huỷ / Ngưng", khac: "Khác" }
+export interface ONhomPQ { ma: string; cot: CotQuyen; nhan: string; mo?: string }
+export interface NhomPQ { ten: string; o: ONhomPQ[]; coDinh?: { cot: CotQuyen; nhan: string }[] }
+export interface PhanPQ { ten: string; mo: string; nhom: NhomPQ[] }
+export const BO_CUC_QUYEN: PhanPQ[] = [
+  {
+    ten: "Đơn hàng", mo: "Đặt hàng, Hoá đơn, Giao hàng, Điều phối",
+    nhom: [
+      { ten: "Đặt hàng", coDinh: [{ cot: "xem", nhan: "Đơn đặt hàng (mọi nhân viên)" }], o: [
+        { ma: "donhang", cot: "tao", nhan: "Đơn đặt hàng", mo: "tạo mới, sao chép" },
+        { ma: "suadon", cot: "sua", nhan: "Đơn đặt hàng", mo: "đơn chưa có phiếu giao (kể cả chuyến đang chạy)" },
+        { ma: "huydon", cot: "huy", nhan: "Đơn đặt hàng", mo: "chưa xuất kho, kèm lý do" },
+      ] },
+      { ten: "Hoá đơn", coDinh: [{ cot: "xem", nhan: "Hoá đơn — theo quyền Báo cáo" }], o: [
+        { ma: "suahd", cot: "sua", nhan: "Hoá đơn", mo: "sửa số lượng, giá sau khi giao; đã chốt → chênh lệch vào công nợ" },
+        { ma: "huyhd", cot: "huy", nhan: "Hoá đơn", mo: "chưa chốt: giao lại; đã chốt: khách trả hàng" },
+      ] },
+      { ten: "Giao hàng (tài xế, phụ xe)", coDinh: [
+        { cot: "tao", nhan: "Phiếu giao, thu tiền — theo chuyến được gán" },
+        { cot: "sua", nhan: "Giảm giá khi giao — ai giao cũng được (ghi lý do)" },
+      ], o: [
+        { ma: "doigia", cot: "sua", nhan: "Tăng giá khi giao", mo: "giá giao CAO hơn giá đơn, bắt buộc lý do" },
+      ] },
+      { ten: "Điều phối", o: [
+        { ma: "dieuphoi", cot: "tao", nhan: "Chuyến hàng", mo: "lập chuyến, gán đơn vào xe, chọn tổ xe" },
+      ] },
+    ],
+  },
+  {
+    ten: "Khách hàng", mo: "Danh sách khách, công nợ đầu kỳ, tất toán vỏ",
+    nhom: [
+      { ten: "Khách hàng", coDinh: [{ cot: "xem", nhan: "Khách hàng (mọi nhân viên)" }], o: [
+        { ma: "khach", cot: "tao", nhan: "Khách hàng", mo: "cả trong form lên đơn" },
+        { ma: "suakhach", cot: "sua", nhan: "Khách hàng", mo: "tên, SĐT, địa chỉ, ghi chú" },
+        { ma: "ngungkhach", cot: "huy", nhan: "Ngưng / dùng lại khách" },
+        { ma: "dauky", cot: "khac", nhan: "Nhập công nợ đầu kỳ", mo: "dán Excel nợ tiền, nợ vỏ" },
+        { ma: "tattoanvo", cot: "khac", nhan: "Tất toán vỏ", mo: "khách nghỉ: thu vỏ, đền / xoá nợ vỏ" },
+      ] },
+    ],
+  },
+  {
+    ten: "Kho hàng", mo: "Tồn kho, Kiểm kho, Xuất kho, Xuất huỷ",
+    nhom: [
+      { ten: "Tồn kho & kiểm kho", o: [
+        { ma: "kho", cot: "xem", nhan: "Tồn kho", mo: "cả phiếu nhập, phiếu huỷ, nợ vỏ NCC" },
+        { ma: "datton", cot: "tao", nhan: "Phiếu kiểm kho", mo: "đặt tồn đầu kỳ, điều chỉnh sau kiểm" },
+      ] },
+      { ten: "Xuất kho & chốt chuyến", o: [
+        { ma: "xuatkho", cot: "tao", nhan: "Phiếu xuất kho", mo: "xuất lên xe, huỷ phiếu xuất, đếm hàng về" },
+      ] },
+      { ten: "Xuất huỷ", o: [
+        { ma: "xuathuy", cot: "tao", nhan: "Phiếu xuất huỷ", mo: "hàng vỡ, hỏng; vỏ hỏng" },
+      ] },
+    ],
+  },
+  {
+    ten: "Mua hàng", mo: "Nhập hàng, Nhà cung cấp, Trả tiền NCC",
+    nhom: [
+      { ten: "Nhập hàng", o: [
+        { ma: "nhaphang", cot: "tao", nhan: "Phiếu nhập", mo: "lập, sửa, huỷ phiếu nhập" },
+      ] },
+      { ten: "Nhà cung cấp", o: [
+        { ma: "ncc", cot: "sua", nhan: "Nhà cung cấp", mo: "thêm, sửa, ngưng" },
+        { ma: "trancc", cot: "khac", nhan: "Trả tiền NCC", mo: "lúc nhập và trả sau; nợ đầu kỳ NCC" },
+      ] },
+    ],
+  },
+  {
+    ten: "Sổ quỹ & kế toán", mo: "Sổ quỹ, Chi phí, Nhận tiền, Thu nợ, Kiểm quỹ",
+    nhom: [
+      { ten: "Sổ sách tiền", o: [
+        { ma: "ketoan", cot: "xem", nhan: "Sổ quỹ, công nợ, chi phí, nợ NCC" },
+        { ma: "chiphi", cot: "tao", nhan: "Chi phí", mo: "ghi, sửa, xoá khoản chi" },
+        { ma: "nhantien", cot: "khac", nhan: "Nhận tiền tài xế", mo: "xác nhận tiền mặt nộp" },
+        { ma: "thuno", cot: "khac", nhan: "Thu nợ & xác nhận chuyển khoản" },
+        { ma: "kiemquy", cot: "khac", nhan: "Kiểm quỹ", mo: "đếm két, ghi chênh lệch" },
+      ] },
+    ],
+  },
+  {
+    ten: "Thiết lập", mo: "Sản phẩm & giá, Xe, Danh mục chi phí",
+    nhom: [
+      { ten: "Sản phẩm & giá bán", o: [{ ma: "sanpham", cot: "sua", nhan: "Sản phẩm", mo: "thêm, sửa giá bán, ngưng" }] },
+      { ten: "Xe", o: [{ ma: "xe", cot: "sua", nhan: "Xe", mo: "thêm, sửa, ngưng" }] },
+      { ten: "Danh mục chi phí", o: [{ ma: "dmcp", cot: "sua", nhan: "Nhóm chi phí", mo: "thêm, đổi tên, ngưng" }] },
+    ],
+  },
+  {
+    ten: "Phân tích & báo cáo", mo: "Doanh thu, Hoá đơn, Khách, Tồn kho & vỏ",
+    nhom: [
+      { ten: "Báo cáo", o: [{ ma: "baocao", cot: "xem", nhan: "Báo cáo & danh sách hoá đơn", mo: "doanh thu, khách, tồn kho & vỏ" }] },
     ],
   },
 ]
