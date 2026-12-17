@@ -1254,3 +1254,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Vicky: gom quyền về giá vào "Thiết lập giá". Mục mới **Hàng hoá**: nhóm "Danh sách hàng hoá" (`sanpham` — thêm, sửa cả giá, ngưng) + nhóm **Thiết lập giá**: `suagia` (MỚI — chỉ sửa giá bán), `doigia` (Tăng giá khi giao, vẫn ô riêng — Vicky chọn), "Bảng giá theo nhóm khách — sắp có" (⏳, chưa có tính năng; Vicky chọn làm sau).
 - Rules SanPham: thêm nhánh update chỉ đổi GiaBan (+SuaLuc/SuaBoi/NhatKyId) với `coQuyen('suagia')`. Người chỉ có suagia: màn "Thiết lập giá & sản phẩm" hiện, không có nút thêm / ngưng, form chỉ có ô giá (`DanhMuc chiSuaTruong`).
 - Không ai được cấp sẵn `suagia` (MAC_DINH không đổi) — sanpham vẫn bao gồm sửa giá.
+
+## 17/12/2026 — Hoá đơn: PDF + gửi Zalo trên máy tính
+
+- Nút "📤 Gửi / lưu hoá đơn ▾" thành menu. Điện thoại (có bảng chia sẻ, pointer coarse): Chia sẻ ảnh / Chia sẻ PDF. Máy tính (share của Windows không có Zalo): **Chép ảnh** (dán Zalo PC bằng Ctrl+V), luôn có **Tải ảnh (PNG)** và **Tải PDF**.
+- PDF tự ghép (`pdfTuCanvas` trong src/lib/anhHoaDon.ts): một trang rộng 105mm, ảnh JPEG nhúng — không thêm thư viện.
+- Tên file không dấu ("HD-D1 Tap hoa ….pdf") — Chromium đổi tên có dấu thành "download".
+- Chép ảnh truyền Promise vào ClipboardItem để không mất lượt bấm khi đang vẽ.

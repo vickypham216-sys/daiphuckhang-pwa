@@ -10,7 +10,8 @@ function taiAnh(src: string) {
   return new Promise<HTMLImageElement>((ok, loi) => { const i = new Image(); i.onload = () => ok(i); i.onerror = loi; i.src = src })
 }
 
-export async function veAnhHoaDon(h: HoaDon, ma: string, chuKy: string | null): Promise<Blob> {
+/** Vẽ hoá đơn lên canvas (2x). */
+export async function veCanvasHoaDon(h: HoaDon, ma: string, chuKy: string | null): Promise<HTMLCanvasElement> {
   const s = soSanh(h)
   const tt = thanhToanHD(h, s.tienHang)
   const W = 720, L = 32, R = W - 32
@@ -58,19 +59,67 @@ export async function veAnhHoaDon(h: HoaDon, ma: string, chuKy: string | null): 
   y += 34; chu('Khách ký nhận', L, y, { size: 16, mau: '#6b7280' })
   if (anhKy) { x.drawImage(anhKy, L, y + 10, 400, 147); y += 170 }
   else { y += 28; chu(h.LyDoKhongKy ? `Không ký — ${h.LyDoKhongKy}` : 'Không có chữ ký', L, y, { size: 16, mau: '#b45309' }) }
-  return new Promise((ok, loi) => c.toBlob((b) => (b ? ok(b) : loi(new Error('Không tạo được ảnh'))), 'image/png'))
+  return c
 }
 
-/** Chia sẻ (Zalo, Messenger…) nếu máy hỗ trợ; không thì tải ảnh về máy. */
-export async function chiaSeHoacLuu(blob: Blob, tenFile: string): Promise<'chiase' | 'luu' | 'huy'> {
-  const f = new File([blob], tenFile, { type: 'image/png' })
+const thanhBlob = (c: HTMLCanvasElement, kieu: string, cl?: number) =>
+  new Promise<Blob>((ok, loi) => c.toBlob((b) => (b ? ok(b) : loi(new Error('Không tạo được ảnh'))), kieu, cl))
+
+export async function veAnhHoaDon(h: HoaDon, ma: string, chuKy: string | null): Promise<Blob> {
+  return thanhBlob(await veCanvasHoaDon(h, ma, chuKy), 'image/png')
+}
+
+/**
+ * PDF một trang từ canvas (17/12/2026) — tự ghép PDF với ảnh JPEG nhúng
+ * (DCTDecode), không cần thư viện. Trang rộng 105mm (khổ A6 / giấy in bill),
+ * cao theo tỉ lệ ảnh.
+ */
+export async function pdfTuCanvas(c: HTMLCanvasElement): Promise<Blob> {
+  // Nền trắng cho JPEG (canvas trong suốt → đen).
+  const n = document.createElement('canvas'); n.width = c.width; n.height = c.height
+  const g = n.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, n.width, n.height); g.drawImage(c, 0, 0)
+  const jpg = new Uint8Array(await (await thanhBlob(n, 'image/jpeg', 0.9)).arrayBuffer())
+  const wPt = 297.6, hPt = Math.round((wPt * n.height / n.width) * 100) / 100
+  const enc = new TextEncoder()
+  const phan: Uint8Array[] = []; const viTri: number[] = []; let dai = 0
+  const them = (x: string | Uint8Array) => { const b = typeof x === 'string' ? enc.encode(x) : x; phan.push(b); dai += b.length }
+  const obj = (so: number, than: string | (() => void)) => { viTri[so] = dai; them(`${so} 0 obj\n`); if (typeof than === 'string') them(than); else than(); them('\nendobj\n') }
+  const ve = `q ${wPt} 0 0 ${hPt} 0 0 cm /Im0 Do Q`
+  them('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n')
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>')
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`)
+  obj(4, () => { them(`<< /Type /XObject /Subtype /Image /Width ${n.width} /Height ${n.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); them(jpg); them('\nendstream') })
+  obj(5, `<< /Length ${ve.length} >>\nstream\n${ve}\nendstream`)
+  const xref = dai
+  them(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map((i) => String(viTri[i]).padStart(10, '0') + ' 00000 n \n').join('')}`)
+  them(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`)
+  return new Blob(phan as BlobPart[], { type: 'application/pdf' })
+}
+
+/** Máy có bảng chia sẻ thật (điện thoại / máy tính bảng) — máy tính Windows có share nhưng không có Zalo. */
+export function coChiaSeFile(f: File): boolean {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
-  if (nav.share && nav.canShare?.({ files: [f] })) {
-    try { await nav.share({ files: [f], title: tenFile }); return 'chiase' } catch (e) { if ((e as Error).name === 'AbortError') return 'huy' }
-  }
+  return !!nav.share && !!nav.canShare?.({ files: [f] }) && window.matchMedia('(pointer: coarse)').matches
+}
+
+export async function chiaSeFile(f: File): Promise<'chiase' | 'huy'> {
+  try { await navigator.share({ files: [f], title: f.name }); return 'chiase' } catch (e) { if ((e as Error).name === 'AbortError') return 'huy'; throw e }
+}
+
+export function taiVe(blob: Blob, tenFile: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob); a.download = tenFile
   document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-  return 'luu'
 }
+
+/** Chép ảnh vào bộ nhớ tạm — dán thẳng vào Zalo PC (Ctrl+V). Gọi NGAY trong lúc
+ *  bấm (truyền Promise ảnh) để trình duyệt không mất "lượt bấm" khi đang vẽ ảnh. */
+export async function chepAnh(png: Promise<Blob>): Promise<boolean> {
+  const CI = (window as unknown as { ClipboardItem?: typeof ClipboardItem }).ClipboardItem
+  if (!CI || !navigator.clipboard?.write) return false
+  await navigator.clipboard.write([new CI({ 'image/png': png })])
+  return true
+}
+
