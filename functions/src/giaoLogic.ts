@@ -107,7 +107,7 @@ export function kiemTraPhieuGiao(p: {
   for (const d of p.Dong) {
     if (!nguyen(d.SoLuong)) return `${d.Ten}: số giao phải là số nguyên không âm.`
     if (!nguyen(d.DonGia)) return `${d.Ten}: giá không hợp lệ.`
-    if (d.DonGia > d.GiaDon && d.SoLuong > 0 && !p.duocTangGia) return `${d.Ten}: giá giao không được cao hơn giá đơn (${d.GiaDon}) — cần quyền Đơn hàng → Giao hàng → "Tăng giá khi giao" (Admin cấp ở Phân quyền).`
+    if (d.DonGia > d.GiaDon && d.SoLuong > 0 && !p.duocTangGia) return `${d.Ten}: giá giao không được cao hơn giá đơn (${d.GiaDon}) — cần quyền Hàng hoá → Thiết lập giá → "Tăng giá khi giao" (Admin cấp ở Phân quyền).`
   }
   if (p.KhongGiao) {
     if (p.Dong.some((d) => d.SoLuong > 0)) return 'Đã đánh dấu "không giao được" thì số giao phải bằng 0.'

@@ -14,7 +14,7 @@ export const NHOM_MENU: NhomMenu[] = [
   { ten: 'Hàng hóa', cot: [
     { ten: 'Hàng hóa', muc: [
       { ten: 'Danh sách hàng hóa', mo: 'Giá bán, giá vốn, tồn, khách đặt, dự kiến hết', man: 'hanghoa', icon: 'sanpham', q: ['kho', 'sanpham', 'baocao'] },
-      { ten: 'Thiết lập giá & sản phẩm', mo: 'Thêm sản phẩm, sửa giá bán, ngưng bán', man: 'sanpham', icon: 'giamgia', q: ['sanpham'] },
+      { ten: 'Thiết lập giá & sản phẩm', mo: 'Thêm sản phẩm, sửa giá bán, ngưng bán', man: 'sanpham', icon: 'giamgia', q: ['sanpham', 'suagia'] },
     ] },
     { ten: 'Kho hàng', muc: [
       { ten: 'Tồn kho & kiểm kho', mo: 'Trong kho, trên xe; đặt tồn sau kiểm kho', man: 'kho', con: 'ton', icon: 'kho', q: ['kho'] },

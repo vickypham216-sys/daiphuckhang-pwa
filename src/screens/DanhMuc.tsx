@@ -144,7 +144,10 @@ export function FormBanGhi({
   luu,
   huy,
   nutLuu,
+  chiTruong,
 }: {
+  /** Chỉ hiện / sửa các trường này (vd chỉ GiaBan với quyền 'suagia'). */
+  chiTruong?: string[]
   ch: CauHinhDanhMuc
   dau: BanGhi
   tatCa: BanGhi[]
@@ -193,6 +196,7 @@ export function FormBanGhi({
       {ch.truong
         .filter((t) => !tabs.length || tabCua(t) === tab)
         .filter((t) => !t.hienKhi || t.hienKhi(d))
+        .filter((t) => !chiTruong || chiTruong.includes(t.ma))
         .map((t) => (
           <OTruong key={t.ma} t={t.luaChonDong ? { ...t, luaChon: t.luaChonDong(tatCa, dau.id) } : t} gt={d[t.ma]} doi={(v) => setD({ ...d, [t.ma]: v })} />
         ))}
@@ -235,7 +239,9 @@ export async function taoKhach(du: Record<string, unknown>, tatCa: BanGhi[], uid
   }
 }
 
-export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNgung = duocSua, chiTiet, bang, bangKV }: {
+export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNgung = duocSua, chiTiet, bang, bangKV, chiSuaTruong }: {
+  /** Chỉ được sửa các trường này (quyền hẹp, vd 'suagia' → ['GiaBan']). */
+  chiSuaTruong?: string[]
   ch: CauHinhDanhMuc; uid: string
   /** Thêm mới (và nạp bản ghi có sẵn). */
   duocSua: boolean
@@ -308,9 +314,12 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
   }
 
   async function sua(id: string, du: Record<string, unknown>) {
+    const truoc = tatCa.find((x) => x.id === id)
+    if (chiSuaTruong) du = Object.fromEntries(chiSuaTruong.map((k) => [k, du[k]]))
+    const ten = ch.tieuDe({ ...truoc, ...du })
     await suaKemNhatKy(ch.boSuuTap, id, 'update', { ...du, SuaLuc: serverTimestamp(), SuaBoi: uid },
-      { hanhDong: 'sua', moTa: `Sửa ${ch.tenMot}`, ten: ch.tieuDe(du), truoc: tatCa.find((x) => x.id === id) })
-    setTin(`Đã lưu ${ch.tieuDe(du)}.`)
+      { hanhDong: 'sua', moTa: chiSuaTruong ? `Sửa giá ${ch.tenMot}` : `Sửa ${ch.tenMot}`, ten, truoc })
+    setTin(`Đã lưu ${ten}.`)
     setDangSua(null)
   }
 
@@ -336,6 +345,7 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
           tatCa={tatCa.filter((y) => y.id !== x.id)}
           luu={(du) => sua(x.id!, du)}
           huy={() => setDangSua(null)}
+          chiTruong={chiSuaTruong}
           nutLuu="Lưu thay đổi"
         />
       )}

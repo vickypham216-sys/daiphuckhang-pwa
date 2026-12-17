@@ -49,7 +49,7 @@ function BangTick({ ds, dat, khoa, tien }: { ds: Set<string>; dat: (s: Set<strin
                 <fieldset key={n.ten} className="pq-nhom" disabled={khoa}>
                   <div className="pq-nhom-dau">
                     <label className="pq-o">
-                      <input type="checkbox" checked={co === ma.length} ref={(el) => { if (el) el.indeterminate = co > 0 && co < ma.length }}
+                      <input type="checkbox" disabled={ma.length === 0} checked={ma.length > 0 && co === ma.length} ref={(el) => { if (el) el.indeterminate = co > 0 && co < ma.length }}
                         onChange={(e) => { let s = new Set(ds); for (const m of ma) s = doi(s, m, e.target.checked); dat(s) }} />
                       <b>{n.ten}</b>
                     </label>
@@ -68,7 +68,7 @@ function BangTick({ ds, dat, khoa, tien }: { ds: Set<string>; dat: (s: Set<strin
                             </label>
                           ))}
                           {n.coDinh?.filter((d) => d.cot === c).map((d) => (
-                            <p key={d.nhan} className="pq-o pq-codinh"><span aria-hidden>✓</span><span>{d.nhan}</span></p>
+                            <p key={d.nhan} className="pq-o pq-codinh"><span aria-hidden>{d.sapCo ? '⏳' : '✓'}</span><span>{d.nhan}</span></p>
                           ))}
                         </div>
                       ))}
@@ -134,7 +134,7 @@ export default function PhanQuyen() {
           ))}
         </div>
         <p className="ghi-chu">{TEN_VAI_TRO[vt]}: {soNguoi(vt).length} người{coRieng(vt) ? ` (${coRieng(vt)} người có quyền riêng)` : ''} · đang dùng {Array.isArray(mauCua(vt)) ? 'mẫu đã chỉnh' : 'quyền mặc định'}.
-          {(vt === 'TaiXe' || vt === 'PhuXe') && ' Việc trên đường (nhận hàng, giao, thu tiền, giảm giá) đi theo chuyến được gán. Cho tăng giá khi giao: Đơn hàng → Giao hàng → "Tăng giá khi giao" (không phải Sửa đơn).'}</p>
+          {(vt === 'TaiXe' || vt === 'PhuXe') && ' Việc trên đường (nhận hàng, giao, thu tiền, giảm giá) đi theo chuyến được gán. Cho tăng giá khi giao: Hàng hoá → Thiết lập giá → "Tăng giá khi giao" (không phải Sửa đơn).'}</p>
         {mau.ds && <BangTick tien="vt-" ds={dangVt} dat={setDsVt} khoa={ban} />}
         <div className="hang-nut">
           <button disabled={ban || !dsVt} onClick={() => luuVt(chuanQuyen(dangVt))}>Lưu cho {TEN_VAI_TRO[vt]}</button>
