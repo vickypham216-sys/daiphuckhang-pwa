@@ -78,7 +78,8 @@ export const NHOM_QUYEN: NhomQuyen[] = [
   {
     ten: "Danh mục & báo cáo",
     quyen: [
-      { ma: "sanpham", ten: "Sản phẩm", mo: "thêm, sửa giá, ngưng" },
+      { ma: "sanpham", ten: "Sản phẩm", mo: "thêm, sửa (cả giá), ngưng" },
+      { ma: "suagia", ten: "Sửa giá bán", mo: "chỉ sửa giá bán sản phẩm (không sửa tên, đơn vị, vỏ)" },
       { ma: "xe", ten: "Xe", mo: "thêm, sửa, ngưng xe" },
       { ma: "ncc", ten: "Nhà cung cấp", mo: "thêm, sửa, ngưng NCC" },
       { ma: "dmcp", ten: "Danh mục chi phí", mo: "thêm, đổi tên, ngưng nhóm chi phí" },
@@ -94,7 +95,7 @@ export const NHOM_QUYEN: NhomQuyen[] = [
 export type CotQuyen = "xem" | "tao" | "sua" | "huy" | "khac"
 export const TEN_COT: Record<CotQuyen, string> = { xem: "Xem", tao: "Tạo", sua: "Chỉnh sửa", huy: "Huỷ / Ngưng", khac: "Khác" }
 export interface ONhomPQ { ma: string; cot: CotQuyen; nhan: string; mo?: string }
-export interface NhomPQ { ten: string; o: ONhomPQ[]; coDinh?: { cot: CotQuyen; nhan: string }[] }
+export interface NhomPQ { ten: string; o: ONhomPQ[]; coDinh?: { cot: CotQuyen; nhan: string; sapCo?: boolean }[] }
 export interface PhanPQ { ten: string; mo: string; nhom: NhomPQ[] }
 export const BO_CUC_QUYEN: PhanPQ[] = [
   {
@@ -112,11 +113,23 @@ export const BO_CUC_QUYEN: PhanPQ[] = [
       { ten: "Giao hàng (tài xế, phụ xe)", coDinh: [
         { cot: "tao", nhan: "Phiếu giao, thu tiền — theo chuyến được gán" },
         { cot: "sua", nhan: "Giảm giá khi giao — ai giao cũng được (ghi lý do)" },
-      ], o: [
-        { ma: "doigia", cot: "sua", nhan: "Tăng giá khi giao", mo: "giá giao CAO hơn giá đơn, bắt buộc lý do" },
-      ] },
+        { cot: "khac", nhan: "Tăng giá khi giao — ở Hàng hoá → Thiết lập giá" },
+      ], o: [] },
       { ten: "Điều phối", o: [
         { ma: "dieuphoi", cot: "tao", nhan: "Chuyến hàng", mo: "lập chuyến, gán đơn vào xe, chọn tổ xe" },
+      ] },
+    ],
+  },
+  {
+    // Hàng hoá (17/12/2026, Vicky): gom mọi quyền về giá vào "Thiết lập giá".
+    ten: "Hàng hoá", mo: "Danh sách hàng hoá, Thiết lập giá",
+    nhom: [
+      { ten: "Danh sách hàng hoá", coDinh: [{ cot: "xem", nhan: "Hàng hoá — theo quyền Kho / Báo cáo / Sản phẩm" }], o: [
+        { ma: "sanpham", cot: "sua", nhan: "Sản phẩm", mo: "thêm, sửa (cả giá), ngưng bán" },
+      ] },
+      { ten: "Thiết lập giá", coDinh: [{ cot: "tao", nhan: "Bảng giá theo nhóm khách — sắp có", sapCo: true }], o: [
+        { ma: "suagia", cot: "sua", nhan: "Giá bán", mo: "chỉ sửa giá bán, không sửa tên / đơn vị / vỏ" },
+        { ma: "doigia", cot: "khac", nhan: "Tăng giá khi giao", mo: "tài xế giao giá CAO hơn giá đơn, bắt buộc lý do (giảm giá thì ai giao cũng được)" },
       ] },
     ],
   },
@@ -172,9 +185,8 @@ export const BO_CUC_QUYEN: PhanPQ[] = [
     ],
   },
   {
-    ten: "Thiết lập", mo: "Sản phẩm & giá, Xe, Danh mục chi phí",
+    ten: "Thiết lập", mo: "Xe, Danh mục chi phí",
     nhom: [
-      { ten: "Sản phẩm & giá bán", o: [{ ma: "sanpham", cot: "sua", nhan: "Sản phẩm", mo: "thêm, sửa giá bán, ngưng" }] },
       { ten: "Xe", o: [{ ma: "xe", cot: "sua", nhan: "Xe", mo: "thêm, sửa, ngưng" }] },
       { ten: "Danh mục chi phí", o: [{ ma: "dmcp", cot: "sua", nhan: "Nhóm chi phí", mo: "thêm, đổi tên, ngưng" }] },
     ],

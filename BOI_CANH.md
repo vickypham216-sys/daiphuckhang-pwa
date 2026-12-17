@@ -1248,3 +1248,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - `DonHang.DiemGiao[]` {Ten, SoDienThoai, DiaChi, Hang} (≤ 10). Địa chỉ / SĐT của đơn giữ của đại lý. Số lượng trong bảng hàng = TỔNG cả đơn; "Hàng" mỗi điểm chỉ là ghi chú.
 - Hiện ở: form đơn (tick "Giao hộ nhiều điểm", + Thêm điểm), chi tiết đơn, điều phối, danh sách chuyến của tài xế, form giao (nhắc nhập TỔNG), hoá đơn. PhieuGiao chép DiemGiao.
 - `GiaoHo` (bản một điểm vài phút trước) chỉ còn đọc qua `diemGiaoCua()`; lưu lại đơn thì chuyển sang DiemGiao. Rules: DiemGiao null hoặc list ≤ 10.
+
+## 17/12/2026 — Phân quyền: mục Hàng hoá → Thiết lập giá
+
+- Vicky: gom quyền về giá vào "Thiết lập giá". Mục mới **Hàng hoá**: nhóm "Danh sách hàng hoá" (`sanpham` — thêm, sửa cả giá, ngưng) + nhóm **Thiết lập giá**: `suagia` (MỚI — chỉ sửa giá bán), `doigia` (Tăng giá khi giao, vẫn ô riêng — Vicky chọn), "Bảng giá theo nhóm khách — sắp có" (⏳, chưa có tính năng; Vicky chọn làm sau).
+- Rules SanPham: thêm nhánh update chỉ đổi GiaBan (+SuaLuc/SuaBoi/NhatKyId) với `coQuyen('suagia')`. Người chỉ có suagia: màn "Thiết lập giá & sản phẩm" hiện, không có nút thêm / ngưng, form chỉ có ô giá (`DanhMuc chiSuaTruong`).
+- Không ai được cấp sẵn `suagia` (MAC_DINH không đổi) — sanpham vẫn bao gồm sửa giá.

@@ -184,6 +184,10 @@ service cloud.firestore {
         // Tồn chung (17/12/2026): mã sản phẩm gốc hoặc null; không tự trỏ.
         && (request.resource.data.get('TonTheo', null) == null || (request.resource.data.TonTheo is string && request.resource.data.TonTheo.size() <= 100 && request.resource.data.TonTheo != id))
         && (resource == null || coNhatKy('SanPham', id));
+      // Chỉ sửa giá bán (quyền 'suagia', 17/12/2026): không đụng trường khác.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['GiaBan', 'SuaLuc', 'SuaBoi', 'NhatKyId'])
+        && request.resource.data.GiaBan is number && request.resource.data.GiaBan >= 0
+        && coQuyen('suagia') && coNhatKy('SanPham', id);
       allow delete: if false;
     }
 

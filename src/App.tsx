@@ -273,7 +273,8 @@ export default function App() {
         ) : manHien === 'xe' ? (
           <DanhMuc key="xe" ch={XE} uid={phien.uid} duocSua={co('xe')} bangKV />
         ) : manHien === 'sanpham' ? (
-          <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={co('sanpham')} bangKV />
+          <DanhMuc key="sp" ch={SAN_PHAM} uid={phien.uid} duocSua={co('sanpham')} duocSuaGhi={co('sanpham') || co('suagia')}
+            chiSuaTruong={!co('sanpham') && co('suagia') ? ['GiaBan'] : undefined} bangKV />
         ) : manHien === 'hanghoa' ? (
           <HangHoa />
         ) : manHien === 'ncc' ? (
