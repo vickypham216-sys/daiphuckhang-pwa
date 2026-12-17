@@ -32,6 +32,7 @@ interface PhieuGiao {
   TT: ThanhToan
   PhaiThu: number
   KhongGiao: boolean
+  GhiChuGiao?: string | null
   /** Còn nằm trên máy, chưa gửi lên máy chủ (mất sóng). */
   chuaGui: boolean
 }
@@ -182,6 +183,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
                     {pg.KhongGiao ? '✖ Không giao được' : `✔ Đã giao · thu ${dinhDangSo(pg.PhaiThu)}đ`}{pg.chuaGui && ' · ⏳ chưa gửi'}
                   </small>
                 )}
+                {pg?.GhiChuGiao && <small className="ghi-chu-don">🚚 {pg.GhiChuGiao}</small>}
                 {pg && !pg.KhongGiao && <span className="hang-nut nho"><NutAnhHoaDon id={pg.id} h={pg as unknown as HoaDon} ma={maHoaDon(d.id, d.MaDon)} nho /></span>}
               </span>
               {moDuoc && !pg && d.TrangThai !== 'Huy' && moGiao !== d.id && (

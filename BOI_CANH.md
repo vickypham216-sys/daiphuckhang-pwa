@@ -1261,3 +1261,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - PDF tự ghép (`pdfTuCanvas` trong src/lib/anhHoaDon.ts): một trang rộng 105mm, ảnh JPEG nhúng — không thêm thư viện.
 - Tên file không dấu ("HD-D1 Tap hoa ….pdf") — Chromium đổi tên có dấu thành "download".
 - Chép ảnh truyền Promise vào ClipboardItem để không mất lượt bấm khi đang vẽ.
+
+## Ghi chú trên màn tài xế + ảnh/PDF hoá đơn (17/12/2026)
+- Form giao (GiaoHang): hiện ghi chú đơn (📝 GhiChuKhach · GhiChu) ngay dưới địa chỉ; ô "📝 Ghi chú giao hàng" chuyển lên đầu form (trước bảng hàng) — trước nằm cuối, tài xế không thấy.
+- Chuyến của tôi: dòng đã giao hiện PhieuGiao.GhiChuGiao (🚚, nền vàng `.ghi-chu-don`).
+- Ảnh/PDF hoá đơn (anhHoaDon.veCanvasHoaDon): thêm dòng "Giao hộ n: …" (DiemGiao) và "Ghi chú: …" (GhiChuGiao), tự xuống dòng. Ghi chú NỘI BỘ của đơn (GhiChu) KHÔNG in lên hoá đơn gửi khách.
+- Không đổi rules. Tài xế chưa sửa được ghi chú sau khi đã lưu phiếu.
