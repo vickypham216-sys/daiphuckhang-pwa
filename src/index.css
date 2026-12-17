@@ -1593,3 +1593,6 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .fd-giaoho-o { display: grid; gap: 8px; padding: 10px; border: 1px dashed var(--vien); border-radius: 8px; }
 @media (min-width: 700px) { .fd-giaoho-o { grid-template-columns: 1fr 1fr; } .fd-giaoho-dc, .fd-giaoho-o .ghi-chu { grid-column: 1 / -1; } }
 .giao-ho { color: #b45309; }
+.fd-diem-dau { display: flex; justify-content: space-between; align-items: center; grid-column: 1 / -1; }
+.ds-diem-giao { margin: 4px 0; padding-left: 20px; display: grid; gap: 4px; }
+.ds-diem-giao small { display: block; color: var(--chu-phu); }

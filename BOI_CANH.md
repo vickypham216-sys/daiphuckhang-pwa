@@ -1241,3 +1241,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Tài xế: tên hiện là người nhận + dòng cam "Giao hộ cho đại lý X — tiền, vỏ ghi cho đại lý". PhieuGiao chép `GiaoHo`. Chi tiết đơn, hoá đơn, điều phối hiện "Giao hộ tới".
 - Rules `donNoiDung`: GiaoHo null hoặc map {Ten 1–80, DiaChi 1–200, SoDienThoai}.
 - Chưa làm: ảnh / bản in hoá đơn vẫn in tên đại lý + giá (khách cuối có thể thấy giá sỉ của đại lý).
+
+## 17/12/2026 — Giao hộ: MỘT đơn tổng nhiều điểm (thay bản "mỗi điểm một đơn")
+
+- Vicky chốt: đại lý đặt, nhờ giao vài điểm cho khách của đại lý → làm **một đơn tổng** đứng tên đại lý. Tiền, vỏ thu ở các điểm ghi chung vào phiếu giao → cả đơn vào công nợ đại lý. Khách cuối nợ thì tài xế ghi phiếu tay cho khách ký (ngoài app); tiền thu nộp tiền mặt như thường.
+- `DonHang.DiemGiao[]` {Ten, SoDienThoai, DiaChi, Hang} (≤ 10). Địa chỉ / SĐT của đơn giữ của đại lý. Số lượng trong bảng hàng = TỔNG cả đơn; "Hàng" mỗi điểm chỉ là ghi chú.
+- Hiện ở: form đơn (tick "Giao hộ nhiều điểm", + Thêm điểm), chi tiết đơn, điều phối, danh sách chuyến của tài xế, form giao (nhắc nhập TỔNG), hoá đơn. PhieuGiao chép DiemGiao.
+- `GiaoHo` (bản một điểm vài phút trước) chỉ còn đọc qua `diemGiaoCua()`; lưu lại đơn thì chuyển sang DiemGiao. Rules: DiemGiao null hoặc list ≤ 10.

@@ -58,10 +58,12 @@ export interface DonHang {
   KenhBan?: string | null
   /** Người nhận đặt (nhân viên nhận đơn từ khách; có thể khác người nhập). */
   NguoiNhanDat?: string | null
-  /** Giao hộ (17/12/2026): đại lý đặt, giao tới khách của đại lý. Đơn vẫn đứng tên
-   *  đại lý (KhachHangId → công nợ tiền + vỏ của đại lý); DiaChi / SoDienThoai của
-   *  đơn = của điểm giao hộ để tài xế, điều phối thấy đúng nơi giao. */
-  GiaoHo?: GiaoHo | null
+  /** Giao nhiều điểm (17/12/2026, Vicky): đại lý đặt MỘT đơn tổng, nhờ giao tới
+   *  các khách của đại lý. Đơn đứng tên đại lý — cả đơn (tiền, vỏ thu ở các điểm)
+   *  tính công nợ cho đại lý; khách cuối nợ thì tài xế ghi phiếu tay riêng. */
+  DiemGiao?: DiemGiao[] | null
+  /** Bản đầu (một điểm, vài phút 17/12/2026) — chỉ còn để đọc. */
+  GiaoHo?: DiemGiao | null
   /** Khách hẹn trả bằng gì — dự kiến; thực tế xem phiếu giao. */
   ThanhToanDuKien?: 'TienMat' | 'ChuyenKhoan' | 'GhiNo' | null
 }
@@ -104,6 +106,8 @@ export function kiemTraDon(d: Pick<DonHang, 'KhachHangId' | 'NgayGiao' | 'Dong'>
   return null
 }
 
-export interface GiaoHo { Ten: string; SoDienThoai: string | null; DiaChi: string }
-/** "Giao hộ: Anh Bình · 0909…" — hiện cạnh tên đại lý. */
-export const nhanGiaoHo = (g?: GiaoHo | null) => (g ? `Giao hộ: ${[g.Ten, g.SoDienThoai].filter(Boolean).join(' · ')}` : '')
+export interface DiemGiao { Ten: string; SoDienThoai: string | null; DiaChi: string; Hang?: string | null }
+export const DIEM_GIAO_TOI_DA = 10
+/** Các điểm giao hộ của đơn (đọc cả bản cũ GiaoHo). */
+export const diemGiaoCua = (d: { DiemGiao?: DiemGiao[] | null; GiaoHo?: DiemGiao | null }): DiemGiao[] =>
+  d.DiemGiao?.length ? d.DiemGiao : d.GiaoHo ? [d.GiaoHo] : []

@@ -16,6 +16,8 @@ import {
   ngayVN,
   tomTatDong,
   tongTien,
+  diemGiaoCua,
+  DIEM_GIAO_TOI_DA,
   type DonHang as Don,
   type DongDon,
 } from '../lib/donHang'
@@ -27,6 +29,7 @@ import { luaChonXe, type Chuyen } from '../lib/dieuPhoi'
 import { ganDonVaoChuyen } from '../lib/ganDon'
 import { Icon } from '../components/BieuTuong'
 import { useNghe, useNgheMot } from '../lib/nghe'
+import DsDiemGiao from '../components/DsDiemGiao'
 import { taiXlsx } from '../lib/xuatExcel'
 import { laLoiMatMang, taoCoMa } from '../lib/maSo'
 import { DS_PTTT, TEN_PTTT, ptttHienThi, ptttTheoDon, type PTTT, CHUA_GIAO, TEN_LOC_TRA, khopTra, type LocTra, daTraTheoDon, giaoTheoDon, gopDon, locDon, quaHan, soNgayCho, type KyDon } from '../lib/dsDon'
@@ -253,7 +256,11 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
   const [ghiChu, setGhiChu] = useState(dau?.GhiChu ?? nhap?.ghiChu ?? '')
   const [pttt, setPttt] = useState<PTTT | ''>(dau?.ThanhToanDuKien ?? (nhap?.pttt as PTTT | '' | undefined) ?? '')
   // Giao hộ (17/12/2026): đại lý đặt, giao tới khách của đại lý — công nợ vẫn của đại lý.
-  const [giaoHo, setGiaoHo] = useState(() => ({ bat: !!dau?.GiaoHo, Ten: dau?.GiaoHo?.Ten ?? '', SoDienThoai: dau?.GiaoHo?.SoDienThoai ?? '', DiaChi: dau?.GiaoHo?.DiaChi ?? '' }))
+  // Giao nhiều điểm: một đơn tổng của đại lý + danh sách điểm giao (người nhận, địa chỉ, hàng).
+  type ODiem = { Ten: string; SoDienThoai: string; DiaChi: string; Hang: string }
+  const diemTrong: ODiem = { Ten: '', SoDienThoai: '', DiaChi: '', Hang: '' }
+  const [diem, setDiem] = useState<ODiem[]>(() => (dau ? diemGiaoCua(dau) : []).map((x) => ({ Ten: x.Ten, SoDienThoai: x.SoDienThoai ?? '', DiaChi: x.DiaChi, Hang: x.Hang ?? '' })))
+  const suaDiem = (i: number, o: Partial<ODiem>) => setDiem(diem.map((x, j) => (j === i ? { ...x, ...o } : x)))
   // Xe giao: '' = để điều phối xếp; 'c:<chuyến>' = vào thẳng chuyến; 'x:<xe>' = xe dự kiến.
   const [xeChon, setXeChon] = useState(dau?.XeDuKien && !saoChep ? `x:${dau.XeDuKien.XeId}` : nhap?.xeChon ?? '')
   // Tự lưu nháp mỗi lần đổi (chỉ đơn mới). Rỗng → xoá nháp.
@@ -354,19 +361,20 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
     if (l) return setLoi(l)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ngayTaoDon) || ngayTaoDon > homNay) return setLoi('Ngày tạo đơn không hợp lệ (không được sau hôm nay).')
     if (ngay < ngayTaoDon) return setLoi(`Ngày giao (${hienNgay(ngay)}) trước ngày tạo đơn (${hienNgay(ngayTaoDon)}).`)
-    if (giaoHo.bat && (!giaoHo.Ten.trim() || !giaoHo.DiaChi.trim())) return setLoi('Giao hộ: cần tên người nhận và địa chỉ giao.')
+    const diemLuu = diem.filter((x) => x.Ten.trim() || x.DiaChi.trim() || x.Hang.trim())
+    if (diemLuu.some((x) => !x.Ten.trim() || !x.DiaChi.trim())) return setLoi('Điểm giao: mỗi điểm cần tên người nhận và địa chỉ.')
     setBan(true)
     const xeX = !suaDaGan && xeHien.startsWith('x:') ? dsXe.find((x) => x.id === xeHien.slice(2)) : undefined
     const xeDuKien = suaDaGan ? dau?.XeDuKien ?? null : xeX ? { XeId: xeX.id, BienSo: xeX.BienSo } : null
-    // Đơn giao hộ: địa chỉ / SĐT của đơn là của điểm giao; của đại lý lấy lại từ danh sách khách.
+    // Đơn cũ (bản một điểm) có thể đã đè địa chỉ đại lý — lấy lại từ danh sách khách.
     const goc = khach.find((k) => k.id === kh!.id)
-    const gh = giaoHo.bat ? { Ten: giaoHo.Ten.trim().slice(0, 80), SoDienThoai: giaoHo.SoDienThoai.replace(/[^\d+]/g, '') || null, DiaChi: giaoHo.DiaChi.trim().slice(0, 200) } : null
     const du = {
       KhachHangId: kh!.id,
       TenKhach: kh!.Ten,
-      DiaChi: gh ? gh.DiaChi : goc ? String(goc.DiaChi ?? '') : kh!.DiaChi,
-      SoDienThoai: gh?.SoDienThoai ?? (goc ? (goc.SoDienThoai as string) ?? null : kh!.SoDienThoai ?? null),
-      GiaoHo: gh,
+      DiaChi: goc ? String(goc.DiaChi ?? '') : kh!.DiaChi,
+      SoDienThoai: goc ? (goc.SoDienThoai as string) ?? null : kh!.SoDienThoai ?? null,
+      DiemGiao: diemLuu.length ? diemLuu.map((x) => ({ Ten: x.Ten.trim().slice(0, 80), SoDienThoai: x.SoDienThoai.replace(/[^\d+]/g, '') || null, DiaChi: x.DiaChi.trim().slice(0, 200), Hang: x.Hang.trim().slice(0, 120) || null })) : null,
+      GiaoHo: null,
       GhiChuKhach: kh!.GhiChu ?? null,
       NgayGiao: ngay,
       NgayTao: ngayTaoDon,
@@ -479,17 +487,20 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
             {kh ? (
               <div className="fd-giaoho">
                 <label className="fd-giaoho-bat">
-                  <input type="checkbox" checked={giaoHo.bat} onChange={(e) => setGiaoHo({ ...giaoHo, bat: e.target.checked })} />
-                  <span>🚚 Giao hộ tới khách của {kh.Ten} <small>(tiền và vỏ vẫn tính cho {kh.Ten})</small></span>
+                  <input type="checkbox" checked={diem.length > 0} onChange={(e) => setDiem(e.target.checked ? [{ ...diemTrong }, { ...diemTrong }] : [])} />
+                  <span>🚚 Giao hộ nhiều điểm cho khách của {kh.Ten} <small>(một đơn tổng — tiền, vỏ thu ở các điểm đều tính công nợ cho {kh.Ten})</small></span>
                 </label>
-                {giaoHo.bat && (
-                  <div className="fd-giaoho-o">
-                    <label>Người nhận *<input value={giaoHo.Ten} maxLength={80} placeholder="VD: Quán cà phê Mai" onChange={(e) => setGiaoHo({ ...giaoHo, Ten: e.target.value })} /></label>
-                    <label>SĐT người nhận<input inputMode="tel" value={giaoHo.SoDienThoai} placeholder="Để trống nếu không có" onChange={(e) => setGiaoHo({ ...giaoHo, SoDienThoai: e.target.value })} /></label>
-                    <label className="fd-giaoho-dc">Địa chỉ giao *<input value={giaoHo.DiaChi} maxLength={200} placeholder="Số nhà, đường, phường" onChange={(e) => setGiaoHo({ ...giaoHo, DiaChi: e.target.value })} /></label>
-                    <p className="ghi-chu">Mỗi điểm giao một đơn. Điểm thứ hai: lưu đơn này rồi bấm "Sao chép" và đổi người nhận / địa chỉ.</p>
+                {diem.map((x, i) => (
+                  <div key={i} className="fd-giaoho-o">
+                    <div className="fd-diem-dau"><b>Điểm {i + 1}</b><button type="button" className="nhap-bo" aria-label={`Bỏ điểm ${i + 1}`} onClick={() => setDiem(diem.filter((_, j) => j !== i))}>✕</button></div>
+                    <label>Người nhận *<input value={x.Ten} maxLength={80} placeholder="VD: Quán cà phê Mai" onChange={(e) => suaDiem(i, { Ten: e.target.value })} /></label>
+                    <label>SĐT<input inputMode="tel" value={x.SoDienThoai} placeholder="Không bắt buộc" onChange={(e) => suaDiem(i, { SoDienThoai: e.target.value })} /></label>
+                    <label className="fd-giaoho-dc">Địa chỉ *<input value={x.DiaChi} maxLength={200} placeholder="Số nhà, đường, phường" onChange={(e) => suaDiem(i, { DiaChi: e.target.value })} /></label>
+                    <label className="fd-giaoho-dc">Hàng giao điểm này<input value={x.Hang} maxLength={120} placeholder="VD: 3 bình 20L, thu 2 vỏ" onChange={(e) => suaDiem(i, { Hang: e.target.value })} /></label>
                   </div>
-                )}
+                ))}
+                {diem.length > 0 && diem.length < DIEM_GIAO_TOI_DA && <button type="button" className="nut-vien dh-nho" onClick={() => setDiem([...diem, { ...diemTrong }])}>+ Thêm điểm giao</button>}
+                {diem.length > 0 && <p className="ghi-chu">Số lượng trong bảng hàng là TỔNG cả đơn. Khách cuối nợ thì tài xế ghi phiếu tay cho khách ký; tiền thu được nộp chung, cả đơn vào công nợ {kh.Ten}.</p>}
               </div>
             ) : (
               <ChonKhach
@@ -739,8 +750,8 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
     <div className="ctd">
       <div className="ctd-luoi">
         <dl>
-          <dt>{d.GiaoHo ? 'Khách (đại lý)' : 'Người nhận'}</dt><dd><b>{d.TenKhach}</b></dd>
-          {d.GiaoHo && <><dt>Giao hộ tới</dt><dd><b>{d.GiaoHo.Ten}</b> <small className="ghi-chu">· công nợ tính cho {d.TenKhach}</small></dd></>}
+          <dt>{diemGiaoCua(d).length ? 'Khách (đại lý)' : 'Người nhận'}</dt><dd><b>{d.TenKhach}</b></dd>
+          {diemGiaoCua(d).length > 0 && <><dt>Giao hộ {diemGiaoCua(d).length} điểm</dt><dd><DsDiemGiao ds={diemGiaoCua(d)} /><small className="ghi-chu">Cả đơn tính công nợ cho {d.TenKhach}</small></dd></>}
           <dt>Điện thoại</dt><dd>{d.SoDienThoai ? <a className="goi" href={`tel:${d.SoDienThoai}`}>{d.SoDienThoai}</a> : '—'}</dd>
           <dt>Địa chỉ</dt><dd>{d.DiaChi}</dd>
           {(kh?.KhuVuc || kh?.PhuongXa) ? <><dt>Khu vực</dt><dd>{[kh?.PhuongXa, kh?.KhuVuc].filter(Boolean).join(', ')}</dd></> : null}

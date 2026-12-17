@@ -236,11 +236,9 @@ service cloud.firestore {
         && (d.get('KenhBanId', null) == null || kenhHopLe(d))
         && (d.get('NguoiNhanDat', null) == null || (d.NguoiNhanDat is string && d.NguoiNhanDat.size() <= 80))
         && d.get('ThanhToanDuKien', null) in [null, 'TienMat', 'ChuyenKhoan', 'GhiNo']
-        // Giao hộ (17/12/2026): đại lý đặt, giao tới khách của đại lý.
-        && (d.get('GiaoHo', null) == null
-            || (d.GiaoHo is map && d.GiaoHo.keys().hasOnly(['Ten', 'SoDienThoai', 'DiaChi'])
-                && d.GiaoHo.Ten is string && d.GiaoHo.Ten.size() > 0 && d.GiaoHo.Ten.size() <= 80
-                && d.GiaoHo.DiaChi is string && d.GiaoHo.DiaChi.size() > 0 && d.GiaoHo.DiaChi.size() <= 200));
+        // Giao hộ nhiều điểm (17/12/2026): một đơn tổng của đại lý + danh sách điểm (≤ 10).
+        && (d.get('DiemGiao', null) == null || (d.DiemGiao is list && d.DiemGiao.size() <= 10))
+        && (d.get('GiaoHo', null) == null || d.GiaoHo is map);
     }
     // Kênh bán: kênh có sẵn (GIỮ KHỚP KENH_MAC_DINH trong src/lib/dsDon.ts) hoặc kênh Admin thêm.
     function kenhHopLe(d) {
