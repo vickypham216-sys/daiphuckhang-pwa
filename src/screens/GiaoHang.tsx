@@ -10,7 +10,8 @@ import { useQuyen } from '../lib/quyen'
 import { idTon, lapBangTon } from '../../functions/src/tonTheo'
 import { db } from '../lib/firebase'
 import { dinhDangSo, docSo } from '../lib/so'
-import type { DonHang } from '../lib/donHang'
+import { diemGiaoCua, type DonHang } from '../lib/donHang'
+import DsDiemGiao from '../components/DsDiemGiao'
 import type { Chuyen } from '../lib/dieuPhoi'
 import { noiDungChuyenKhoan, type TaiKhoanNhan } from '../lib/vietQR'
 import type { CoId } from '../lib/nghe'
@@ -167,7 +168,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     b.set(ref, {
       ChuyenId: c.id, Ngay: c.Ngay, XeId: c.XeId, BienSo: c.BienSo, SoChuyen: c.SoChuyen,
       DonId: don?.id ?? null, TaiCho: taiCho,
-      KhachHangId: don?.KhachHangId ?? kh?.id ?? null, TenKhach: tenKhach, DiaChi: don?.DiaChi ?? kh?.DiaChi ?? '', GiaoHo: don?.GiaoHo ?? null,
+      KhachHangId: don?.KhachHangId ?? kh?.id ?? null, TenKhach: tenKhach, DiaChi: don?.DiaChi ?? kh?.DiaChi ?? '', DiemGiao: don ? diemGiaoCua(don) : null,
       Dong: dong, Vo: vo.filter((v) => giaoCoVo > 0 || v.VoThu > 0),
       TT, TienHang: can - tienCoc(vo), TienCoc: tienCoc(vo), PhaiThu: can,
       KhongGiao: khongGiao,
@@ -195,8 +196,11 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const tc = tienCoc(vo)
   return (
     <div className="form-giao">
-      <h3>{taiCho ? 'Đơn tại chỗ' : `Giao: ${don!.GiaoHo ? don!.GiaoHo.Ten : don!.TenKhach}`}</h3>
-      {!taiCho && don!.GiaoHo && <p className="giao-ho">🚚 Giao hộ cho đại lý <b>{don!.TenKhach}</b>. Tiền và vỏ ghi cho đại lý — thu tiền theo dặn của đại lý.</p>}
+      <h3>{taiCho ? 'Đơn tại chỗ' : `Giao: ${don!.TenKhach}`}</h3>
+      {!taiCho && diemGiaoCua(don!).length > 0 && <>
+        <p className="giao-ho">🚚 Giao hộ {diemGiaoCua(don!).length} điểm cho đại lý. Nhập TỔNG hàng, vỏ, tiền của cả các điểm — tất cả ghi cho {don!.TenKhach}. Khách cuối nợ: ghi phiếu tay cho khách ký.</p>
+        <DsDiemGiao ds={diemGiaoCua(don!)} />
+      </>}
       {!taiCho && <p className="ghi-chu">📍 {don!.DiaChi}</p>}
 
       {taiCho &&

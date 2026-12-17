@@ -8,7 +8,8 @@ import { collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where }
 import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
-import { hienNgay, ngayVN, tomTatDong, type DonHang } from '../lib/donHang'
+import { diemGiaoCua, hienNgay, ngayVN, tomTatDong, type DonHang } from '../lib/donHang'
+import DsDiemGiao from '../components/DsDiemGiao'
 import { CHUYEN_CHUA_XONG, TEN_TRANG_THAI_CHUYEN, chuyenCuaToi, type Chuyen } from '../lib/dieuPhoi'
 import { gioPhut, type PhieuXuat } from '../lib/xuatKho'
 import { TEN_PTTT } from '../lib/dsDon'
@@ -168,9 +169,10 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
           return (
             <li key={d.id} className={pg ? 'da-giao' : ''}>
               <span>
-                <strong>{d.GiaoHo ? d.GiaoHo.Ten : d.TenKhach}</strong>
-                {d.GiaoHo && <small className="giao-ho">🚚 Giao hộ cho đại lý <b>{d.TenKhach}</b> — tiền, vỏ ghi cho đại lý</small>}
+                <strong>{d.TenKhach}</strong>
                 <small>📍 {d.DiaChi}</small>
+                {diemGiaoCua(d).length > 0 && <small className="giao-ho">🚚 Giao hộ {diemGiaoCua(d).length} điểm — tiền, vỏ ghi chung cho đại lý; khách nợ ghi phiếu tay:</small>}
+                {diemGiaoCua(d).length > 0 && <DsDiemGiao ds={diemGiaoCua(d)} />}
                 {d.SoDienThoai && <small>📞 <a className="goi" href={`tel:${d.SoDienThoai}`}>{d.SoDienThoai}</a></small>}
                 <small>{tomTatDong(d.Dong)}</small>
                 {d.ThanhToanDuKien && <small>💳 Khách hẹn trả: <b>{TEN_PTTT[d.ThanhToanDuKien]}</b></small>}
