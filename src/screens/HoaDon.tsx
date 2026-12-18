@@ -224,14 +224,14 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?:
               <strong>{dinhDangSo(d.thanhTien)}</strong>
             </div>
             <div>
+              {/* Ghi rõ "SL đvt × giá" (Vicky 18/12/2026). */}
               <span className={d.lechSL ? 'o-lech' : ''}>
-                {h.TaiCho || !d.lechSL ? `Số ${d.SoLuong}` : `Đặt ${d.SoLuongDon} → giao ${d.SoLuong}`}
+                {h.TaiCho || !d.lechSL ? d.SoLuong : `Đặt ${d.SoLuongDon} → giao ${d.SoLuong}`} {d.DonVi.toLowerCase()}
               </span>
-              {' · '}
+              {' × '}
               <span className={d.lechGia ? 'o-lech' : ''}>
-                {d.lechGia ? `Giá ${dinhDangSo(d.GiaDon)} → ${dinhDangSo(d.DonGia)}` : `Giá ${dinhDangSo(d.DonGia)}`}
+                {dinhDangSo(d.DonGia)}{d.lechGia && ` (giá đơn ${dinhDangSo(d.GiaDon)})`}
               </span>
-              <small> {d.DonVi.toLowerCase()}</small>
             </div>
           </li>
         ))}
