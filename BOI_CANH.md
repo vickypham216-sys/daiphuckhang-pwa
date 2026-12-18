@@ -1272,3 +1272,6 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - `src/lib/congTy.ts` (CONG_TY, DONG_CONG_TY): tên công ty, ĐC, Kho, ĐT — sửa một chỗ.
 - Ảnh/PDF hoá đơn: 4 dòng công ty ngay dưới thanh xanh, chữ 14px (nhỏ hơn phần còn lại 16–20px).
 - Cũng in ở phiếu đặt hàng (DonHang inDon) và phiếu thu/chi (noKhach inPhieu), chữ nhỏ.
+
+## Chi tiết hoá đơn: dòng hàng ghi "SL đvt × giá" (18/12/2026)
+- HoaDon.tsx: "Số 10 · Giá 49.000 bình" → "10 bình × 49.000". Giao lệch: "Đặt 12 → giao 10 bình × …"; giá lệch: "× 49.000 (giá đơn 50.000)" (vẫn tô o-lech).
