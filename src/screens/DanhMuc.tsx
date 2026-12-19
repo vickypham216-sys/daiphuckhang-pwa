@@ -332,6 +332,28 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
     setDangSua(null)
   }
 
+  // Đổi một lần tên khách cũ sang VIẾT HOA (Vicky 19/12/2026). Mỗi khách một
+  // lần sửa kèm nhật ký (xem / hoàn tác được trong Nhật ký thay đổi).
+  const truongHoa = ch.truong.find((t) => t.vietHoa)
+  const canHoa = truongHoa && duocSuaGhi ? tatCa.filter((x) => typeof x[truongHoa.ma] === 'string' && x[truongHoa.ma] !== vietHoa(x[truongHoa.ma] as string)) : []
+  const [dangHoa, setDangHoa] = useState<string | null>(null)
+  async function hoaTatCa() {
+    if (!truongHoa || !canHoa.length) return
+    if (!confirm(`Đổi ${canHoa.length} tên ${ch.tenMot} sang VIẾT HOA? Mỗi lần đổi có ghi nhật ký.`)) return
+    let n = 0; const loi: string[] = []
+    for (const x of canHoa) {
+      setDangHoa(`Đang đổi ${n + loi.length + 1}/${canHoa.length}…`)
+      const cu = String(x[truongHoa.ma])
+      try {
+        await suaKemNhatKy(ch.boSuuTap, x.id!, 'update', { [truongHoa.ma]: vietHoa(cu), SuaLuc: serverTimestamp(), SuaBoi: uid },
+          { hanhDong: 'sua', moTa: `Viết hoa tên ${ch.tenMot}`, ten: cu, truoc: x })
+        n++
+      } catch { loi.push(cu) }
+    }
+    setDangHoa(null)
+    setTin(`Đã viết hoa ${n} tên ${ch.tenMot}.${loi.length ? ` Lỗi ${loi.length}: ${loi.slice(0, 5).join(', ')}${loi.length > 5 ? '…' : ''}` : ''}`)
+  }
+
   async function doiTrangThai(x: BanGhi) {
     const ngung = x.TrangThai !== 'Inactive'
     if (ngung && !confirm(`Ngưng dùng ${ch.tieuDe(x)}? Chứng từ cũ vẫn giữ nguyên; chỉ không chọn được nữa.`)) return
@@ -470,6 +492,12 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
               <FormBanGhi ch={ch} dau={ch.macDinh ?? {}} tatCa={tatCa} luu={them} huy={() => setMoThem(false)} nutLuu="Thêm" />
             </section>
           </div>
+        )}
+        {canHoa.length > 0 && !moNhap && !moThem && (
+          <p className="tin-tot man-rong-tin hoa-ten">
+            Có {canHoa.length} {ch.tenMot} tên chưa viết hoa.{' '}
+            <button className="dh-nho" onClick={hoaTatCa} disabled={!!dangHoa}>{dangHoa ?? `Viết hoa ${canHoa.length} tên`}</button>
+          </p>
         )}
         {moNhap && (
           <div className="man man-rong">
