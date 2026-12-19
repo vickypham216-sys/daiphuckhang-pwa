@@ -1283,3 +1283,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Tạo từng khách qua `taoKhach` (tự cấp KH00000x như Thêm khách). Địa chỉ trống → mặc định "Chưa cập nhật" (rules bắt buộc DiaChi); Nhóm trống → "Đại lý".
 - File "Đơn Hàng ĐPK Tháng 12", sheet "Danh sách đại lý": 190 dòng → 187 khách (3 tên lặp: Công trình Ánh Dương, Thanh Thư Giang Điền, Kim Anh Phú Sơn Phong Phú). File chỉ có tên — không SĐT/địa chỉ; giá riêng từng đại lý (lv19, vv) CHƯA nhập.
 - Test: scripts/kiemTraNhapKhach.ts (FILE_KHACH=… để chạy thêm với file thật).
+
+## Tên khách VIẾT HOA (19/12/2026)
+- Truong.vietHoa (DanhMuc): ô hiện chữ hoa (text-transform) và lamSach lưu `vietHoa()` = gộp khoảng trắng + toLocaleUpperCase('vi-VN'). Bật cho KhachHang.Ten → áp cho Thêm khách, Sửa khách, popup thêm khách trong form đơn.
+- Nhập Excel: tên cũng VIẾT HOA. Khách cũ đã lưu chữ thường KHÔNG tự đổi (chỉ đổi khi ai đó mở Sửa và Lưu).
+- File gửi Vicky: Danh_sach_khach_hang_import.xlsx (sheet "Khách hàng": Tên khách / SĐT / Địa chỉ / Nhóm khách / Khu vực), 187 đại lý.

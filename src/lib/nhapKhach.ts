@@ -64,7 +64,8 @@ export function chuanBiNhap(
   const lay = (h: O[], c?: number) => (c == null ? '' : chu(h[c] ?? null))
   for (let i = dauBang + 1; i < dong.length; i++) {
     const h = dong[i] ?? []
-    const ten = lay(h, cot.ten).slice(0, 120)
+    // Tên khách VIẾT HOA cho đồng nhất (Vicky 19/12/2026).
+    const ten = lay(h, cot.ten).toLocaleUpperCase('vi-VN').slice(0, 120)
     const k = khoaTen(ten)
     // Bỏ dòng trống, dòng tổng, dòng chỉ có số.
     if (!k || /^(tong( cong| so| ket)?|cong|total|sum)( |$)/.test(k) && !/^cong (ty|trinh)/.test(k) && k.split(' ').length <= 3 || /^\d+$/.test(k)) continue

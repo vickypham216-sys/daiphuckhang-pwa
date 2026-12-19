@@ -30,6 +30,8 @@ export interface Truong {
   hienKhi?: (d: BanGhi) => boolean
   /** Thuộc tab nào của form (khi cấu hình có `tabs`); bỏ trống = tab đầu. */
   tab?: string
+  /** Lưu VIẾT HOA (tên khách — Vicky 19/12/2026, cho đồng nhất). */
+  vietHoa?: boolean
 }
 
 export type BanGhi = Record<string, unknown> & { id?: string; TrangThai?: 'Active' | 'Inactive' }
@@ -108,6 +110,7 @@ function OTruong({ t, gt, doi }: { t: Truong; gt: unknown; doi: (v: unknown) => 
         value={String(gt ?? '')}
         onChange={(e) => doi(e.target.value)}
         placeholder={t.goiY}
+        style={t.vietHoa ? { textTransform: 'uppercase' } : undefined}
       />
     )
   return (
@@ -119,6 +122,9 @@ function OTruong({ t, gt, doi }: { t: Truong; gt: unknown; doi: (v: unknown) => 
   )
 }
 
+/** VIẾT HOA + gộp khoảng trắng (tên khách). */
+export const vietHoa = (s: string) => s.replace(/\s+/g, ' ').trim().toLocaleUpperCase('vi-VN')
+
 /** Làm sạch trước khi ghi: cắt khoảng trắng, bỏ ô đang ẩn, kiểm tra kiểu. */
 function lamSach(ch: CauHinhDanhMuc, d: BanGhi, tatCa: BanGhi[]): { du: Record<string, unknown> } | { loi: string } {
   const du: Record<string, unknown> = {}
@@ -129,6 +135,7 @@ function lamSach(ch: CauHinhDanhMuc, d: BanGhi, tatCa: BanGhi[]): { du: Record<s
     }
     let v = d[t.ma]
     if (typeof v === 'string') v = v.trim()
+    if (t.vietHoa && typeof v === 'string') v = vietHoa(v)
     if ((t.kieu === 'tien' || t.kieu === 'so') && !rong(v) && typeof v !== 'number')
       return { loi: `${t.nhan}: "${String(v)}" không phải số.` }
     if (t.batBuoc && rong(v)) return { loi: `Thiếu ${t.nhan.toLowerCase()}.` }
