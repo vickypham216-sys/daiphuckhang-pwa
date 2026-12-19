@@ -100,7 +100,7 @@ export const KHACH_HANG: CauHinhDanhMuc = {
   truong: [
     // Theo mẫu "Thêm khách hàng" KiotViet (Vicky 09/12/2026). Mã để trống → tự cấp KH000001.
     { ma: 'MaKH', nhan: 'Mã khách hàng', kieu: 'chu', goiY: 'Để trống: tự cấp mã (KH000001…)' },
-    { ma: 'Ten', nhan: 'Tên khách / cửa hàng', kieu: 'chu', batBuoc: true },
+    { ma: 'Ten', nhan: 'Tên khách / cửa hàng', kieu: 'chu', batBuoc: true, vietHoa: true },
     { ma: 'SoDienThoai', nhan: 'Số điện thoại', kieu: 'sdt' },
     { ma: 'DiaChi', nhan: 'Địa chỉ giao', kieu: 'dai', batBuoc: true, goiY: 'Số nhà, toà nhà, ngõ, đường' },
     { ma: 'KhuVuc', nhan: 'Khu vực', kieu: 'chu', goiY: 'Tỉnh/TP - Quận/Huyện' },
