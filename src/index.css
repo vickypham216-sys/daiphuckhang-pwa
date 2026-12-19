@@ -1603,3 +1603,11 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .nut-hd-menu button:hover, .nut-hd-menu button:focus { background: var(--nen-phu, #eef4ff); }
 /* Ghi chú đơn / ghi chú giao trên màn tài xế (17/12/2026) */
 .ghi-chu-don { color: #92400e; background: #fffbeb; border-left: 3px solid #f59e0b; padding: 4px 8px; border-radius: 4px; white-space: pre-wrap; }
+/* Nhập khách từ Excel (19/12/2026) */
+.nhap-kh-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 12px; margin: 10px 0; }
+.nhap-kh-luoi label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.nhap-kh-bang { max-height: 55vh; overflow: auto; border: 1px solid #e5e7eb; border-radius: 6px; margin: 8px 0; }
+.nhap-kh-bang table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.nhap-kh-bang th { position: sticky; top: 0; background: #f9fafb; text-align: left; }
+.nhap-kh-bang th, .nhap-kh-bang td { padding: 4px 8px; border-bottom: 1px solid #f1f5f9; }
+.nhap-kh-bo td { color: #9ca3af; }
