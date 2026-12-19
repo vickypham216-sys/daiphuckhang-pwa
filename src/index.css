@@ -1626,3 +1626,10 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .ct-h3 { margin: 4px 0 0; font-size: 15px; }
 .ct-dong .ctk-ma { width: auto; border: 0; flex: 0 0 auto; text-decoration: underline; }
 .ct-dong li > span:nth-child(2) { flex: 1; color: var(--chu-phu); font-size: 0.9em; }
+/* Sửa hoá đơn: thêm / bỏ sản phẩm (19/12/2026) */
+.sua-hd .bang-giao-dong { position: relative; padding-right: 34px; }
+.sua-hd-xoa { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 30px; min-height: 30px; padding: 0; color: #b91c1c; }
+.sua-hd-bo > span { text-decoration: line-through; opacity: .6; }
+.sua-hd-them { position: relative; }
+.sua-hd-them .ds-goi-y { position: absolute; left: 0; right: 0; z-index: 5; }
+.sua-hd-them input { width: 100%; }

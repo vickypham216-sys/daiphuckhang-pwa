@@ -26,7 +26,7 @@ import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
-import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua } from "./suaHoaDonLogic";
+import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
 import { coGiamGia, coGiaoThieu, coTangGia, kiemTraPhieuGiao, tienCoc, tienHang, type DongGiao, type VoGiao } from "./giaoLogic";
 import { batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
 
@@ -1307,6 +1307,15 @@ export const suaHoaDon = onCall(async (req) => {
     if (!snap.exists) throw new HttpsError("not-found", "Hoá đơn không còn (có thể đã huỷ).");
     const cu = snap.data()!;
     if (cu.KhongGiao === true) throw new HttpsError("failed-precondition", "Phiếu \"không giao được\" — huỷ phiếu để giao lại thay vì sửa.");
+    // Sản phẩm THÊM vào hoá đơn (19/12/2026): đọc danh mục — tên, đơn vị, có vỏ, giá bán; không tin app.
+    const daCo = new Set(((cu.Dong ?? []) as DongGiao[]).map((d) => d.SanPhamId));
+    const idMoi = dongSua.filter((d) => !daCo.has(d.SanPhamId) && d.SoLuong > 0).map((d) => d.SanPhamId);
+    const spMoi: Record<string, SpMoi> = {};
+    for (const s of await Promise.all(idMoi.map((x) => tx.get(db().collection("SanPham").doc(x))))) {
+      const d = s.data();
+      if (s.exists && d && d.TrangThai !== "Inactive")
+        spMoi[s.id] = { Ten: String(d.Ten ?? "").slice(0, 120), DonVi: String(d.DonVi ?? ""), CoVo: d.CoVo === true, GiaBan: Number.isInteger(d.GiaBan) && d.GiaBan >= 0 ? d.GiaBan : 0 };
+    }
     const c = await tx.get(db().collection("Chuyen").doc(String(cu.ChuyenId)));
     const tt = String(c.data()?.TrangThai ?? "");
     const daChot = tt === "HoanThanh";
@@ -1317,7 +1326,7 @@ export const suaHoaDon = onCall(async (req) => {
     let ketQua: { daChot: boolean; noTienThem?: number; noVoThem?: number; traKho?: number };
 
     if (daChot) {
-      const kq = tinhSuaSauChot(cu as PhieuSua, dongSua);
+      const kq = tinhSuaSauChot(cu as PhieuSua, dongSua, spMoi);
       if (typeof kq === "string") throw new HttpsError("invalid-argument", kq);
       const khId: string | null = cu.KhachHangId ?? null;
       const refCn = khId ? db().collection("CongNoKhach").doc(khId) : null;
@@ -1336,7 +1345,7 @@ export const suaHoaDon = onCall(async (req) => {
       Object.entries(traKho).forEach(([sp, n], i) => tx.set(refTon[i], { Day: (snapTon[i].data()?.Day ?? 0) + n, CapNhat: luc }, { merge: true }));
       ketQua = { daChot: true, noTienThem: kq.NoTienThem, noVoThem: kq.NoVoThem, traKho: Object.values(traKho).reduce((s, n) => s + n, 0) };
     } else {
-      const dong = apDong(cu.Dong as DongGiao[], dongSua);
+      const dong = apDong(cu.Dong as DongGiao[], dongSua, spMoi);
       if (typeof dong === "string") throw new HttpsError("invalid-argument", dong);
       const vo = req.data?.Vo === undefined ? (cu.Vo as VoGiao[]) : docVoSua(req.data.Vo);
       if (typeof vo === "string") throw new HttpsError("invalid-argument", vo);

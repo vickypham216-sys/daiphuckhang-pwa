@@ -30,15 +30,30 @@ export function docDongSua(v: unknown): DongSua[] | string {
   return kq
 }
 
-/** Áp số / giá mới lên đúng các dòng cũ (không thêm sản phẩm mới). */
-export function apDong(cu: DongGiao[], moi: DongSua[]): DongGiao[] | string {
-  for (const m of moi) if (!cu.some((d) => d.SanPhamId === m.SanPhamId)) return "Chỉ sửa được các dòng đã có trên hoá đơn."
-  const dong = cu.map((d) => {
+/** Thông tin sản phẩm (danh mục, máy chủ đọc) cho dòng THÊM mới khi sửa hoá đơn. */
+export interface SpMoi { Ten: string; DonVi: string; CoVo: boolean; GiaBan: number }
+
+/**
+ * Áp số / giá mới lên các dòng cũ; THÊM sản phẩm mới (19/12/2026, Vicky) nếu
+ * có trong `spMoi` (máy chủ đọc từ danh mục). Dòng không có trên đơn đặt
+ * (SoLuongDon = 0) mà số về 0 thì bỏ khỏi hoá đơn (= xoá dòng).
+ * Dòng mới: SoLuongDon 0, GiaDon = giá bán danh mục (tăng giá vẫn cần quyền).
+ */
+export function apDong(cu: DongGiao[], moi: DongSua[], spMoi: Record<string, SpMoi> = {}): DongGiao[] | string {
+  const dong: DongGiao[] = cu.map((d) => {
     const m = moi.find((x) => x.SanPhamId === d.SanPhamId)
     return m ? { ...d, SoLuong: m.SoLuong, DonGia: m.DonGia } : d
   })
-  if (dong.every((d) => d.SoLuong === 0)) return "Mọi dòng đều 0 — dùng \"Huỷ hoá đơn\" thay vì sửa."
-  return dong
+  for (const m of moi) {
+    if (cu.some((d) => d.SanPhamId === m.SanPhamId) || m.SoLuong === 0) continue
+    const sp = spMoi[m.SanPhamId]
+    if (!sp) return "Sản phẩm thêm vào không có trong danh mục (hoặc đã ngưng bán)."
+    dong.push({ SanPhamId: m.SanPhamId, Ten: sp.Ten, DonVi: sp.DonVi, CoVo: sp.CoVo, SoLuongDon: 0, SoLuong: m.SoLuong, GiaDon: sp.GiaBan, DonGia: m.DonGia })
+  }
+  const con = dong.filter((d) => d.SoLuong > 0 || d.SoLuongDon > 0)
+  if (con.length === 0 || con.every((d) => d.SoLuong === 0)) return "Mọi dòng đều 0 — dùng \"Huỷ hoá đơn\" thay vì sửa."
+  if (con.length > 30) return "Tối đa 30 sản phẩm một hoá đơn."
+  return con
 }
 
 export interface KetQuaSuaSauChot {
@@ -55,8 +70,8 @@ export interface KetQuaSuaSauChot {
 }
 
 /** Sửa hoá đơn ĐÃ CHỐT: tiền đã thu giữ nguyên, chênh lệch → ghi nợ; bình có vỏ đổi → nợ vỏ đổi. */
-export function tinhSuaSauChot(p: PhieuSua, moi: DongSua[]): KetQuaSuaSauChot | string {
-  const dong = apDong(p.Dong, moi)
+export function tinhSuaSauChot(p: PhieuSua, moi: DongSua[], spMoi: Record<string, SpMoi> = {}): KetQuaSuaSauChot | string {
+  const dong = apDong(p.Dong, moi, spMoi)
   if (typeof dong === "string") return dong
   const th = tienHang(dong), coc = tienCoc(p.Vo)
   const phaiThu = th + coc
@@ -76,9 +91,10 @@ export function tinhSuaSauChot(p: PhieuSua, moi: DongSua[]): KetQuaSuaSauChot | 
     v.TraNoVo = Math.max(0, 0 - rong)
   }
   const giam: Record<string, number> = {}
-  for (const d of dong) {
-    const c = p.Dong.find((x) => x.SanPhamId === d.SanPhamId)!
-    if (c.SoLuong > d.SoLuong) giam[d.SanPhamId] = c.SoLuong - d.SoLuong
+  // Giảm theo dòng CŨ (dòng bị xoá khỏi hoá đơn = giảm hết).
+  for (const c of p.Dong) {
+    const sl = dong.find((x) => x.SanPhamId === c.SanPhamId)?.SoLuong ?? 0
+    if (c.SoLuong > sl) giam[c.SanPhamId] = c.SoLuong - sl
   }
   return { Dong: dong, Vo: vo, TT: { ...p.TT, GhiNo: ghiNo }, TienHang: th, PhaiThu: phaiThu, NoTienThem: noTienThem, NoVoThem: dVo, Giam: giam }
 }
