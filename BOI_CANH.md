@@ -1275,3 +1275,11 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 
 ## Chi tiết hoá đơn: dòng hàng ghi "SL đvt × giá" (18/12/2026)
 - HoaDon.tsx: "Số 10 · Giá 49.000 bình" → "10 bình × 49.000". Giao lệch: "Đặt 12 → giao 10 bình × …"; giá lệch: "× 49.000 (giá đơn 50.000)" (vẫn tô o-lech).
+
+## Nhập khách hàng từ Excel (19/12/2026)
+- Khách hàng → nút "⬆ Nhập Excel" (người có quyền `khach`). Đọc .xlsx ngay trên máy (`src/lib/docExcel.ts`, fflate + regex, không thư viện mới).
+- `src/lib/nhapKhach.ts`: tìm dòng tiêu đề có chữ "Tên", đoán cột Tên/SĐT/Địa chỉ/Nhóm/Khu vực/Mã KH (chọn lại được); bỏ dòng trống / dòng "Tổng"; SĐT dạng số thêm lại số 0.
+- Trùng (so tên bỏ dấu, hoặc trùng Mã KH): "đã có trong app" và "trùng trong file" → KHÔNG nhập, không ghi đè. Nhập lại cùng file = 0 khách mới.
+- Tạo từng khách qua `taoKhach` (tự cấp KH00000x như Thêm khách). Địa chỉ trống → mặc định "Chưa cập nhật" (rules bắt buộc DiaChi); Nhóm trống → "Đại lý".
+- File "Đơn Hàng ĐPK Tháng 12", sheet "Danh sách đại lý": 190 dòng → 187 khách (3 tên lặp: Công trình Ánh Dương, Thanh Thư Giang Điền, Kim Anh Phú Sơn Phong Phú). File chỉ có tên — không SĐT/địa chỉ; giá riêng từng đại lý (lv19, vv) CHƯA nhập.
+- Test: scripts/kiemTraNhapKhach.ts (FILE_KHACH=… để chạy thêm với file thật).

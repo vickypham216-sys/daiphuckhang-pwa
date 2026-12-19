@@ -11,6 +11,7 @@ import { suaKemNhatKy } from '../lib/ghiNhatKy'
 import { dinhDangSo, docSo } from '../lib/so'
 import type { DinhNghiaCot } from '../lib/cotBang'
 import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
+import NhapKhachExcel from '../components/NhapKhachExcel'
 
 export type KieuTruong = 'chu' | 'sdt' | 'tien' | 'so' | 'co' | 'chon' | 'dai' | 'ngay' | 'email'
 
@@ -260,6 +261,7 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
   const [loiTai, setLoiTai] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
   const [moThem, setMoThem] = useState(false)
+  const [moNhap, setMoNhap] = useState(false)
   const [dangSua, setDangSua] = useState<string | null>(null)
   const [tim, setTim] = useState('')
   const [hienNgung, setHienNgung] = useState(false)
@@ -462,10 +464,21 @@ export default function DanhMuc({ ch, uid, duocSua, duocSuaGhi = duocSua, duocNg
             </section>
           </div>
         )}
+        {moNhap && (
+          <div className="man man-rong">
+            <section className="the the-rong">
+              <h2>Nhập {ch.tenMot} từ Excel</h2>
+              <NhapKhachExcel tatCa={tatCa} uid={uid} xong={(t) => { setTin(t); setMoNhap(false) }} huy={() => setMoNhap(false)} />
+            </section>
+          </div>
+        )}
         {bang({
           ds,
           loi: loiTai,
-          nutThem: duocSua && !moThem ? <button className="dh-nho" onClick={() => { setMoThem(true); setTin(null) }}>+ {ch.tenMot[0].toUpperCase() + ch.tenMot.slice(1)}</button> : null,
+          nutThem: duocSua && !moThem && !moNhap ? <>
+            <button className="dh-nho" onClick={() => { setMoThem(true); setTin(null) }}>+ {ch.tenMot[0].toUpperCase() + ch.tenMot.slice(1)}</button>
+            {ch.boSuuTap === 'KhachHang' && <button className="dh-nho nut-vien" onClick={() => { setMoNhap(true); setTin(null) }}>⬆ Nhập Excel</button>}
+          </> : null,
           moDong: (x) => (chiTiet ? chiTiet(x, coPhanSua ? phanSua(x) : undefined) : coPhanSua ? phanSua(x) : null),
         })}
       </>
