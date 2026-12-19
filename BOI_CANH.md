@@ -1288,3 +1288,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Truong.vietHoa (DanhMuc): ô hiện chữ hoa (text-transform) và lamSach lưu `vietHoa()` = gộp khoảng trắng + toLocaleUpperCase('vi-VN'). Bật cho KhachHang.Ten → áp cho Thêm khách, Sửa khách, popup thêm khách trong form đơn.
 - Nhập Excel: tên cũng VIẾT HOA. Khách cũ đã lưu chữ thường KHÔNG tự đổi (chỉ đổi khi ai đó mở Sửa và Lưu).
 - File gửi Vicky: Danh_sach_khach_hang_import.xlsx (sheet "Khách hàng": Tên khách / SĐT / Địa chỉ / Nhóm khách / Khu vực), 187 đại lý.
+
+## Đổi tên khách cũ sang VIẾT HOA (19/12/2026)
+- Màn Khách hàng: khi còn khách tên chưa viết hoa, hiện thanh "Có N khách hàng tên chưa viết hoa · [Viết hoa N tên]" cho người có quyền sửa khách (`suakhach`).
+- Bấm → xác nhận → sửa từng khách bằng suaKemNhatKy (MoTa "Viết hoa tên khách hàng", lưu tên cũ) → hoàn tác được từ nhật ký. Không đổi rules.
+- Đơn / hoá đơn cũ giữ tên khách đã chép lúc tạo (TenKhach) — KHÔNG đổi.
