@@ -1603,6 +1603,9 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .nut-hd-menu button:hover, .nut-hd-menu button:focus { background: var(--nen-phu, #eef4ff); }
 /* Ghi chú đơn / ghi chú giao trên màn tài xế (17/12/2026) */
 .ghi-chu-don { color: #92400e; background: #fffbeb; border-left: 3px solid #f59e0b; padding: 4px 8px; border-radius: 4px; white-space: pre-wrap; }
+.bang-giao-dong input.sl-khoa { background: #f1f5f9; color: #334155; font-weight: 600; }
+.dong-tick { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #b91c1c; }
+.dong-tick input { width: auto; }
 /* Nhập khách từ Excel (19/12/2026) */
 .nhap-kh-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 12px; margin: 10px 0; }
 .nhap-kh-luoi label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }

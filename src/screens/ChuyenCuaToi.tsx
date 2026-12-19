@@ -3,8 +3,8 @@
 // Không còn bước kho xuất / tài xế nhận (10/12/2026): bấm Giao lần đầu → máy chủ
 // tự lập phiếu xuất theo đơn (batDauGiao). Kho đếm lại lúc chốt chuyến.
 // Giao từng khách + đơn tại chỗ: GiaoHang.tsx (chạy được khi mất sóng).
-import { useEffect, useState } from 'react'
-import { collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
+import { useEffect, useRef, useState } from 'react'
+import { collection, doc, onSnapshot, query, serverTimestamp, updateDoc, waitForPendingWrites, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
@@ -103,8 +103,31 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
     updateDoc(doc(db, 'Chuyen', c.id), { TrangThai: 'VeKho', VeKhoLuc: serverTimestamp(), VeKhoBoi: uid }).catch((e) =>
       alert(`Không gửi được "về kho": ${(e as Error).message}`),
     )
-    setTin('Đã báo về kho. Thủ kho sẽ đếm hàng và vỏ; nộp tiền mặt cho kế toán.')
+    setTin('Đã báo về kho — chuyến tự chốt, không cần thủ kho đếm. Nộp tiền mặt cho kế toán.')
   }
+
+  // 19/12/2026 (Vicky): bỏ bước thủ kho chốt cuối ngày — "Về kho" là tự chốt (không đếm,
+  // hàng còn lại để trên xe, công nợ ghi luôn). Chờ mọi phiếu giao lên máy chủ rồi mới gọi,
+  // để máy chủ thấy đủ phiếu. Lỗi/mất mạng: thử lại khi có mạng hoặc bấm nút.
+  const [chot, setChot] = useState<'cho' | 'dang' | 'loi'>('cho')
+  const [loiChot, setLoiChot] = useState('')
+  const daGoi = useRef(false)
+  const [lanThu, setLanThu] = useState(0)
+  useEffect(() => {
+    if (c.TrangThai !== 'VeKho' || daGoi.current) return
+    const thu = () => {
+      if (!navigator.onLine || daGoi.current) return
+      daGoi.current = true
+      setChot('dang')
+      waitForPendingWrites(db)
+        .then(() => goi('tuChotChuyen', { ChuyenId: c.id }))
+        .then(() => setChot('cho'))
+        .catch((e) => { daGoi.current = false; setChot('loi'); setLoiChot(loiMayChu(e)) })
+    }
+    thu()
+    window.addEventListener('online', thu)
+    return () => window.removeEventListener('online', thu)
+  }, [c.id, c.TrangThai, lanThu])
 
   /** Mở form; chuyến chưa bắt đầu thì báo máy chủ bắt đầu giao trước (cần mạng lần đầu). */
   async function mo(gi: string) {
@@ -163,7 +186,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
       )}
 
       <h3>Thứ tự giao ({dsDon.length} khách){soHuy > 0 && <small className="ghi-chu"> · {soHuy} đơn đã huỷ, không giao</small>}</h3>
-      {donDs && dsDon.length === 0 && <p className="ghi-chu">Chuyến không còn đơn nào cần giao.{dangGiao ? ' Bấm "Xong giao, về kho" để kho chốt chuyến.' : ''}</p>}
+      {donDs && dsDon.length === 0 && <p className="ghi-chu">Chuyến không còn đơn nào cần giao.{dangGiao ? ' Bấm "Xong giao, về kho" để chốt chuyến.' : ''}</p>}
       <ol className="ds-don-chuyen">
         {dsDon.map((d) => {
           const pg = giaoTheoDon.get(d.id)
@@ -228,10 +251,12 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
 
       {dangGiao && !moGiao && (
         conDonChuaGiao > 0
-          ? <p className="ghi-chu">Còn {conDonChuaGiao} khách chưa ghi giao. Khách không nhận thì vẫn bấm "Giao", để số giao bằng 0 và ghi lý do.</p>
+          ? <p className="ghi-chu">Còn {conDonChuaGiao} khách chưa ghi giao. Khách không nhận thì vẫn bấm "Giao", tick "Không giao được" và ghi lý do.</p>
           : <button className="nut-to" onClick={veKho}>🏁 Xong giao, về kho</button>
       )}
-      {c.TrangThai === 'VeKho' && <p className="tin-tot">Đã về kho — chờ thủ kho đếm. Nộp {dinhDangSo(tong.tm)}đ tiền mặt cho kế toán.</p>}
+      {c.TrangThai === 'VeKho' && (chot === 'loi'
+        ? <p className="canh-bao">Chưa tự chốt được chuyến: {loiChot} <button type="button" onClick={() => setLanThu((x) => x + 1)}>Thử lại</button></p>
+        : <p className="tin-tot">Đã về kho — đang chốt chuyến{navigator.onLine ? '…' : ' (chờ có mạng)'}. Nộp {dinhDangSo(tong.tm)}đ tiền mặt cho kế toán.</p>)}
       {c.TrangThai === 'HoanThanh' && c.NopTien && (
         <p className={c.NopTien.TrangThai === 'ChoNop' ? 'canh-bao' : 'tin-tot'}>
           {c.NopTien.TrangThai === 'ChoNop' ? `Chuyến đã chốt. Chờ nộp ${dinhDangSo(c.NopTien.PhaiNop)}đ cho kế toán.`

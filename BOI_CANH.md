@@ -1305,3 +1305,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Đã chốt: tinhSuaSauChot tính Giam theo dòng CŨ (dòng bị bỏ = giảm hết) → "hàng khách trả lại" cộng kho; thêm sản phẩm KHÔNG trừ kho (giống tăng số lượng sau chốt trước đây); chênh tiền → công nợ, bình có vỏ đổi → nợ vỏ.
 - Chưa chốt: chốt chuyến tính theo phiếu mới — thêm sản phẩm không có trên xe sẽ thành lệch khi đếm hàng về.
 - UI FormSuaHD: ô "➕ Thêm sản phẩm" (tìm tên / mã hàng), nút ✕ / ↺ từng dòng. Không đổi rules.
+
+## 19/12/2026 — Bỏ chốt chuyến cuối ngày + khoá số lượng của tài xế
+- **Tự chốt chuyến**: tài xế bấm "🏁 Xong giao, về kho" → app chờ mọi phiếu giao lên máy chủ (`waitForPendingWrites`) rồi gọi callable `tuChotChuyen`. Máy chủ chốt như `ketThucChuyen` nhưng KHÔNG đếm: hàng còn lại để trên xe (DeLai), ghi công nợ, DoiSoatChuyen, NopTien. Mất mạng thì tự thử lại khi có mạng; lỗi thì có nút "Thử lại".
+  - `functions/src/index.ts`: tách thân `ketThucChuyen` thành `chotChuyen(nguoi, data, khongDem)`; `tuChotChuyen` cho tổ xe của chuyến (hoặc người có quyền xuatkho) gọi; chuyến đã HoanThanh → `{DaChot:true}` (kể cả khi kho chốt tay cùng lúc).
+  - Màn thủ kho đếm vẫn còn làm đường dự phòng (chuyến kẹt ở VeKho).
+- **Khoá số lượng** (`GiaoHang.tsx`): giao theo đơn thì ô số lượng chỉ đọc = số trên đơn (lấy thẳng từ đơn, không từ state). Không thêm sản phẩm. Muốn giao thêm/bớt → kho/sales sửa đơn. Chỉ còn ô tick "Không giao được đơn này" (cả đơn = 0, bắt buộc lý do). Giá vẫn như cũ (giảm giá / tăng giá theo quyền doigia). Đơn tại chỗ không đổi.
+- Hệ quả: không còn đếm hao hụt mỗi ngày; sửa hoá đơn luôn đi đường "đã chốt" (chênh → công nợ).
