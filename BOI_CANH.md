@@ -1293,3 +1293,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Màn Khách hàng: khi còn khách tên chưa viết hoa, hiện thanh "Có N khách hàng tên chưa viết hoa · [Viết hoa N tên]" cho người có quyền sửa khách (`suakhach`).
 - Bấm → xác nhận → sửa từng khách bằng suaKemNhatKy (MoTa "Viết hoa tên khách hàng", lưu tên cũ) → hoàn tác được từ nhật ký. Không đổi rules.
 - Đơn / hoá đơn cũ giữ tên khách đã chép lúc tạo (TenKhach) — KHÔNG đổi.
+
+## Chi tiết chứng từ công nợ trong Chi tiết khách (19/12/2026)
+- Bấm mã HĐ / TTHĐ / PT / PC ở các tab Nợ cần thu, Lịch sử bán hàng, Thanh toán theo hoá đơn, Phiếu thu/chi → hộp `HopChungTu` (ChiTietKhach.tsx) thay vì nhảy tab.
+- Hoá đơn: ngày giờ, trạng thái, người giao/xe, dòng hàng "SL đvt × giá", vỏ, tiền hàng/cọc/cần trả, trả khi giao TM/CK, ghi nợ, các phiếu thu trừ sau (bấm mở phiếu), còn nợ + tình trạng, ghi chú giao, nút Gửi/lưu hoá đơn.
+- Phiếu: ngày, loại, lý do, người lập, ghi chú, TM/CK (trạng thái CK), tổng, "Trừ vào" (bấm mở hoá đơn), In phiếu. Esc / bấm nền để đóng. Chỉ đọc.

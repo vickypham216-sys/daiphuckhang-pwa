@@ -2,7 +2,7 @@
 // tab Thông tin / Lịch sử đặt hàng / Lịch sử bán hàng / Nợ cần thu / Thanh toán theo hoá đơn /
 // Phiếu thu-chi (in được).
 // Chỉ ĐỌC; sửa thông tin vẫn qua FormBanGhi (truyền vào qua `sua`). Dữ liệu nợ: lib/noKhach.
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Timestamp } from 'firebase/firestore'
 import { dinhDangSo } from '../lib/so'
 import { hienNgay, tongTien, TEN_TRANG_THAI_DON } from '../lib/donHang'
@@ -12,6 +12,8 @@ import { MA_DAU_KY, TEN_TINH_TRANG } from '../lib/phanBoNo'
 import { inPhieu, ngayCuaPT, useNoKhach, type Phieu } from '../lib/noKhach'
 import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from '../lib/xuatHD'
 import type { BanGhi } from './DanhMuc'
+import NutAnhHoaDon from '../components/NutAnhHoaDon'
+import type { HoaDon } from '../lib/hoaDon'
 
 
 const TABS = ['Thông tin', 'Lịch sử đặt hàng', 'Lịch sử bán hàng', 'Nợ cần thu', 'Thanh toán theo hoá đơn', 'Phiếu thu/chi'] as const
@@ -64,15 +66,9 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
 
   const [locSo, setLocSo] = useState<LocSo>('tat')
   const [chiConNo, setChiConNo] = useState(false)
-  const [sang, setSang] = useState<string | null>(null)
+  /** Chứng từ đang xem chi tiết (19/12/2026): 'b'+id hoá đơn · 'h'+id thu khi giao · 'p'+id phiếu thu · 'c'+id phiếu chi. */
+  const [xem, setXem] = useState<string | null>(null)
   const goc = useRef<HTMLDivElement>(null)
-  /** Bấm mã chứng từ → sang tab có nó, tô sáng dòng. */
-  function moi(t: Tab, key: string) {
-    setTab(t)
-    setChiConNo(false)
-    setSang(key)
-    setTimeout(() => goc.current?.querySelector(`[data-k="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50)
-  }
 
 
   const daGiao = dsHd.filter((x) => !x.h.KhongGiao)
@@ -162,7 +158,7 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
               <tbody>
                 {dsHd.map(({ h, s, tt, ma, trangThai }) => (
                   <tr key={h.id}>
-                    <td>{ma}</td>
+                    <td><button type="button" className="nut-chu ctk-ma" onClick={() => setXem('b' + h.id)}>{ma}</button></td>
                     <td>{hienNgay(h.Ngay)}</td>
                     <td>{h.Dong.filter((d) => d.SoLuong > 0).map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ') || '—'}</td>
                     <td className="so">{dinhDangSo(s.tienHang)}</td>
@@ -213,7 +209,7 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
                     {soHienDong.map((d, i) => (
                       <tr key={i}>
                         <td>{d.nguon
-                          ? <button type="button" className="nut-chu ctk-ma" onClick={() => moi(d.loai === 'ban' ? 'Thanh toán theo hoá đơn' : 'Phiếu thu/chi', (d.loai === 'ban' ? 'b' : d.nguon!.loai === 'hd' ? 'h' : 'p') + d.nguon!.id)}>{d.ma}</button>
+                          ? <button type="button" className="nut-chu ctk-ma" onClick={() => setXem((d.loai === 'ban' ? 'b' : d.nguon!.loai === 'hd' ? 'h' : 'p') + d.nguon!.id)}>{d.ma}</button>
                           : d.ma}</td>
                         <td>{hienNgay(d.ngay)}</td>
                         <td>{TEN_LOAI_NO[d.loai]}{d.ghiChu ? <small> · {d.ghiChu}</small> : null}</td>
@@ -248,13 +244,13 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
                   <thead><tr><th>Mã hoá đơn</th><th>Ngày</th><th className="so">Tổng</th><th className="so">Trả khi giao</th><th>Trả sau (phiếu thu)</th><th className="so">Còn nợ</th><th>Tình trạng</th></tr></thead>
                   <tbody>
                     {[...pb.hoaDon].reverse().filter((h) => !chiConNo || h.conNo > 0).map((h) => (
-                      <tr key={h.id || 'dk'} data-k={'b' + h.id} className={sang === 'b' + h.id ? 'ctk-sang' : ''}>
-                        <td><b>{h.ma}</b>{h.choChot && <small className="ghi-chu"> ⏳</small>}</td>
+                      <tr key={h.id || 'dk'} data-k={'b' + h.id} className={xem === 'b' + h.id ? 'ctk-sang' : ''}>
+                        <td>{h.id ? <button type="button" className="nut-chu ctk-ma" onClick={() => setXem('b' + h.id)}>{h.ma}</button> : <b>{h.ma}</b>}{h.choChot && <small className="ghi-chu"> ⏳</small>}</td>
                         <td>{h.ngay ? hienNgay(h.ngay) : '—'}</td>
                         <td className="so">{dinhDangSo(h.tong)}</td>
                         <td className="so">{h.traNgay ? dinhDangSo(h.traNgay) : ''}</td>
                         <td>{h.traSau.length === 0 ? '' : h.traSau.map((t, i) => (
-                          <button key={i} type="button" className="nut-chu ctk-ma ctk-chip" onClick={() => moi('Phiếu thu/chi', 'p' + t.id)}>{t.ma} · {hienNgay(t.ngay)} · {dinhDangSo(t.soTien)}{t.tu && <i> (tự trừ)</i>}</button>
+                          <button key={i} type="button" className="nut-chu ctk-ma ctk-chip" onClick={() => setXem('p' + t.id)}>{t.ma} · {hienNgay(t.ngay)} · {dinhDangSo(t.soTien)}{t.tu && <i> (tự trừ)</i>}</button>
                         ))}</td>
                         <td className={'so' + (h.conNo > 0 ? ' so-am' : '')}>{dinhDangSo(h.conNo)}</td>
                         <td><span className={'ctk-tt-hd tt-' + h.tinhTrang}>{TEN_TINH_TRANG[h.tinhTrang]}</span></td>
@@ -285,8 +281,8 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
               <thead><tr><th>Mã phiếu</th><th>Ngày</th><th>Loại</th><th className="so">Tiền mặt</th><th className="so">Chuyển khoản</th><th className="so">Tổng</th><th>Trừ vào</th><th>Người lập</th><th>Ghi chú</th><th /></tr></thead>
               <tbody>
                 {dsPhieu.map((p) => (
-                  <tr key={p.key} data-k={p.key} className={sang === p.key ? 'ctk-sang' : ''}>
-                    <td><b>{p.ma}</b></td>
+                  <tr key={p.key} data-k={p.key} className={xem === p.key ? 'ctk-sang' : ''}>
+                    <td><button type="button" className="nut-chu ctk-ma" onClick={() => setXem(p.key)}>{p.ma}</button></td>
                     <td>{hienNgay(p.ngay)}</td>
                     <td>{p.loai === 'chi' ? 'Phiếu chi' : p.nguon === 'giao' ? 'Thu khi giao' : 'Thu nợ'}</td>
                     <td className="so">{p.tm ? dinhDangSo(p.tm) : ''}</td>
@@ -310,6 +306,101 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
           </div>
         )
       )}
+      {xem && <HopChungTu k={xem} kh={kh} dsHd={dsHd} pb={pb} dsPhieu={dsPhieu} doi={setXem} />}
+    </div>
+  )
+}
+
+type DongHd = ReturnType<typeof useNoKhach>['dsHd'][number]
+type PB = ReturnType<typeof useNoKhach>['pb']
+
+/** Hộp chi tiết một chứng từ công nợ (hoá đơn / phiếu thu / phiếu chi) — bấm mã ở các tab. */
+function HopChungTu({ k, kh, dsHd, pb, dsPhieu, doi }: {
+  k: string; kh: BanGhi & { id: string }; dsHd: DongHd[]; pb: PB; dsPhieu: Phieu[]; doi: (k: string | null) => void
+}) {
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => e.key === 'Escape' && doi(null)
+    document.addEventListener('keydown', f)
+    return () => document.removeEventListener('keydown', f)
+  }, [doi])
+  const loai = k[0], id = k.slice(1)
+  const x = loai === 'b' ? dsHd.find((d) => d.h.id === id) : undefined
+  const p = loai !== 'b' ? dsPhieu.find((q) => q.key === k) : undefined
+  const hdTheoMa = new Map(dsHd.map((d) => [d.ma, d.h.id]))
+  const r = x && pb?.hoaDon.find((h) => h.id === x.h.id)
+  const tieuDe = x ? `Hoá đơn ${x.ma}` : p ? `${p.loai === 'chi' ? 'Phiếu chi' : 'Phiếu thu'} ${p.ma}` : 'Chứng từ'
+  return (
+    <div className="hop-nen" onMouseDown={(e) => e.target === e.currentTarget && doi(null)}>
+      <div className="hop hop-ct" role="dialog" aria-modal="true" aria-label={tieuDe}>
+        <div className="hop-dau"><h2>{tieuDe}</h2><button type="button" className="hop-dong" aria-label="Đóng" onClick={() => doi(null)}>✕</button></div>
+        {!x && !p && <p className="ghi-chu">Không tìm thấy chứng từ (có thể đã huỷ hoặc chưa tải xong).</p>}
+        {x && (() => {
+          const { h, s, tt, trangThai } = x
+          const vo = (h.Vo ?? []).map((v) => [v.VoThu && `thu ${v.VoThu}`, v.NoVo && `nợ ${v.NoVo}`, v.CocVo && `cọc ${v.CocVo}`].filter(Boolean).join(', ')).filter(Boolean).join(' · ')
+          return (
+            <div className="ct-ct">
+              <dl className="ct-tt">
+                <dt>Ngày</dt><dd>{hienNgay(h.Ngay)}{h.GioMay ? ' ' + new Date(h.GioMay).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : ''}</dd>
+                <dt>Trạng thái</dt><dd>{TEN_TT_HD[trangThai]}{h.KhongGiao ? ' · không giao được' : ''}</dd>
+                <dt>Người giao</dt><dd>{h.TenNguoiTao} · xe {h.BienSo} · C{h.SoChuyen}</dd>
+              </dl>
+              <ul className="ct-dong">
+                {s.dong.filter((d) => d.SoLuong > 0).map((d) => (
+                  <li key={d.SanPhamId}><span><b>{d.Ten}</b><small>{d.SoLuong} {d.DonVi.toLowerCase()} × {dinhDangSo(d.DonGia)}</small></span><b>{dinhDangSo(d.thanhTien)}</b></li>
+                ))}
+              </ul>
+              {vo && <p className="ghi-chu">Vỏ: {vo}</p>}
+              <dl className="ct-tien">
+                <dt>Tổng tiền hàng</dt><dd>{dinhDangSo(s.tienHang)}</dd>
+                {(h.TienCoc ?? 0) !== 0 && <><dt>{h.TienCoc! > 0 ? 'Tiền cọc vỏ' : 'Hoàn cọc vỏ'}</dt><dd>{dinhDangSo(h.TienCoc!)}</dd></>}
+                <dt><b>Khách cần trả</b></dt><dd><b>{dinhDangSo(tt.canTra)}</b></dd>
+                {h.TT.TienMat > 0 && <><dt>Trả khi giao · tiền mặt</dt><dd>{dinhDangSo(h.TT.TienMat)}</dd></>}
+                {h.TT.ChuyenKhoan > 0 && <><dt>Trả khi giao · chuyển khoản{h.CK?.TrangThai ? ` (${TEN_CK[h.CK.TrangThai]})` : ''}</dt><dd>{dinhDangSo(h.TT.ChuyenKhoan)}</dd></>}
+                <dt>Ghi nợ khi giao</dt><dd className={tt.ghiNo > 0 ? 'so-am' : ''}>{dinhDangSo(tt.ghiNo)}</dd>
+              </dl>
+              {r && <>
+                <h3 className="ct-h3">Thanh toán sau</h3>
+                {r.traSau.length === 0 ? <p className="ghi-chu">Chưa có phiếu thu nào trừ vào hoá đơn này.</p> : (
+                  <ul className="ct-dong">
+                    {r.traSau.map((t, i) => (
+                      <li key={i}><button type="button" className="nut-chu ctk-ma" onClick={() => doi('p' + t.id)}>{t.ma}</button><span>{hienNgay(t.ngay)}{t.tu && <i> (tự trừ)</i>}</span><b>-{dinhDangSo(t.soTien)}</b></li>
+                    ))}
+                  </ul>
+                )}
+                <dl className="ct-tien"><dt><b>Còn nợ</b></dt><dd className={r.conNo > 0 ? 'so-am' : ''}><b>{dinhDangSo(r.conNo)}</b></dd><dt>Tình trạng</dt><dd><span className={'ctk-tt-hd tt-' + r.tinhTrang}>{TEN_TINH_TRANG[r.tinhTrang]}</span></dd></dl>
+              </>}
+              {h.GhiChuGiao && <p className="ghi-chu-don">🚚 {h.GhiChuGiao}</p>}
+              {!h.KhongGiao && <div className="hang-nut"><NutAnhHoaDon id={h.id} h={h as unknown as HoaDon} ma={x.ma} /></div>}
+            </div>
+          )
+        })()}
+        {p && (
+          <div className="ct-ct">
+            <dl className="ct-tt">
+              <dt>Ngày</dt><dd>{hienNgay(p.ngay)}</dd>
+              <dt>Loại</dt><dd>{p.loai === 'chi' ? 'Phiếu chi' : p.nguon === 'giao' ? 'Thu khi giao hàng' : 'Thu nợ'}</dd>
+              <dt>Lý do</dt><dd>{p.lyDo}</dd>
+              <dt>Người lập</dt><dd>{p.nguoi || '—'}</dd>
+              {(p.ghiChu || p.choChot) && <><dt>Ghi chú</dt><dd>{[p.choChot ? '⏳ chờ chốt chuyến' : '', p.ghiChu].filter(Boolean).join(' · ')}</dd></>}
+            </dl>
+            <dl className="ct-tien">
+              {p.tm > 0 && <><dt>Tiền mặt</dt><dd>{dinhDangSo(p.tm)}</dd></>}
+              {p.ck > 0 && <><dt>Chuyển khoản{p.ckTT ? ` (${TEN_CK[p.ckTT]})` : ''}</dt><dd className={p.ckTT === 'KhongThay' ? 'chu-loi' : ''}>{dinhDangSo(p.ck)}</dd></>}
+              <dt><b>Tổng</b></dt><dd className={p.loai === 'chi' ? 'so-am' : ''}><b>{p.loai === 'chi' ? '-' : ''}{dinhDangSo(p.tm + p.ck)}</b></dd>
+            </dl>
+            {p.vao.length > 0 && <>
+              <h3 className="ct-h3">Trừ vào</h3>
+              <ul className="ct-dong">
+                {p.vao.map((v, i) => {
+                  const hid = hdTheoMa.get(v.ma)
+                  return <li key={i}>{hid ? <button type="button" className="nut-chu ctk-ma" onClick={() => doi('b' + hid)}>{v.ma}</button> : <span>{v.ma}</span>}<span>{v.tu && <i>tự trừ</i>}</span><b>{dinhDangSo(v.soTien)}</b></li>
+                })}
+              </ul>
+            </>}
+            <div className="hang-nut"><button type="button" className="nut-vien" onClick={() => inPhieu(p, kh)}>🖨 In phiếu</button></div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

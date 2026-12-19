@@ -1611,3 +1611,18 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .nhap-kh-bang th { position: sticky; top: 0; background: #f9fafb; text-align: left; }
 .nhap-kh-bang th, .nhap-kh-bang td { padding: 4px 8px; border-bottom: 1px solid #f1f5f9; }
 .nhap-kh-bo td { color: #9ca3af; }
+/* Hộp chi tiết chứng từ công nợ (19/12/2026) */
+.hop-ct { width: min(560px, 100%); }
+.ct-ct { display: grid; gap: 10px; }
+.ct-tt, .ct-tien { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.ct-tt dt { color: var(--chu-phu); }
+.ct-tt dd, .ct-tien dd { margin: 0; }
+.ct-tien dd { text-align: right; }
+.ct-tien { border-top: 1px solid var(--vien, #e5e7eb); padding-top: 8px; }
+.ct-dong { list-style: none; margin: 0; padding: 0; }
+.ct-dong li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--vien, #eef0f3); }
+.ct-dong li > span:first-child { display: grid; }
+.ct-dong small { color: var(--chu-phu); }
+.ct-h3 { margin: 4px 0 0; font-size: 15px; }
+.ct-dong .ctk-ma { width: auto; border: 0; flex: 0 0 auto; text-decoration: underline; }
+.ct-dong li > span:nth-child(2) { flex: 1; color: var(--chu-phu); font-size: 0.9em; }
