@@ -1298,3 +1298,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Bấm mã HĐ / TTHĐ / PT / PC ở các tab Nợ cần thu, Lịch sử bán hàng, Thanh toán theo hoá đơn, Phiếu thu/chi → hộp `HopChungTu` (ChiTietKhach.tsx) thay vì nhảy tab.
 - Hoá đơn: ngày giờ, trạng thái, người giao/xe, dòng hàng "SL đvt × giá", vỏ, tiền hàng/cọc/cần trả, trả khi giao TM/CK, ghi nợ, các phiếu thu trừ sau (bấm mở phiếu), còn nợ + tình trạng, ghi chú giao, nút Gửi/lưu hoá đơn.
 - Phiếu: ngày, loại, lý do, người lập, ghi chú, TM/CK (trạng thái CK), tổng, "Trừ vào" (bấm mở hoá đơn), In phiếu. Esc / bấm nền để đóng. Chỉ đọc.
+
+## Sửa hoá đơn: thêm / bỏ sản phẩm (19/12/2026)
+- suaHoaDonLogic.apDong(cu, moi, spMoi): thêm dòng mới nếu có trong danh mục (máy chủ đọc SanPham trong transaction: Ten, DonVi, CoVo, GiaBan; ngưng bán → từ chối). Dòng mới SoLuongDon 0, GiaDon = GiaBan (giá cao hơn vẫn cần quyền doigia — chỉ kiểm khi chưa chốt như cũ).
+- Bỏ dòng = số 0. Dòng không có trên đơn (SoLuongDon 0) về 0 → xoá khỏi hoá đơn; dòng có trên đơn giữ lại với 0 (giao thiếu, chưa chốt phải ghi lý do).
+- Đã chốt: tinhSuaSauChot tính Giam theo dòng CŨ (dòng bị bỏ = giảm hết) → "hàng khách trả lại" cộng kho; thêm sản phẩm KHÔNG trừ kho (giống tăng số lượng sau chốt trước đây); chênh tiền → công nợ, bình có vỏ đổi → nợ vỏ.
+- Chưa chốt: chốt chuyến tính theo phiếu mới — thêm sản phẩm không có trên xe sẽ thành lệch khi đếm hàng về.
+- UI FormSuaHD: ô "➕ Thêm sản phẩm" (tìm tên / mã hàng), nút ✕ / ↺ từng dòng. Không đổi rules.

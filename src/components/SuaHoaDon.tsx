@@ -3,9 +3,9 @@
 //   • Chuyến CHƯA chốt: sửa số, giá, tiền, vỏ — chốt chuyến tính theo phiếu mới.
 //   • Chuyến ĐÃ chốt: sửa số, giá; tiền đã thu giữ nguyên, chênh lệch → công nợ khách.
 import { useState } from 'react'
-import { doc } from 'firebase/firestore'
+import { collection, doc } from 'firebase/firestore'
 import { db } from '../lib/firebase'
-import { useNgheMot, type CoId } from '../lib/nghe'
+import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { dinhDangSo, docSo } from '../lib/so'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import type { HoaDon as HD } from '../lib/hoaDon'
@@ -47,11 +47,26 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
   const [traVeKho, setTraVeKho] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
+  // Thêm sản phẩm mới vào hoá đơn (19/12/2026) — máy chủ đọc lại tên / đơn vị / vỏ / giá từ danh mục.
+  const { ds: dsSp } = useNghe<{ Ten: string; DonVi: string; CoVo?: boolean; GiaBan?: number; MaHang?: string; TrangThai?: string }>(() => collection(db, 'SanPham'), [])
+  const [them, setThem] = useState<DongGiao[]>([])
+  const [timSp, setTimSp] = useState('')
 
   if (chot === undefined) return <p className="ghi-chu">Đang tải…</p>
   if (chot === null) return <p className="loi">Chuyến của hoá đơn này không ở trạng thái sửa được.</p>
 
-  const dong = goc.map((d) => ({ ...d, SoLuong: so(sl[d.SanPhamId], d.SoLuong), DonGia: so(gia[d.SanPhamId], d.DonGia) }))
+  const boDau = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+  const daCo = new Set([...goc, ...them].map((d) => d.SanPhamId))
+  const goiY = timSp.trim()
+    ? (dsSp ?? []).filter((x) => x.TrangThai !== 'Inactive' && !daCo.has(x.id) && boDau(`${x.MaHang ?? ''} ${x.Ten}`).includes(boDau(timSp.trim()))).slice(0, 8)
+    : []
+  function themSp(x: NonNullable<typeof dsSp>[number]) {
+    const g = Number(x.GiaBan ?? 0)
+    setThem([...them, { SanPhamId: x.id, Ten: x.Ten, DonVi: x.DonVi, CoVo: x.CoVo === true, SoLuongDon: 0, SoLuong: 1, GiaDon: g, DonGia: g }])
+    setTimSp('')
+  }
+
+  const dong = [...goc, ...them].map((d) => ({ ...d, SoLuong: so(sl[d.SanPhamId], d.SoLuong), DonGia: so(gia[d.SanPhamId], d.DonGia) }))
   const th = tienHang(dong)
   // Vỏ (chỉ khi chưa chốt; vỏ chung). Đã chốt: máy chủ tự đổi nợ vỏ theo số bình có vỏ.
   const giaCoc = voCu[0]?.GiaCocVo ?? 0
@@ -68,7 +83,7 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
   const ckKhoa = !!h.CK && h.CK.TrangThai !== 'ChoXacNhan'
   const doiGia = coGiamGia(dong) || coTangGia(dong)
   const thieu = !h.TaiCho && coGiaoThieu(dong)
-  const giamSo = dong.some((d, i) => d.SoLuong < goc[i].SoLuong)
+  const giamSo = goc.some((g, i) => dong[i].SoLuong < g.SoLuong)
 
   async function luu() {
     setLoi(null)
@@ -97,16 +112,35 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
       {daChuyen && <p className="canh-bao">Xe đã chạy chuyến sau, hàng chuyến này đã chuyển sang đó — chưa chốt thì chỉ sửa được giá và tiền. Muốn đổi số lượng / vỏ: nhờ thủ kho chốt chuyến trước.</p>}
       <div className="bang-giao">
         <div className="bang-giao-dau"><span>Sản phẩm</span><span>Số</span><span>Đơn giá</span></div>
-        {goc.map((d) => (
-          <div key={d.SanPhamId} className="bang-giao-dong">
-            <span>{d.Ten}<small>trước: {d.SoLuong} × {dinhDangSo(d.DonGia)}</small></span>
-            <input inputMode="numeric" aria-label={`Số ${d.Ten}`} disabled={daChuyen} value={sl[d.SanPhamId] ?? String(d.SoLuong)}
-              onChange={(e) => setSl({ ...sl, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
-            <input inputMode="numeric" aria-label={`Giá ${d.Ten}`} value={gia[d.SanPhamId] ?? dinhDangSo(d.DonGia)}
-              onChange={(e) => setGia({ ...gia, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
-          </div>
-        ))}
+        {[...goc, ...them].map((d) => {
+          const moi = !goc.includes(d)
+          const bo = (sl[d.SanPhamId] ?? String(d.SoLuong)) === '0'
+          return (
+            <div key={d.SanPhamId} className={'bang-giao-dong' + (bo ? ' sua-hd-bo' : '')}>
+              <span>{d.Ten}<small>{moi ? '➕ thêm mới' : `trước: ${d.SoLuong} × ${dinhDangSo(d.DonGia)}`}{bo ? ' · bỏ khỏi hoá đơn' : ''}</small></span>
+              <input inputMode="numeric" aria-label={`Số ${d.Ten}`} disabled={daChuyen} value={sl[d.SanPhamId] ?? String(d.SoLuong)}
+                onChange={(e) => setSl({ ...sl, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
+              <input inputMode="numeric" aria-label={`Giá ${d.Ten}`} value={gia[d.SanPhamId] ?? dinhDangSo(d.DonGia)}
+                onChange={(e) => setGia({ ...gia, [d.SanPhamId]: e.target.value.replace(/\D/g, '') })} />
+              {!daChuyen && (moi
+                ? <button type="button" className="nut-chu sua-hd-xoa" aria-label={`Bỏ ${d.Ten}`} onClick={() => setThem(them.filter((x) => x.SanPhamId !== d.SanPhamId))}>✕</button>
+                : <button type="button" className="nut-chu sua-hd-xoa" aria-label={bo ? `Giữ ${d.Ten}` : `Bỏ ${d.Ten}`} title={bo ? 'Lấy lại' : 'Bỏ dòng này (số = 0)'}
+                    onClick={() => setSl({ ...sl, [d.SanPhamId]: bo ? String(d.SoLuong || 1) : '0' })}>{bo ? '↺' : '✕'}</button>)}
+            </div>
+          )
+        })}
       </div>
+      {!daChuyen && (
+        <div className="sua-hd-them">
+          <input type="search" value={timSp} onChange={(e) => setTimSp(e.target.value)} placeholder="➕ Thêm sản phẩm — gõ tên / mã hàng" aria-label="Thêm sản phẩm" />
+          {goiY.length > 0 && (
+            <ul className="ds-goi-y">
+              {goiY.map((x) => <li key={x.id}><button type="button" onClick={() => themSp(x)}>{x.Ten} <small>{x.DonVi} · {dinhDangSo(Number(x.GiaBan ?? 0))}</small></button></li>)}
+            </ul>
+          )}
+          {timSp.trim() && dsSp && goiY.length === 0 && <small className="ghi-chu">Không thấy sản phẩm (hoặc đã có trên hoá đơn).</small>}
+        </div>
+      )}
       {chot === 'chua' && thieu && (
         <label>Lý do giao ít hơn đơn<input value={lyDoThieu} onChange={(e) => setLyDoThieu(e.target.value)} placeholder={h.LyDoGiaoThieu ?? 'Khách lấy bớt, hết hàng…'} /></label>
       )}
