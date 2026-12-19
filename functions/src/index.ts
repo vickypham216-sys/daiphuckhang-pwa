@@ -897,11 +897,42 @@ function ghiCongNoChuyen(tx: Transaction, cn: ReturnType<typeof congNoTuPhieu>, 
   for (const t of phieuThu) tx.update(t.ref, { DaGhiSo: true, GhiSoLuc: FieldValue.serverTimestamp() });
 }
 
-export const ketThucChuyen = onCall(async (req) => {
-  const nguoi = await batBuocQuyen(req, "xuatkho");
+export const ketThucChuyen = onCall(async (req) => chotChuyen(await batBuocQuyen(req, "xuatkho"), req.data, false));
+
+// TỰ CHỐT khi tài xế bấm "Xong giao, về kho" (19/12/2026, Vicky bỏ bước chốt
+// cuối ngày): không đếm — công nợ khách vào sổ, hàng / vỏ còn lại (máy tính
+// theo phiếu) để lại trên xe cho chuyến sau, chuyến → HoanThanh. Người gọi:
+// tổ xe của chuyến hoặc người có quyền xuất kho. App tài xế gọi lại khi có mạng.
+export const tuChotChuyen = onCall(async (req) => {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Chưa đăng nhập.");
   const chuyenId = req.data?.ChuyenId;
   if (typeof chuyenId !== "string" || !chuyenId) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
-  const deLai = req.data?.DeLai === true;
+  const c = (await db().collection("Chuyen").doc(chuyenId).get()).data();
+  if (!c) throw new HttpsError("not-found", "Không tìm thấy chuyến.");
+  if (c.TrangThai === "HoanThanh") return { DaChot: true };
+  const to: string[] = c.ToXeUids ?? [c.TaiXe?.uid, ...((c.PhuXe ?? []) as { uid: string }[]).map((x) => x.uid)].filter(Boolean);
+  let nguoi: { uid: string; HoTen: string };
+  if (to.includes(uid)) {
+    const hs = (await db().collection("NguoiDung").doc(uid).get()).data();
+    if (!hs || hs.TrangThai === "Inactive") throw new HttpsError("permission-denied", "Tài khoản đã ngưng.");
+    nguoi = { uid, HoTen: String(hs.HoTen ?? "") };
+  } else nguoi = await batBuocQuyen(req, "xuatkho");
+  try {
+    return await chotChuyen(nguoi, { ChuyenId: chuyenId, DeLai: true, GhiChu: "Tự chốt khi tài xế bấm xong giao (không đếm)" }, true);
+  } catch (e) {
+    // Kho vừa chốt tay cùng lúc → coi như xong.
+    if ((await db().collection("Chuyen").doc(chuyenId).get()).data()?.TrangThai === "HoanThanh") return { DaChot: true };
+    throw e;
+  }
+});
+
+/** Chốt chuyến. `khongDem` = không đếm, để lại hàng trên xe (tuChotChuyen). */
+async function chotChuyen(nguoi: { uid: string; HoTen: string }, data: Record<string, unknown> | undefined, khongDem: boolean) {
+  const req = { data };
+  const chuyenId = req.data?.ChuyenId;
+  if (typeof chuyenId !== "string" || !chuyenId) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
+  const deLai = khongDem || req.data?.DeLai === true;
   const docTheoSp = (v: unknown, ten: string): TheoSp | null => {
     if (v == null) return null;
     if (typeof v !== "object") throw new HttpsError("invalid-argument", `${ten} không hợp lệ.`);
@@ -912,8 +943,8 @@ export const ketThucChuyen = onCall(async (req) => {
     }
     return kq;
   };
-  const demDay = docTheoSp(req.data?.DemDay, "Hàng đầy");
-  const demVo = docTheoSp(req.data?.DemVoRong, "Vỏ rỗng");
+  const demDay = khongDem ? null : docTheoSp(req.data?.DemDay, "Hàng đầy");
+  const demVo = khongDem ? null : docTheoSp(req.data?.DemVoRong, "Vỏ rỗng");
   const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
 
   const kq = await db().runTransaction(async (tx) => {
@@ -933,7 +964,7 @@ export const ketThucChuyen = onCall(async (req) => {
     // Hàng đã chuyển sang chuyến sau (docChuyenHang): chỉ chốt tiền / công nợ; số đếm
     // (nếu nhập) = hàng ĐÃ DỠ về kho từ xe, trừ khỏi hàng trên xe của chuyến đang chạy.
     const daChuyen = cd.HangDaChuyen === true;
-    const phaiDem = daChuyen ? false : batBuocDem(deLai, toNay, toSau);
+    const phaiDem = daChuyen || khongDem ? false : batBuocDem(deLai, toNay, toSau);
     if (phaiDem && (!demDay || !demVo)) throw new HttpsError("invalid-argument", deLai ? "Chuyến sau khác tổ xe (hoặc chưa có) — bắt buộc đếm hàng và vỏ trên xe." : "Trả hàng về kho — cần nhập số đếm.");
 
     const phieuSnap = await tx.get(db().collection("PhieuGiao").where("ChuyenId", "==", chuyenId));
@@ -1062,7 +1093,7 @@ export const ketThucChuyen = onCall(async (req) => {
     return { ChenhLech: { Day: clDay, VoRong: clVo }, TienMatPhaiNop: pc.TienMat };
   });
   return kq;
-});
+}
 
 // ── CÔNG NỢ ĐẦU KỲ ───────────────────────────────────────────────────────
 // Admin dán bảng từ Excel (app đã đọc thành dòng). Mỗi dòng: tìm khách (SĐT,
