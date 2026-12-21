@@ -1528,3 +1528,77 @@ export const doiChuyenDon = onCall(async (req) => {
     return { TenCu: tenCu, TenMoi: tenMoi, HangDaLenXe: cu.TrangThai !== "LapKeHoach" };
   });
 });
+
+// ── Phiếu kiểm kho (21/12/2026, Vicky) ──────────────────────────────────
+// Đếm nhiều mặt hàng một lần: số THỰC TẾ thay số sổ. Một phiếu KK000001 giữ mọi
+// dòng đã đếm (kể cả khớp sổ); dòng lệch → TonKho + DieuChinhTon (PhieuKiemId) +
+// Nhật ký — báo cáo XNT tính như điều chỉnh tồn. Số sổ lấy LÚC LƯU (trong transaction).
+export const kiemKho = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "datton");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do / ghi chú kiểm kho.");
+  const dongVao = Array.isArray(req.data?.Dong) ? req.data.Dong as unknown[] : [];
+  const voVao = req.data?.VoRong ?? null;
+  const soHopLe = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 1_000_000;
+  const dem = new Map<string, number>();
+  for (const x of dongVao) {
+    const o = x as { SanPhamId?: unknown; ThucTe?: unknown };
+    if (typeof o?.SanPhamId !== "string" || !o.SanPhamId || o.SanPhamId === VO || !soHopLe(o.ThucTe)) throw new HttpsError("invalid-argument", "Dòng kiểm kho không hợp lệ.");
+    if (dem.has(o.SanPhamId)) throw new HttpsError("invalid-argument", "Một mặt hàng nhập hai lần.");
+    dem.set(o.SanPhamId, o.ThucTe as number);
+  }
+  if (voVao !== null && !soHopLe(voVao)) throw new HttpsError("invalid-argument", "Số vỏ rỗng không hợp lệ.");
+  if (dem.size === 0 && voVao === null) throw new HttpsError("invalid-argument", "Chưa nhập số đếm nào.");
+  if (dem.size > 150) throw new HttpsError("invalid-argument", "Tối đa 150 mặt hàng một phiếu.");
+
+  return db().runTransaction(async (tx) => {
+    const refDem = db().collection("BoDem").doc("KiemKho");
+    const so = Number((await tx.get(refDem)).data()?.So ?? 0) + 1;
+    const ma = "KK" + String(so).padStart(6, "0");
+    const ids = [...dem.keys()];
+    const snapSp = await Promise.all(ids.map((id) => tx.get(db().collection("SanPham").doc(id))));
+    const vo = await docVoKho(tx); // đọc cả TonKho
+    const tonSnap = await tx.get(db().collection("TonKho"));
+    const tonDay = new Map(tonSnap.docs.map((d) => [d.id, Number(d.data().Day ?? 0)]));
+    const refPhieu = db().collection("PhieuKiemKho").doc();
+    const luc = FieldValue.serverTimestamp();
+    const dong: { SanPhamId: string; Ten: string; DonVi: string; Truoc: number; ThucTe: number; Lech: number }[] = [];
+    ids.forEach((id, i) => {
+      const sp = snapSp[i].data();
+      if (!sp) throw new HttpsError("not-found", "Không tìm thấy sản phẩm.");
+      if (sp.TonTheo) throw new HttpsError("invalid-argument", loiTonChung(String(sp.Ten ?? "")));
+      const truoc = tonDay.get(id) ?? 0, thuc = dem.get(id)!;
+      dong.push({ SanPhamId: id, Ten: String(sp.Ten ?? ""), DonVi: String(sp.DonVi ?? ""), Truoc: truoc, ThucTe: thuc, Lech: thuc - truoc });
+    });
+    for (const d of dong) {
+      if (d.Lech === 0) continue;
+      tx.set(db().collection("TonKho").doc(d.SanPhamId), { SanPhamId: d.SanPhamId, Ten: d.Ten, Day: d.ThucTe, CapNhat: luc }, { merge: true });
+      tx.set(db().collection("DieuChinhTon").doc(), {
+        SanPhamId: d.SanPhamId, Ten: d.Ten, Truoc: { Day: d.Truoc, VoRong: 0 }, Sau: { Day: d.ThucTe, VoRong: 0 },
+        LyDo: `${ma}: ${lyDo}`, PhieuKiemId: refPhieu.id, MaPhieu: ma, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc,
+      });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "TonKho", MaDoiTuong: d.SanPhamId, TenDoiTuong: d.Ten, MoTa: `Kiểm kho ${ma}`,
+        ThayDoi: soSanh({ Day: d.Truoc }, { Day: d.ThucTe }), LyDo: lyDo });
+    }
+    let voDong: { Truoc: number; ThucTe: number; Lech: number } | null = null;
+    if (voVao !== null) {
+      voDong = { Truoc: vo.tong, ThucTe: voVao, Lech: voVao - vo.tong };
+      if (voDong.Lech !== 0) {
+        ghiVoKho(tx, { ...vo, tong: Number.NaN }, voVao);
+        tx.set(db().collection("DieuChinhTon").doc(), {
+          SanPhamId: VO, Ten: TEN_VO, Truoc: { Day: 0, VoRong: vo.tong }, Sau: { Day: 0, VoRong: voVao },
+          LyDo: `${ma}: ${lyDo}`, PhieuKiemId: refPhieu.id, MaPhieu: ma, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc,
+        });
+        ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "TonKho", MaDoiTuong: VO, TenDoiTuong: TEN_VO, MoTa: `Kiểm kho ${ma}`,
+          ThayDoi: soSanh({ VoRong: vo.tong }, { VoRong: voVao }), LyDo: lyDo });
+      }
+    }
+    tx.set(refDem, { So: so });
+    tx.set(refPhieu, {
+      MaPhieu: ma, Dong: dong, VoRong: voDong, LyDo: lyDo,
+      SoLech: dong.filter((d) => d.Lech !== 0).length + (voDong && voDong.Lech !== 0 ? 1 : 0),
+      Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc,
+    });
+    return { MaPhieu: ma, SoLech: dong.filter((d) => d.Lech !== 0).length + (voDong && voDong.Lech !== 0 ? 1 : 0) };
+  });
+});

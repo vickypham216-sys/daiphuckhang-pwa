@@ -14,6 +14,7 @@ import XuatKho from './XuatKho'
 import TonKhoHienTai from './TonKhoHienTai'
 import { lapBangTon } from '../../functions/src/tonTheo'
 import XuatHuy from './XuatHuy'
+import { FormKiemKho, LichSuTon } from './KiemKho'
 import { tomTatNhap } from '../lib/nhapKho'
 import { TEN_VO, VO } from '../../functions/src/vo'
 import { thuongHieuTheoSp, dsThuongHieu } from '../lib/thuongHieu'
@@ -421,9 +422,10 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
   const duocNhap = co('nhaphang')
   const duocXuat = co('xuatkho')
   const traNcc = co('trancc')
-  const [muc, setMuc] = useState<'ton' | 'xuat' | 'nhap' | 'huy'>((mucBanDau as 'ton') ?? (duocXuat ? 'xuat' : 'ton'))
+  const [muc, setMuc] = useState<'ton' | 'xuat' | 'nhap' | 'huy' | 'lichsu'>((mucBanDau as 'ton') ?? (duocXuat ? 'xuat' : 'ton'))
   const [moNhap, setMoNhap] = useState(false)
   const [datTon, setDatTon] = useState<string | null>(null)
+  const [kiem, setKiem] = useState(mucBanDau === 'kiem')
   const [tin, setTin] = useState<string | null>(null)
   const [moPhieu, setMoPhieu] = useState<string | null>(null)
   const [suaPhieu, setSuaPhieu] = useState<string | null>(null)
@@ -446,7 +448,7 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
   // Vỏ chung: cộng mọi tài liệu (dữ liệu cũ còn ghi vỏ theo từng sản phẩm).
   const voKho = (tonRaw ?? []).reduce((n, t) => n + (t.VoRong ?? 0), 0)
 
-  const xong = (t: string) => { setTin(t); setMoNhap(false); setDatTon(null); setSuaPhieu(null); setHuyPhieu(null) }
+  const xong = (t: string) => { setTin(t); setMoNhap(false); setDatTon(null); setSuaPhieu(null); setHuyPhieu(null); setKiem(false) }
   const dangSua = (phieu ?? []).find((p) => p.id === suaPhieu)
 
   return (
@@ -456,7 +458,9 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
         <button className={muc === 'ton' ? '' : 'nut-vien'} onClick={() => setMuc('ton')}>Tồn kho</button>
         <button className={muc === 'nhap' ? '' : 'nut-vien'} onClick={() => setMuc('nhap')}>Phiếu nhập</button>
         <button className={muc === 'huy' ? '' : 'nut-vien'} onClick={() => setMuc('huy')}>Xuất huỷ</button>
+        <button className={muc === 'lichsu' ? '' : 'nut-vien'} onClick={() => setMuc('lichsu')}>Lịch sử kiểm / chỉnh tồn</button>
       </div>}
+      {muc === 'lichsu' && <LichSuTon />}
       {tin && <p className="tin-tot" role="status">{tin}</p>}
 
       {muc === 'xuat' && <XuatKho sanPham={sanPham} ton={ton} />}
@@ -470,7 +474,17 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
       )}
       {moNhap && <FormNhap laAdmin={traNcc} sanPham={spTon} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
 
-      {muc === 'ton' && !moNhap && (
+      {muc === 'ton' && !moNhap && co('datton') && !kiem && (
+        <div className="hang-nut nho">
+          <button className="nut-vien" onClick={() => { setKiem(true); setTin(null) }}>📋 Kiểm kho (đếm nhiều mặt hàng)</button>
+          {!chiMuc && <button className="nut-lien" onClick={() => setMuc('lichsu')}>Lịch sử kiểm / chỉnh tồn</button>}
+        </div>
+      )}
+      {muc === 'ton' && !moNhap && kiem && (
+        <FormKiemKho sanPham={spTon.map((s) => ({ id: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? '') }))}
+          tonDay={new Map([...ton].map(([k, t]) => [k, t.Day ?? 0]))} voKho={voKho} xong={xong} huy={() => setKiem(false)} />
+      )}
+      {muc === 'ton' && !moNhap && !kiem && (
         <TonKhoHienTai
           goiY={co('datton') ? 'bấm dòng (hoặc ô Vỏ rỗng) để điều chỉnh tồn' : undefined}
           bam={co('datton') ? (id) => setDatTon(datTon === id ? null : id) : undefined}
@@ -480,7 +494,7 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
         />
       )}
 
-      {muc === 'ton' && !moNhap && laAdmin && <VeKhong xong={xong} />}
+      {muc === 'ton' && !moNhap && !kiem && laAdmin && <VeKhong xong={xong} />}
 
       {dangSua && muc === 'nhap' && (
         <FormNhap laAdmin={traNcc} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={spTon} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
