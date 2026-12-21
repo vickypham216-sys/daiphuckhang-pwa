@@ -1329,3 +1329,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Callable `kiemKho` (quyền `datton`): nhiều dòng `{SanPhamId, ThucTe}` + vỏ rỗng (tuỳ chọn) + lý do. Số sổ đọc trong transaction lúc lưu. Mã KK000001 (BoDem/KiemKho). Ghi `PhieuKiemKho` (mọi dòng đã đếm, Truoc/ThucTe/Lech, SoLech); dòng lệch → TonKho, `DieuChinhTon` (có PhieuKiemId, MaPhieu) + nhật ký. Hàng KM tồn chung bị từ chối (đếm trên mã gốc).
 - `src/screens/KiemKho.tsx`: `FormKiemKho` (ô trống = không đếm, nháp lưu localStorage `dpk-kiemkho-nhap`, xác nhận liệt kê dòng lệch) và `LichSuTon` (7/30/90/365 ngày, tìm; phiếu kiểm mở ra bảng sổ/thực tế/lệch; điều chỉnh lẻ từ DieuChinhTon không có PhieuKiemId).
 - Kho: nút "📋 Kiểm kho" ở tab Tồn kho; tab + mục menu "Lịch sử kiểm / chỉnh tồn" (quyền kho). Rules: PhieuKiemKho đọc `kho`, ghi false.
+
+## 22/12/2026 — Đổi xe sang chuyến ĐANG CHẠY (chuyển cả hàng)
+- Vicky báo chưa đổi xe được: bản trước chỉ cho chuyển sang chuyến chưa xuất kho, nên khi xe đúng cũng đang chạy thì danh sách trống.
+- `doiChuyenDon` giờ nhận chuyến đích DaXuatKho / DangGiao (khi chuyến cũ cũng đã xuất). Xe khác nhau → chuyển hàng của đơn (quy mã gốc tồn chung) từ TrenXe/PhieuXuat xe cũ sang xe mới; kiểm xe cũ còn đủ (TrenXe − phiếu giao của chuyến). Cùng xe → không đụng hàng. Từ chối khi một bên có HangDaChuyen.
+- Điều phối: danh sách chọn có chuyến đang chạy ("đang chạy — chuyển cả hàng"), xác nhận nhắc gọi cả hai tài xế.
