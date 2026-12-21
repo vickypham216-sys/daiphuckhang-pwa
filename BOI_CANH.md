@@ -1318,3 +1318,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Nút "⧉ Mở tab mới" cạnh tiêu đề mục (chỉ màn ≥900px).
 - `App.tsx`: `ghiDuong` pushState khi đổi mục; nghe `popstate` → nút Quay lại của trình duyệt/điện thoại về mục trước; tải lại trang giữ nguyên mục. Firestore đã dùng `persistentMultipleTabManager` nên nhiều tab chạy song song được.
 - Chỉ ghi mục menu, chưa ghi bộ lọc / dòng đang mở trong mục.
+
+## 21/12/2026 — Đổi xe cho đơn đã gán (kể cả chuyến đang giao)
+- Callable `doiChuyenDon` (quyền `dieuphoi`): đơn `DaGan`, CHƯA có PhieuGiao, chuyến cũ LapKeHoach/DaXuatKho/DangGiao → chuyển sang chuyến **LapKeHoach** khác, hoặc trả về chờ gán (`Moi`). Cập nhật DonIds hai chuyến, ChuyenId/XeGan đơn, ghi NhatKyThayDoi.
+- Không chuyển vào chuyến đã xuất kho: hàng của đơn chưa lên xe đó. Xe đúng đã đi → tạo chuyến sau cho xe đó rồi chuyển.
+- Hàng của đơn đã lên xe cũ nằm lại xe cũ (hàng còn trên xe lúc tự chốt). Luật PhieuGiao kiểm `DonHang.ChuyenId` → tài xế xe cũ (kể cả đang offline) không ghi giao đơn đã chuyển.
+- UI `DieuPhoi.tsx`: nút "⇄ Đổi xe" ở từng đơn chưa giao; chuyến đang chạy hỏi xác nhận + nhắc gọi tài xế; đơn đã giao hiện nhãn trạng thái.
