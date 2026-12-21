@@ -1486,11 +1486,13 @@ export const huyHoaDon = onCall(async (req) => {
 });
 
 // ── Đổi xe cho đơn đã gán (21/12/2026, Vicky) ──────────────────────────
-// Đơn xếp nhầm xe, kể cả khi chuyến đã xuất kho / đang giao: chuyển sang chuyến
-// CHƯA xuất kho của xe khác, hoặc trả về "chờ gán". Chỉ khi đơn chưa có phiếu giao.
-// Hàng của đơn đã lên xe cũ KHÔNG đi theo: nằm lại xe cũ (hàng còn trên xe khi chốt);
-// chuyến mới xuất kho theo đơn như bình thường. Luật PhieuGiao kiểm DonHang.ChuyenId
-// nên tài xế xe cũ (kể cả đang mất sóng) không ghi giao đơn này được nữa.
+// Đơn xếp nhầm xe, kể cả khi chuyến đã xuất kho / đang giao. Chỉ khi đơn chưa có phiếu giao.
+// • Sang chuyến CHƯA xuất kho / trả về chờ gán: hàng của đơn (nếu đã lên xe cũ) nằm lại
+//   xe cũ (hàng còn trên xe khi chốt); chuyến mới xuất kho theo đơn như thường.
+// • Sang chuyến ĐANG CHẠY của xe khác (22/12/2026): chuyển luôn HÀNG của đơn từ xe cũ sang
+//   xe mới trên sổ (TrenXe + PhieuXuat hai xe) — hai xe gặp nhau sang hàng, hoặc xe mới
+//   dùng hàng dư của nó. Xe cũ phải còn đủ hàng (đã trừ phần đã giao).
+// Luật PhieuGiao kiểm DonHang.ChuyenId → tài xế xe cũ (kể cả mất sóng) không ghi giao đơn này nữa.
 export const doiChuyenDon = onCall(async (req) => {
   const nguoi = await batBuocQuyen(req, "dieuphoi");
   const donId = req.data?.DonId;
@@ -1511,7 +1513,56 @@ export const doiChuyenDon = onCall(async (req) => {
     const refMoi = moiId ? db().collection("Chuyen").doc(moiId) : null;
     const moi = refMoi ? (await tx.get(refMoi)).data() : null;
     if (refMoi && !moi) throw new HttpsError("not-found", "Không tìm thấy chuyến mới.");
-    if (moi && moi.TrangThai !== "LapKeHoach") throw new HttpsError("failed-precondition", "Chuyến mới đã xuất kho — hàng của đơn chưa lên xe đó. Tạo chuyến mới (chưa xuất kho) cho xe đó rồi chuyển vào.");
+    if (moi && !CHAY.includes(moi.TrangThai)) throw new HttpsError("failed-precondition", "Chuyến mới đã kết thúc / huỷ.");
+    const cuChay = cu.TrangThai !== "LapKeHoach";
+    const moiChay = !!moi && moi.TrangThai !== "LapKeHoach";
+    if (moiChay && !cuChay) throw new HttpsError("failed-precondition", "Chuyến cũ chưa xuất kho — hàng của đơn chưa lên xe nào, không chuyển sang xe đã đi được. Tạo chuyến sau cho xe đó rồi chuyển vào.");
+    // Chuyển hàng giữa hai xe khác nhau (cùng xe: hàng vẫn trên xe, không cần).
+    const chuyenHang = moiChay && moi!.XeId !== cu.XeId;
+    let ghiHang: (() => void) | null = null;
+    if (chuyenHang) {
+      if (cu.HangDaChuyen === true || moi!.HangDaChuyen === true)
+        throw new HttpsError("failed-precondition", "Hàng trên xe đã chuyển sang chuyến sau — chuyển đơn vào chuyến đang chạy mới nhất của xe.");
+      const bang = await docBangTon(tx);
+      const can = gopTheoTon(Object.fromEntries(Object.entries(((d.Dong ?? []) as { SanPhamId: string; SoLuong: number }[])
+        .reduce((m, x) => ({ ...m, [x.SanPhamId]: (m[x.SanPhamId] ?? 0) + Number(x.SoLuong ?? 0) }), {} as Record<string, number>))), bang);
+      const ids = Object.keys(can).filter((k) => can[k] > 0);
+      const refXeCu = db().collection("TrenXe").doc(String(cu.XeId));
+      const refXeMoi = db().collection("TrenXe").doc(String(moi!.XeId));
+      const refPxCu = db().collection("PhieuXuat").doc(d.ChuyenId);
+      const refPxMoi = db().collection("PhieuXuat").doc(moiId!);
+      const [xeCu, xeMoi, pxCu, pxMoi, giaoCu, ...sp] = await Promise.all([
+        tx.get(refXeCu), tx.get(refXeMoi), tx.get(refPxCu), tx.get(refPxMoi),
+        tx.get(db().collection("PhieuGiao").where("ChuyenId", "==", d.ChuyenId)),
+        ...ids.map((id) => tx.get(db().collection("SanPham").doc(id))),
+      ]) as [FirebaseFirestore.DocumentSnapshot, FirebaseFirestore.DocumentSnapshot, FirebaseFirestore.DocumentSnapshot, FirebaseFirestore.DocumentSnapshot, FirebaseFirestore.QuerySnapshot, ...FirebaseFirestore.DocumentSnapshot[]];
+      const hangCu = gopTheoTon(xeCu.data()?.Hang ?? {}, bang);
+      const conCu = soPhaiCo({ Hang: hangCu }, giaoCu.docs.map((x) => { const p = x.data() as PhieuTinh; return { ...p, Dong: dongTheoTon(p.Dong, bang), Vo: [], TT: { TienMat: 0, ChuyenKhoan: 0, GhiNo: 0 } }; })).Day;
+      ids.forEach((id, i) => {
+        if ((conCu[id] ?? 0) < can[id]) throw new HttpsError("failed-precondition",
+          `Xe ${cu.BienSo} chỉ còn ${conCu[id] ?? 0} ${String(sp[i].data()?.Ten ?? id)} (đơn cần ${can[id]}) — không chuyển hàng được. Chọn "Trả về chờ gán" hoặc chuyến chưa xuất kho.`);
+      });
+      const hangMoi = gopTheoTon(xeMoi.data()?.Hang ?? {}, bang);
+      const sua = (dong: DongXuat[], dau: 1 | -1) => {
+        const kq = dong.map((x) => ({ ...x }));
+        ids.forEach((id, i) => {
+          const o = kq.find((x) => x.SanPhamId === id);
+          if (o) { o.SoLuong += dau * can[id]; o.TheoDon = Math.max(0, (o.TheoDon ?? 0) + dau * can[id]); }
+          else if (dau > 0) { const x = sp[i].data() ?? {}; kq.push({ SanPhamId: id, Ten: String(x.Ten ?? ""), DonVi: String(x.DonVi ?? ""), CoVo: x.CoVo === true, SoLuong: can[id], TheoDon: can[id] }); }
+        });
+        return kq.filter((x) => x.SoLuong > 0);
+      };
+      ghiHang = () => {
+        const luc = FieldValue.serverTimestamp();
+        const hc = { ...hangCu }, hm = { ...hangMoi };
+        for (const id of ids) { hc[id] = (hc[id] ?? 0) - can[id]; hm[id] = (hm[id] ?? 0) + can[id]; }
+        tx.set(refXeCu, { Hang: hc, CapNhat: luc }, { mergeFields: ["Hang", "CapNhat"] });
+        tx.set(refXeMoi, { XeId: moi!.XeId, BienSo: moi!.BienSo, Hang: hm, CapNhat: luc }, { mergeFields: ["XeId", "BienSo", "Hang", "CapNhat"] });
+        if (pxCu.exists) tx.update(refPxCu, { Dong: sua(pxCu.data()!.Dong ?? [], -1) });
+        if (pxMoi.exists) tx.update(refPxMoi, { Dong: sua(pxMoi.data()!.Dong ?? [], 1) });
+      };
+    }
+    // ── ghi ──
     const tenCu = `${cu.BienSo} · C${cu.SoChuyen}`;
     const tenMoi = moi ? `${moi.BienSo} · C${moi.SoChuyen}` : null;
     const luc = FieldValue.serverTimestamp();
@@ -1522,10 +1573,11 @@ export const doiChuyenDon = onCall(async (req) => {
     } else {
       tx.update(refD, { ChuyenId: null, TrangThai: "Moi", XeGan: null, XeDuKien: null, SuaLuc: luc, SuaBoi: nguoi.uid });
     }
+    if (ghiHang) ghiHang();
     ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "DonHang", MaDoiTuong: donId, TenDoiTuong: String(d.TenKhach ?? ""),
-      MoTa: tenMoi ? `Đổi xe: ${tenCu} → ${tenMoi}` : `Bỏ khỏi ${tenCu}, trả về chờ gán`,
+      MoTa: tenMoi ? `Đổi xe: ${tenCu} → ${tenMoi}${chuyenHang ? " (chuyển cả hàng)" : ""}` : `Bỏ khỏi ${tenCu}, trả về chờ gán`,
       ThayDoi: [{ Truong: "XeGan", Cu: tenCu, Moi: tenMoi ?? "" }] });
-    return { TenCu: tenCu, TenMoi: tenMoi, HangDaLenXe: cu.TrangThai !== "LapKeHoach" };
+    return { TenCu: tenCu, TenMoi: tenMoi, ChuyenHang: chuyenHang };
   });
 });
 

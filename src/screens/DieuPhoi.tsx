@@ -333,12 +333,15 @@ export default function DieuPhoi({ uid }: { uid: string }) {
   const doiXe = (c: CoId<Chuyen>, d: CoId<Don>) => {
     const moi = chuyen.find((x) => x.id === dich)
     const dangChay = c.TrangThai !== 'LapKeHoach'
+    const chuyenHang = dangChay && !!moi && moi.TrangThai !== 'LapKeHoach' && moi.XeId !== c.XeId
     if (dangChay && !confirm(`${moi ? `Chuyển đơn ${d.TenKhach} sang ${nhanChuyen(moi)}` : `Bỏ đơn ${d.TenKhach} khỏi ${nhanChuyen(c)}, trả về chờ gán`}?\n\n`
-      + `Hàng của đơn đã lên xe ${c.BienSo} sẽ nằm lại trên xe đó (tính là hàng còn trên xe). Gọi báo tài xế ${c.TaiXe.HoTen} đừng giao đơn này.`)) return
+      + (chuyenHang
+        ? `Hàng của đơn (${tomTatDong(d.Dong)}) sẽ chuyển trên sổ từ xe ${c.BienSo} sang xe ${moi!.BienSo}. Hai xe cần sang hàng cho nhau (hoặc xe ${moi!.BienSo} dùng hàng dư). Gọi báo cả hai tài xế.`
+        : `Hàng của đơn đã lên xe ${c.BienSo} sẽ nằm lại trên xe đó (tính là hàng còn trên xe). Gọi báo tài xế ${c.TaiXe.HoTen} đừng giao đơn này.`))) return
     return lam(async () => {
       await goi('doiChuyenDon', { DonId: d.id, ChuyenMoi: dich || null })
       setDoi(null); setDich('')
-    }, moi ? `Đã chuyển đơn ${d.TenKhach} sang ${nhanChuyen(moi)}.` : `Đã trả đơn ${d.TenKhach} về chờ gán.`)
+    }, moi ? `Đã chuyển đơn ${d.TenKhach} sang ${nhanChuyen(moi)}${chuyenHang ? ' (kèm hàng)' : ''}.` : `Đã trả đơn ${d.TenKhach} về chờ gán.`)
   }
 
   const dichChuyen = (c: CoId<Chuyen>, i: number, buoc: -1 | 1) =>
@@ -497,13 +500,13 @@ export default function DieuPhoi({ uid }: { uid: string }) {
                     <span className="doi-xe">
                       <select value={dich} onChange={(e) => setDich(e.target.value)} aria-label="Chuyển sang">
                         <option value="">↩ Trả về chờ gán</option>
-                        {chuyen.filter((x) => x.id !== c.id && x.TrangThai === 'LapKeHoach').map((x) => (
-                          <option key={x.id} value={x.id}>{nhanChuyen(x)} · {x.TaiXe.HoTen}</option>
+                        {chuyen.filter((x) => x.id !== c.id && (x.TrangThai === 'LapKeHoach' || (c.TrangThai !== 'LapKeHoach' && ['DaXuatKho', 'DangGiao'].includes(x.TrangThai)))).map((x) => (
+                          <option key={x.id} value={x.id}>{nhanChuyen(x)} · {x.TaiXe.HoTen}{x.TrangThai === 'LapKeHoach' ? '' : x.XeId === c.XeId ? ' · đang chạy' : ' · đang chạy — chuyển cả hàng'}</option>
                         ))}
                       </select>
                       <button disabled={ban} onClick={() => doiXe(c, d)}>Chuyển</button>
                       <button className="nut-vien" onClick={() => setDoi(null)}>Huỷ</button>
-                      <small>Chỉ chuyển được sang chuyến chưa xuất kho. Xe cần chuyển đã đi rồi? Bấm "+ Tạo chuyến" cho xe đó (chuyến sau) rồi chuyển vào.</small>
+                      <small>Sang xe <b>đang chạy</b>: hàng của đơn được chuyển trên sổ từ xe {c.BienSo} sang xe đó (hai xe sang hàng cho nhau). Sang chuyến chưa xuất kho: hàng nằm lại xe {c.BienSo}, kho xuất cho chuyến mới.</small>
                     </span>
                   )}
                 </li>
