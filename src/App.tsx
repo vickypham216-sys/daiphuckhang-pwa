@@ -19,7 +19,7 @@ import KeToan from './screens/KeToan'
 import BaoCao from './screens/BaoCao'
 import TongQuan from './screens/TongQuan'
 import HangHoa from './screens/HangHoa'
-import MenuNgang, { BangMenu, UU_TIEN_TAB, MOI_MUC, locMenu, type MucMenu } from './components/MenuNgang'
+import MenuNgang, { BangMenu, UU_TIEN_TAB, MOI_MUC, duongMuc, locMenu, moTabMoi, mucTuDuong, type MucMenu } from './components/MenuNgang'
 import { KHACH_HANG, NHA_CUNG_CAP, SAN_PHAM, XE } from './screens/cauHinhDanhMuc'
 import { TEN_VAI_TRO } from './types'
 
@@ -126,6 +126,12 @@ type Man = 'trangchu' | 'hanghoa' | 'ncc' | 'baocao' | 'ketoan' | 'chuyen' | 'kh
 
 type MucQT = MucMenu
 
+/** Ghi địa chỉ mục đang mở (để Quay lại / tải lại / mở tab mới đúng mục). */
+function ghiDuong(hash: string) {
+  if (location.hash === hash || (!hash && !location.hash)) return
+  history.pushState(null, '', hash || location.pathname + location.search)
+}
+
 export default function App() {
   const phien = usePhienDangNhap()
   // null = chưa bấm tab nào → mở màn mặc định theo vai trò.
@@ -141,12 +147,21 @@ export default function App() {
   // "Chỉ đường" từ Tổng quan: tìm mục menu khớp màn + mục con.
   const di = (m: string, muc?: string) => {
     const goc = MOI_MUC.find((x) => x.man === m && x.con === muc) ?? MOI_MUC.find((x) => x.man === m)
-    setQt(goc ? { ...goc, con: muc ?? goc.con } : null); setMan(m as Man); setMucDi(muc); setLanDi((x) => x + 1); window.scrollTo(0, 0)
+    setQt(goc ? { ...goc, con: muc ?? goc.con } : null); setMan(m as Man); setMucDi(muc); setLanDi((x) => x + 1); ghiDuong(goc ? duongMuc(goc) : ''); window.scrollTo(0, 0)
   }
-  const moQT = (m: MucQT) => { setQt(m); setMan(m.man as Man); setMucDi(m.con); setLanDi((x) => x + 1); window.scrollTo(0, 0) }
-  const chonTab = (m: Man) => { setQt(null); setMan(m); setMucDi(undefined); window.scrollTo(0, 0) }
-  // Đổi tài khoản (đăng xuất rồi đăng nhập người khác) → về màn mặc định, không giữ mục của người trước.
-  useEffect(() => { setQt(null); setMan(null); setMucDi(undefined) }, [phien.uid])
+  const moQT = (m: MucQT) => { setQt(m); setMan(m.man as Man); setMucDi(m.con); setLanDi((x) => x + 1); ghiDuong(duongMuc(m)); window.scrollTo(0, 0) }
+  const chonTab = (m: Man) => { setQt(null); setMan(m); setMucDi(undefined); ghiDuong(''); window.scrollTo(0, 0) }
+  // Mở theo địa chỉ (#m=…): tab mới, tải lại trang, nút Quay lại. Đổi tài khoản → theo
+  // địa chỉ hiện tại (không có thì màn mặc định), không giữ mục của người trước.
+  useEffect(() => {
+    const theoDuong = () => {
+      const m = mucTuDuong(location.hash)
+      setQt(m); setMan(m ? (m.man as Man) : null); setMucDi(m?.con); setLanDi((x) => x + 1)
+    }
+    theoDuong()
+    window.addEventListener('popstate', theoDuong)
+    return () => window.removeEventListener('popstate', theoDuong)
+  }, [phien.uid])
   const coMang = useCoMang()
   const [chuTo, setChuTo] = useState(docChuTo)
   useEffect(() => ghiChuTo(chuTo), [chuTo])
@@ -250,7 +265,8 @@ export default function App() {
         </nav>
       )}
       {moBang && <BangMenu nhom={nhom} dang={qt} mo={moQT} dong={() => setMoBang(false)} />}
-      {qt && duocMuc(qt) && <div className="thanh-tieu-de"><h1 className="man-con-tieu-de">{qt.ten}</h1></div>}
+      {qt && duocMuc(qt) && <div className="thanh-tieu-de"><h1 className="man-con-tieu-de">{qt.ten}</h1>
+        <button type="button" className="nut-tab-moi" onClick={() => moTabMoi(qt)} title="Mở mục này trong tab / cửa sổ mới để xem song song">⧉ Mở tab mới</button></div>}
       <main className={'noi-dung' + (coMenu ? ' co-tabbar' : '')} onClick={() => moTk && setMoTk(false)}>
         {manHien === 'baocao' ? (
           <BaoCao key={'bc' + lanDi} mucBanDau={mucDi} chiMuc={chiMuc} uid={phien.uid} tenToi={phien.hoSo.HoTen} />

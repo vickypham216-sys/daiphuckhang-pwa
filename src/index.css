@@ -796,7 +796,12 @@ button.app-thuong-hieu:hover { filter: none; }
 .tk-tha button:hover { background: var(--nhat); filter: none; }
 .tk-dau { margin: 0; padding: 8px 10px 10px; border-bottom: 1px solid var(--vien); display: grid; gap: 2px; }
 .tk-dau small { color: var(--chu-phu); font-size: 12px; }
-.thanh-tieu-de { padding: 14px 14px 0; }
+.thanh-tieu-de { padding: 14px 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+a.mn-muc, a.bm-muc { text-decoration: none; color: inherit; cursor: pointer; }
+a.mn-muc { color: var(--chu); }
+.nut-tab-moi { display: none; flex: none; background: transparent; border: 1px solid var(--vien, #cbd5e1); color: var(--chu-phu); border-radius: 6px; padding: 4px 10px; font-size: 13px; font-weight: 500; min-height: 0; }
+.nut-tab-moi:hover { color: var(--chinh); border-color: var(--chinh); filter: none; }
+@media (min-width: 900px) { .nut-tab-moi { display: inline-block; } }
 @media (max-width: 520px) {
   .app-header.co-menu .app-subtitle { max-width: 40vw; }
   .nut-ban-hang { padding: 6px 10px; }

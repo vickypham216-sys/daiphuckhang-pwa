@@ -1312,3 +1312,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
   - Màn thủ kho đếm vẫn còn làm đường dự phòng (chuyến kẹt ở VeKho).
 - **Khoá số lượng** (`GiaoHang.tsx`): giao theo đơn thì ô số lượng chỉ đọc = số trên đơn (lấy thẳng từ đơn, không từ state). Không thêm sản phẩm. Muốn giao thêm/bớt → kho/sales sửa đơn. Chỉ còn ô tick "Không giao được đơn này" (cả đơn = 0, bắt buộc lý do). Giá vẫn như cũ (giảm giá / tăng giá theo quyền doigia). Đơn tại chỗ không đổi.
 - Hệ quả: không còn đếm hao hụt mỗi ngày; sửa hoá đơn luôn đi đường "đã chốt" (chênh → công nợ).
+
+## 21/12/2026 — Mở nhiều tab cùng lúc
+- Mỗi mục menu có địa chỉ riêng `#m=<Tên mục>` (`duongMuc` / `mucTuDuong` trong `MenuNgang.tsx`). Mục menu (menu ngang + bảng Menu điện thoại) là thẻ `<a href>`: bấm thường mở trong tab hiện tại; Ctrl/⌘/chuột giữa/chuột phải "Mở trong tab mới"/giữ lâu trên điện thoại → tab mới đúng mục.
+- Nút "⧉ Mở tab mới" cạnh tiêu đề mục (chỉ màn ≥900px).
+- `App.tsx`: `ghiDuong` pushState khi đổi mục; nghe `popstate` → nút Quay lại của trình duyệt/điện thoại về mục trước; tải lại trang giữ nguyên mục. Firestore đã dùng `persistentMultipleTabManager` nên nhiều tab chạy song song được.
+- Chỉ ghi mục menu, chưa ghi bộ lọc / dòng đang mở trong mục.
