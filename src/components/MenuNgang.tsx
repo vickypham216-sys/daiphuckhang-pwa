@@ -82,6 +82,19 @@ export const NHOM_MENU: NhomMenu[] = [
 ]
 export const MOI_MUC = NHOM_MENU.flatMap((n) => n.cot.flatMap((c) => c.muc))
 
+// 21/12/2026: mỗi mục menu có địa chỉ riêng (#m=Tên mục) → mở được nhiều tab / cửa sổ
+// cùng lúc (Ctrl+bấm, chuột giữa, giữ lâu trên điện thoại, hoặc nút "Mở tab mới").
+export const duongMuc = (m: MucMenu) => '#m=' + encodeURIComponent(m.ten)
+export const mucTuDuong = (hash: string): MucMenu | null => {
+  const k = /^#m=(.+)$/.exec(hash)
+  if (!k) return null
+  try { const ten = decodeURIComponent(k[1]); return MOI_MUC.find((x) => x.ten === ten) ?? null } catch { return null }
+}
+/** Bấm thường → mở trong tab này; Ctrl/⌘/Shift/chuột giữa → để trình duyệt mở tab mới. */
+const bamThuong = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean; button: number }) =>
+  !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.button === 0
+export const moTabMoi = (m: MucMenu) => window.open(location.pathname + location.search + duongMuc(m), '_blank', 'noopener')
+
 /** Lọc menu theo quyền; nhóm / cột rỗng thì bỏ. */
 export const locMenu = (duoc: (m: MucMenu) => boolean) =>
   NHOM_MENU.map((n) => ({ ...n, cot: n.cot.map((c) => ({ ...c, muc: c.muc.filter(duoc) })).filter((c) => c.muc.length) })).filter((n) => n.cot.length)
@@ -113,9 +126,10 @@ export default function MenuNgang({ nhom, dang, nhomSang, mo, tongQuan }: {
                 <div key={c.ten} className="mn-cot">
                   <div className="mn-cot-ten">{c.ten}</div>
                   {c.muc.map((m) => (
-                    <button key={m.ten} role="menuitem" className={'mn-muc' + (dang?.ten === m.ten ? ' sang' : '')} onClick={() => { setMoNhom(null); mo(m) }}>
+                    <a key={m.ten} role="menuitem" href={duongMuc(m)} className={'mn-muc' + (dang?.ten === m.ten ? ' sang' : '')}
+                      onClick={(e) => { setMoNhom(null); if (bamThuong(e)) { e.preventDefault(); mo(m) } }}>
                       <span>{m.ten}</span><small>{m.mo}</small>
-                    </button>
+                    </a>
                   ))}
                 </div>
               ))}
@@ -165,10 +179,10 @@ export function BangMenu({ nhom, dang, mo, dong }: { nhom: NhomMenu[]; dang: Muc
   const q = bo(tim.trim())
   const ketQua = q ? nhomGon.flatMap((n) => n.muc.filter((m) => bo(m.ten + ' ' + m.mo + ' ' + n.ten).includes(q)).map((m) => ({ m, mau: n.mau }))) : []
   const o = (m: MucMenu, mau: number, moTa = false) => (
-    <button key={m.ten} className={'bm-muc' + (dang?.ten === m.ten ? ' sang' : '')} onClick={() => { dong(); mo(m) }} aria-current={dang?.ten === m.ten ? 'page' : undefined}>
+    <a key={m.ten} href={duongMuc(m)} className={'bm-muc' + (dang?.ten === m.ten ? ' sang' : '')} onClick={(e) => { if (bamThuong(e)) { e.preventDefault(); dong(); mo(m) } }} aria-current={dang?.ten === m.ten ? 'page' : undefined}>
       <span className={'bm-icon bm-m' + mau}><Icon ten={m.icon ?? 'danhmuc'} co={20} /></span>
       <span className="bm-chu"><span>{m.ten}</span>{moTa && <small>{m.mo}</small>}</span>
-    </button>
+    </a>
   )
   return (
     <div className="bm-nen" onClick={dong}>
