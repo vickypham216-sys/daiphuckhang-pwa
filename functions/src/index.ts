@@ -1484,3 +1484,47 @@ export const huyHoaDon = onCall(async (req) => {
     return { daChot, noTien: dNo.NoTien, traKho: Object.values(traKho).reduce((s, n) => s + n, 0), chuyenVeKho: tt === "VeKho" };
   });
 });
+
+// ── Đổi xe cho đơn đã gán (21/12/2026, Vicky) ──────────────────────────
+// Đơn xếp nhầm xe, kể cả khi chuyến đã xuất kho / đang giao: chuyển sang chuyến
+// CHƯA xuất kho của xe khác, hoặc trả về "chờ gán". Chỉ khi đơn chưa có phiếu giao.
+// Hàng của đơn đã lên xe cũ KHÔNG đi theo: nằm lại xe cũ (hàng còn trên xe khi chốt);
+// chuyến mới xuất kho theo đơn như bình thường. Luật PhieuGiao kiểm DonHang.ChuyenId
+// nên tài xế xe cũ (kể cả đang mất sóng) không ghi giao đơn này được nữa.
+export const doiChuyenDon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "dieuphoi");
+  const donId = req.data?.DonId;
+  const moiId = req.data?.ChuyenMoi ?? null;
+  if (typeof donId !== "string" || !donId) throw new HttpsError("invalid-argument", "Thiếu đơn.");
+  if (moiId !== null && (typeof moiId !== "string" || !moiId)) throw new HttpsError("invalid-argument", "Chuyến mới không hợp lệ.");
+  const CHAY = ["LapKeHoach", "DaXuatKho", "DangGiao"];
+  return db().runTransaction(async (tx) => {
+    const refD = db().collection("DonHang").doc(donId);
+    const d = (await tx.get(refD)).data();
+    if (!d) throw new HttpsError("not-found", "Không tìm thấy đơn.");
+    if (d.TrangThai !== "DaGan" || typeof d.ChuyenId !== "string") throw new HttpsError("failed-precondition", "Đơn không còn ở trạng thái đã gán xe.");
+    if ((await tx.get(db().collection("PhieuGiao").doc(donId))).exists) throw new HttpsError("failed-precondition", "Tài xế đã ghi giao đơn này — sửa qua hoá đơn.");
+    if (moiId === d.ChuyenId) throw new HttpsError("failed-precondition", "Đơn đang ở chuyến này rồi.");
+    const refCu = db().collection("Chuyen").doc(d.ChuyenId);
+    const cu = (await tx.get(refCu)).data();
+    if (!cu || !CHAY.includes(cu.TrangThai)) throw new HttpsError("failed-precondition", "Chuyến cũ đã kết thúc — không đổi xe được.");
+    const refMoi = moiId ? db().collection("Chuyen").doc(moiId) : null;
+    const moi = refMoi ? (await tx.get(refMoi)).data() : null;
+    if (refMoi && !moi) throw new HttpsError("not-found", "Không tìm thấy chuyến mới.");
+    if (moi && moi.TrangThai !== "LapKeHoach") throw new HttpsError("failed-precondition", "Chuyến mới đã xuất kho — hàng của đơn chưa lên xe đó. Tạo chuyến mới (chưa xuất kho) cho xe đó rồi chuyển vào.");
+    const tenCu = `${cu.BienSo} · C${cu.SoChuyen}`;
+    const tenMoi = moi ? `${moi.BienSo} · C${moi.SoChuyen}` : null;
+    const luc = FieldValue.serverTimestamp();
+    tx.update(refCu, { DonIds: (cu.DonIds as string[]).filter((x) => x !== donId), SuaLuc: luc, SuaBoi: nguoi.uid });
+    if (refMoi && moi) {
+      tx.update(refMoi, { DonIds: [...(moi.DonIds as string[]).filter((x) => x !== donId), donId], SuaLuc: luc, SuaBoi: nguoi.uid });
+      tx.update(refD, { ChuyenId: moiId, XeGan: tenMoi, XeDuKien: null, SuaLuc: luc, SuaBoi: nguoi.uid });
+    } else {
+      tx.update(refD, { ChuyenId: null, TrangThai: "Moi", XeGan: null, XeDuKien: null, SuaLuc: luc, SuaBoi: nguoi.uid });
+    }
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "DonHang", MaDoiTuong: donId, TenDoiTuong: String(d.TenKhach ?? ""),
+      MoTa: tenMoi ? `Đổi xe: ${tenCu} → ${tenMoi}` : `Bỏ khỏi ${tenCu}, trả về chờ gán`,
+      ThayDoi: [{ Truong: "XeGan", Cu: tenCu, Moi: tenMoi ?? "" }] });
+    return { TenCu: tenCu, TenMoi: tenMoi, HangDaLenXe: cu.TrangThai !== "LapKeHoach" };
+  });
+});

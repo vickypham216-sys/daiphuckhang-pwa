@@ -224,6 +224,12 @@ textarea { resize: vertical; }
 .ds-don-chuyen li { padding-left: 4px; }
 .ds-don-chuyen li > span:first-child { display: inline-block; max-width: calc(100% - 132px); vertical-align: top; }
 .nut-dong { float: right; display: flex; gap: 4px; }
+.nut-doi-xe { display: inline-block; margin-top: 4px; min-height: 30px; padding: 2px 10px; font-size: 13px; }
+.doi-xe { clear: both; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; padding: 8px; border: 1px dashed var(--chinh); border-radius: 8px; }
+.doi-xe select { flex: 1 1 180px; min-width: 0; }
+.doi-xe button { min-height: 36px; padding: 4px 12px; }
+.ds-don-chuyen .doi-xe small { flex-basis: 100%; }
+.ds-don-chuyen small.nhan-tt { display: inline-block; margin-top: 4px; }
 .nut-dong button { min-height: 36px; min-width: 36px; padding: 4px 8px; }
 
 .bang-nhap { display: grid; gap: 6px; }

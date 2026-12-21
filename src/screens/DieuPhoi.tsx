@@ -14,8 +14,9 @@ import {
 } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { ganDonVaoChuyen } from '../lib/ganDon'
+import { goi } from '../lib/goiMayChu'
 import { dinhDangSo } from '../lib/so'
-import { diemGiaoCua, hienNgay, ngayVN, tomTatDong, type DonHang as Don } from '../lib/donHang'
+import { TEN_TRANG_THAI_DON, diemGiaoCua, hienNgay, ngayVN, tomTatDong, type DonHang as Don } from '../lib/donHang'
 import {
   PHU_XE_TOI_DA,
   TEN_TRANG_THAI_CHUYEN,
@@ -326,6 +327,20 @@ export default function DieuPhoi({ uid }: { uid: string }) {
       })
     }, `Đã bỏ đơn của ${donTheoId.get(donId)?.TenKhach ?? ''} khỏi ${nhanChuyen(c)}.`)
 
+  // Đổi xe cho đơn đã gán (21/12/2026): cả khi chuyến đã xuất kho / đang giao — qua máy chủ.
+  const [doi, setDoi] = useState<{ donId: string; chuyenId: string } | null>(null)
+  const [dich, setDich] = useState('')
+  const doiXe = (c: CoId<Chuyen>, d: CoId<Don>) => {
+    const moi = chuyen.find((x) => x.id === dich)
+    const dangChay = c.TrangThai !== 'LapKeHoach'
+    if (dangChay && !confirm(`${moi ? `Chuyển đơn ${d.TenKhach} sang ${nhanChuyen(moi)}` : `Bỏ đơn ${d.TenKhach} khỏi ${nhanChuyen(c)}, trả về chờ gán`}?\n\n`
+      + `Hàng của đơn đã lên xe ${c.BienSo} sẽ nằm lại trên xe đó (tính là hàng còn trên xe). Gọi báo tài xế ${c.TaiXe.HoTen} đừng giao đơn này.`)) return
+    return lam(async () => {
+      await goi('doiChuyenDon', { DonId: d.id, ChuyenMoi: dich || null })
+      setDoi(null); setDich('')
+    }, moi ? `Đã chuyển đơn ${d.TenKhach} sang ${nhanChuyen(moi)}.` : `Đã trả đơn ${d.TenKhach} về chờ gán.`)
+  }
+
   const dichChuyen = (c: CoId<Chuyen>, i: number, buoc: -1 | 1) =>
     lam(() => updateDoc(doc(db, 'Chuyen', c.id), { DonIds: doiThuTu(c.DonIds, i, buoc), SuaLuc: serverTimestamp(), SuaBoi: uid }), '')
 
@@ -466,12 +481,29 @@ export default function DieuPhoi({ uid }: { uid: string }) {
                     <strong>{d.TenKhach}</strong>
                     <small>{d.DiaChi}</small>
                     <small>{tomTatDong(d.Dong)}</small>
+                    {d.TrangThai === 'DaGan' && ['LapKeHoach', 'DaXuatKho', 'DangGiao'].includes(c.TrangThai) && !(doi?.donId === d.id) && (
+                      <button className="nut-vien nut-doi-xe" disabled={ban} onClick={() => { setDoi({ donId: d.id, chuyenId: c.id }); setDich(''); setTin(null); setLoi(null) }}>⇄ Đổi xe</button>
+                    )}
+                    {d.TrangThai !== 'DaGan' && c.TrangThai !== 'LapKeHoach' && <small className="nhan-tt tt-DaGan">{TEN_TRANG_THAI_DON[d.TrangThai] ?? d.TrangThai}</small>}
                   </span>
                   {mo && (
                     <span className="nut-dong">
                       <button className="nut-vien" aria-label="Lên" disabled={ban || i === 0} onClick={() => dichChuyen(c, c.DonIds.indexOf(d.id), -1)}>↑</button>
                       <button className="nut-vien" aria-label="Xuống" disabled={ban || i === don.length - 1} onClick={() => dichChuyen(c, c.DonIds.indexOf(d.id), 1)}>↓</button>
                       <button className="nut-nguy" aria-label="Bỏ khỏi chuyến" disabled={ban} onClick={() => boRa(c, d.id)}>✕</button>
+                    </span>
+                  )}
+                  {doi?.donId === d.id && (
+                    <span className="doi-xe">
+                      <select value={dich} onChange={(e) => setDich(e.target.value)} aria-label="Chuyển sang">
+                        <option value="">↩ Trả về chờ gán</option>
+                        {chuyen.filter((x) => x.id !== c.id && x.TrangThai === 'LapKeHoach').map((x) => (
+                          <option key={x.id} value={x.id}>{nhanChuyen(x)} · {x.TaiXe.HoTen}</option>
+                        ))}
+                      </select>
+                      <button disabled={ban} onClick={() => doiXe(c, d)}>Chuyển</button>
+                      <button className="nut-vien" onClick={() => setDoi(null)}>Huỷ</button>
+                      <small>Chỉ chuyển được sang chuyến chưa xuất kho. Xe cần chuyển đã đi rồi? Bấm "+ Tạo chuyến" cho xe đó (chuyến sau) rồi chuyển vào.</small>
                     </span>
                   )}
                 </li>
