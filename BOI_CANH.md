@@ -1324,3 +1324,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Không chuyển vào chuyến đã xuất kho: hàng của đơn chưa lên xe đó. Xe đúng đã đi → tạo chuyến sau cho xe đó rồi chuyển.
 - Hàng của đơn đã lên xe cũ nằm lại xe cũ (hàng còn trên xe lúc tự chốt). Luật PhieuGiao kiểm `DonHang.ChuyenId` → tài xế xe cũ (kể cả đang offline) không ghi giao đơn đã chuyển.
 - UI `DieuPhoi.tsx`: nút "⇄ Đổi xe" ở từng đơn chưa giao; chuyến đang chạy hỏi xác nhận + nhắc gọi tài xế; đơn đã giao hiện nhãn trạng thái.
+
+## 21/12/2026 — Phiếu kiểm kho + Lịch sử kiểm / chỉnh tồn
+- Callable `kiemKho` (quyền `datton`): nhiều dòng `{SanPhamId, ThucTe}` + vỏ rỗng (tuỳ chọn) + lý do. Số sổ đọc trong transaction lúc lưu. Mã KK000001 (BoDem/KiemKho). Ghi `PhieuKiemKho` (mọi dòng đã đếm, Truoc/ThucTe/Lech, SoLech); dòng lệch → TonKho, `DieuChinhTon` (có PhieuKiemId, MaPhieu) + nhật ký. Hàng KM tồn chung bị từ chối (đếm trên mã gốc).
+- `src/screens/KiemKho.tsx`: `FormKiemKho` (ô trống = không đếm, nháp lưu localStorage `dpk-kiemkho-nhap`, xác nhận liệt kê dòng lệch) và `LichSuTon` (7/30/90/365 ngày, tìm; phiếu kiểm mở ra bảng sổ/thực tế/lệch; điều chỉnh lẻ từ DieuChinhTon không có PhieuKiemId).
+- Kho: nút "📋 Kiểm kho" ở tab Tồn kho; tab + mục menu "Lịch sử kiểm / chỉnh tồn" (quyền kho). Rules: PhieuKiemKho đọc `kho`, ghi false.

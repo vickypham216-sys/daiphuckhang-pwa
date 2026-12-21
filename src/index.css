@@ -1647,3 +1647,14 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 .sua-hd-them { position: relative; }
 .sua-hd-them .ds-goi-y { position: absolute; left: 0; right: 0; z-index: 5; }
 .sua-hd-them input { width: 100%; }
+
+/* Kiểm kho (21/12/2026) */
+.kk-tim { width: 100%; margin: 8px 0; }
+.bang-kk th.so, .bang-kk td.so { text-align: right; }
+.bang-kk td small { display: block; color: var(--chu-phu); font-size: 0.75rem; }
+.bang-kk td input { width: 80px; text-align: right; padding: 8px 6px; }
+.bang-kk tr.kk-lech td { background: #fff7ed; }
+.bang-kk tr.kk-lech td:last-child { color: #b45309; font-weight: 700; }
+.kk-tong { margin: 8px 0; }
+.kk-do { color: #b91c1c; }
+.kk-xanh { color: #15803d; }

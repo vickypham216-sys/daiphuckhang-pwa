@@ -18,6 +18,7 @@ export const NHOM_MENU: NhomMenu[] = [
     ] },
     { ten: 'Kho hàng', muc: [
       { ten: 'Tồn kho & kiểm kho', mo: 'Trong kho, trên xe; đặt tồn sau kiểm kho', man: 'kho', con: 'ton', icon: 'kho', q: ['kho'] },
+      { ten: 'Lịch sử kiểm / chỉnh tồn', mo: 'Phiếu kiểm kho, ai chỉnh tồn gì, lúc nào', man: 'kho', con: 'lichsu', icon: 'nhatky', q: ['kho'] },
       { ten: 'Xuất hủy', mo: 'Hàng vỡ, hỏng, hết hạn; vỏ hỏng', man: 'kho', con: 'huy', icon: 'thungrac', q: ['kho'] },
       { ten: 'Nhập – xuất – tồn & vỏ', mo: 'Theo kỳ, cân vỏ, hao hụt chuyến', man: 'baocao', con: 'kho', icon: 'baocao', q: ['baocao'] },
     ] },

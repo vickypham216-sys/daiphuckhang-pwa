@@ -557,6 +557,11 @@ service cloud.firestore {
       allow read: if coQuyen('kho');
       allow write: if false;
     }
+    // Phiếu kiểm kho (21/12/2026) — máy chủ ghi (kiemKho).
+    match /PhieuKiemKho/{id} {
+      allow read: if coQuyen('kho');
+      allow write: if false;
+    }
 
     // ── XUẤT KHO ────────────────────────────────────────────────────────
     // Máy chủ ghi (xuatKho, huyXuatKho, nhanHang). Tài xế/phụ xe đọc được
