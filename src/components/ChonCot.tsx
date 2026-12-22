@@ -1,7 +1,7 @@
 // Nút "Cột hiển thị" (danh sách tick, như KiotViet) + "Xuất Excel" + bảng
 // theo cột đã chọn. Lựa chọn lưu trên máy này (mỗi màn một khoá).
 import { useEffect, useRef, useState } from 'react'
-import { cotDangChon, docCotDaLuu, nhomCot, type DinhNghiaCot } from '../lib/cotBang'
+import { cotDangChon, docCotDaLuu, hangExcel, nhomCot, soDongCon, type DinhNghiaCot } from '../lib/cotBang'
 import { taiXlsx } from '../lib/xuatExcel'
 import { dinhDangSo } from '../lib/so'
 
@@ -9,7 +9,7 @@ export function useCot<T>(khoa: string, ds: DinhNghiaCot<T>[]) {
   const [chon, setChon] = useState<string[] | null>(() => {
     try {
       const cu = docCotDaLuu(localStorage.getItem('cot:' + khoa), ds)
-      const them = ds.filter((c) => c.themSau && !localStorage.getItem(`cot-moi:${khoa}:${c.ma}`)).map((c) => c.ma)
+      const them = ds.filter((c) => c.themSau && (c.themSau === true || cu?.includes(c.themSau)) && !localStorage.getItem(`cot-moi:${khoa}:${c.ma}`)).map((c) => c.ma)
       for (const m of them) localStorage.setItem(`cot-moi:${khoa}:${m}`, '1')
       if (!cu || them.every((m) => cu.includes(m))) return cu
       const moi = [...cu, ...them.filter((m) => !cu.includes(m))]
@@ -74,7 +74,7 @@ export function NutCot<T>({ ds, chon, luu }: { ds: DinhNghiaCot<T>[]; chon: stri
                       type="checkbox"
                       checked={s.has(c.ma)}
                       onChange={(e) => {
-                        const moi = e.target.checked ? [...chon, c.ma] : chon.filter((x) => x !== c.ma)
+                        const moi = e.target.checked ? [...chon, c.ma, ...ds.filter((k) => k.themSau === c.ma && !s.has(k.ma)).map((k) => k.ma)] : chon.filter((x) => x !== c.ma)
                         // Không cho bỏ hết — bảng rỗng vô nghĩa.
                         if (moi.length) luu(moi)
                       }}
@@ -102,7 +102,7 @@ export function NutExcel<T>({ cot, ds, tenFile, tenSheet }: { cot: DinhNghiaCot<
       type="button"
       className="nut-vien"
       disabled={ds.length === 0}
-      onClick={() => taiXlsx(tenFile, tenSheet, cot.map((c) => c.ten), ds.map((x) => cot.map((c) => c.lay?.(x) ?? null)))}
+      onClick={() => taiXlsx(tenFile, tenSheet, cot.map((c) => c.ten), hangExcel(cot, ds))}
     >
       ⤓ Xuất Excel ({ds.length})
     </button>
@@ -120,11 +120,15 @@ export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong, tong }: {
   dongMo?: string | null
   moRong?: (x: T) => React.ReactNode
 }) {
+  const theoDong = cot.some((c) => c.layDong)
+  const laSo = (c: DinhNghiaCot<T>) => ds.some((x) => (c.layDong ? c.layDong(x).some((v) => typeof v === 'number') : typeof c.lay?.(x) === 'number'))
+  const o = (c: DinhNghiaCot<T>, v: string | number | null | undefined, gop?: number) =>
+    <td key={c.ma} rowSpan={gop} className={(typeof v === 'number' ? 'so ' : '') + 'c-' + c.ma}>{typeof v === 'number' ? dinhDangSo(v) : v ?? ''}</td>
   return (
     <div className="bang-cuon">
-      <table className="bang-bc bang-cot">
+      <table className={'bang-bc bang-cot' + (theoDong ? ' theo-dong' : '')}>
         <thead>
-          <tr>{cot.map((c) => <th key={c.ma} className={ds.some((x) => typeof c.lay?.(x) === 'number') ? 'so' : ''}>{c.ten}</th>)}</tr>
+          <tr>{cot.map((c) => <th key={c.ma} className={laSo(c) ? 'so' : ''}>{c.ten}</th>)}</tr>
         </thead>
         <tbody>
           {tong && ds.length > 0 && (
@@ -135,14 +139,11 @@ export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong, tong }: {
               })}
             </tr>
           )}
-          {ds.map((x) => {
+          {!theoDong && ds.map((x) => {
             const k = khoa(x)
             return [
               <tr key={k} className={chonDong ? 'dong-bam' + (dongMo === k ? ' dang-mo' : '') : ''} onClick={chonDong ? () => chonDong(x) : undefined}>
-                {cot.map((c) => {
-                  const v = c.lay?.(x)
-                  return <td key={c.ma} className={(typeof v === 'number' ? 'so ' : '') + 'c-' + c.ma}>{typeof v === 'number' ? dinhDangSo(v) : v ?? ''}</td>
-                })}
+                {cot.map((c) => o(c, c.lay?.(x)))}
               </tr>,
               dongMo === k && moRong ? (
                 <tr key={k + ':mo'} className="dong-mo-rong">
@@ -152,6 +153,18 @@ export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong, tong }: {
             ]
           })}
         </tbody>
+        {/* Mỗi mục một tbody: cột chung gộp ô, cột theo dòng con mỗi dòng một hàng. */}
+        {theoDong && ds.map((x) => {
+          const k = khoa(x), n = soDongCon(cot, x)
+          return (
+            <tbody key={k} className={'nhom-dong' + (chonDong ? ' dong-bam' : '') + (dongMo === k ? ' dang-mo' : '')} onClick={chonDong ? () => chonDong(x) : undefined}>
+              {Array.from({ length: n }, (_, i) => (
+                <tr key={i}>{cot.map((c) => (c.layDong ? o(c, c.layDong(x)[i]) : i === 0 ? o(c, c.lay?.(x), n) : null))}</tr>
+              ))}
+              {dongMo === k && moRong && <tr className="dong-mo-rong"><td colSpan={cot.length}>{moRong(x)}</td></tr>}
+            </tbody>
+          )
+        })}
       </table>
     </div>
   )

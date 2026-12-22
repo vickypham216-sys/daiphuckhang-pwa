@@ -1894,3 +1894,18 @@ main .cx-nut a.nut-lienket { display: inline-flex; margin: 0; padding: 0 8px; al
 .hd-vat.cho { color: var(--vang-chu); font-weight: 600; }
 .khoi-vat { display: grid; gap: 8px; }
 .khoi-vat p { margin: 0; }
+
+/* Bảng mỗi mặt hàng một dòng (22/12/2026): ô chung gộp, kẻ đậm giữa hai hoá đơn. */
+.bang-cot.theo-dong td { vertical-align: top; }
+.bang-cot.theo-dong tbody.nhom-dong > tr > td { border-bottom: 0; border-top: 0; background: transparent; }
+.bang-cot.theo-dong tbody.nhom-dong > tr:not(:first-child) > td { padding-top: 0; }
+.bang-cot.theo-dong tbody.nhom-dong > tr:first-child > td { border-top: 1px solid var(--vien); }
+:root .bang-cot.theo-dong tbody.nhom-dong > tr:nth-child(even):not(.dong-tong):not(.dong-mo-rong) { background: transparent; }
+.bang-cot tbody.dong-bam { cursor: pointer; }
+.bang-cot tbody.dong-bam:hover, .bang-cot tbody.dang-mo { background: var(--nhat); }
+.bang-cot.theo-dong td.c-hang { white-space: nowrap; }
+.hd-mon { display: flex; justify-content: space-between; gap: 10px; margin-top: 2px; color: var(--chu-phu); font-size: 0.82rem; }
+.hd-mon span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root[data-giaodien] .bang-cot.theo-dong tbody.nhom-dong > tr > td { vertical-align: top; }
+:root[data-giaodien] .bang-cot.theo-dong tbody.nhom-dong > tr > td.c-khach { white-space: normal; min-width: 130px; max-width: 190px; }
+:root[data-giaodien] .bang-cot.theo-dong tbody.nhom-dong > tr > td.c-hang { white-space: normal; min-width: 170px; max-width: 230px; }

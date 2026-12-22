@@ -46,6 +46,8 @@ const ngayVNso = (n: string) => n.split('-').reverse().join('/')
 const tongVo = (h: HD, k: 'VoThu' | 'NoVo' | 'CocVo') => (h.Vo ?? []).reduce((t, v) => t + v[k], 0)
 const chuoi = (v: unknown) => (v == null ? '' : String(v))
 
+/** Mặt hàng có giao — mỗi món một dòng trong bảng (22/12/2026). */
+const dongBan = (h: HD) => h.Dong.filter((d) => d.SoLuong > 0)
 const COT_HD: DinhNghiaCot<DongHD>[] = [
   { ma: 'maHD', ten: 'Mã hoá đơn', nhom: 'Hoá đơn', macDinh: true, lay: ({ ma }) => ma },
   { ma: 'soVat', ten: 'Hoá đơn VAT', nhom: 'Xuất hoá đơn', macDinh: true, themSau: true, lay: ({ h }) => h.HDVat?.So ?? (choVAT(h) ? 'Cần xuất' : '') },
@@ -59,7 +61,10 @@ const COT_HD: DinhNghiaCot<DongHD>[] = [
   { ma: 'xe', ten: 'Xe / chuyến', nhom: 'Giao hàng', lay: ({ h }) => (h.TaiKho ? h.BienSo : `${h.BienSo} · C${h.SoChuyen}`) },
   { ma: 'nguoiGiao', ten: 'Người giao', nhom: 'Giao hàng', lay: ({ h }) => h.TenNguoiTao },
   { ma: 'nguoiLenDon', ten: 'Người lên đơn', nhom: 'Đơn đặt', lay: ({ don }) => don?.TenNguoiTao ?? '' },
-  { ma: 'hang', ten: 'Hàng hoá', nhom: 'Hoá đơn', lay: ({ h }) => h.Dong.filter((d) => d.SoLuong > 0).map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ') },
+  { ma: 'hang', ten: 'Hàng hoá', nhom: 'Hoá đơn', layDong: ({ h }) => dongBan(h).map((d) => d.Ten) },
+  { ma: 'slMon', ten: 'Số lượng', nhom: 'Hoá đơn', themSau: 'hang', layDong: ({ h }) => dongBan(h).map((d) => d.SoLuong) },
+  { ma: 'donGia', ten: 'Đơn giá', nhom: 'Hoá đơn', themSau: 'hang', layDong: ({ h }) => dongBan(h).map((d) => d.DonGia) },
+  { ma: 'thanhTienMon', ten: 'Thành tiền món', nhom: 'Hoá đơn', layDong: ({ h }) => dongBan(h).map((d) => d.SoLuong * d.DonGia) },
   { ma: 'soLuong', ten: 'Tổng SL giao', nhom: 'Hoá đơn', lay: ({ h }) => h.Dong.reduce((t, d) => t + d.SoLuong, 0) },
   { ma: 'tienDat', ten: 'Tiền theo đơn đặt', nhom: 'Đơn đặt', lay: ({ s }) => s.tienDat ?? null },
   { ma: 'tienHang', ten: 'Tổng tiền hàng', nhom: 'Tiền', macDinh: true, lay: ({ s }) => s.tienHang },
@@ -89,7 +94,7 @@ const COT_HD: DinhNghiaCot<DongHD>[] = [
   { ma: 'ghiChuDon', ten: 'Ghi chú đơn', nhom: 'Đơn đặt', lay: ({ don }) => don?.GhiChu ?? '' },
 ]
 // Cột được cộng ở dòng tổng.
-const COT_TONG = new Set(['soLuong', 'tienDat', 'tienHang', 'giamGia', 'tienCoc', 'canTra', 'tienMat', 'chuyenKhoan', 'daTra', 'conThu', 'voThu', 'noVo', 'cocVo'])
+const COT_TONG = new Set(['slMon', 'thanhTienMon', 'soLuong', 'tienDat', 'tienHang', 'giamGia', 'tienCoc', 'canTra', 'tienMat', 'chuyenKhoan', 'daTra', 'conThu', 'voThu', 'noVo', 'cocVo'])
 const NHAN_TT: Record<TrangThaiHD, string> = { dung: 'tt-DaGiao', lech: 'tt-Moi', taikho: 'tt-DaGan', taicho: 'tt-DaGan', khonggiao: 'tt-KhongGiao', baosai: 'tt-KhongGiao' }
 
 const gio = (ms?: number) =>
@@ -484,7 +489,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
   const coLocPhu = locTT || locVat || xe || nguoiGiao || nguoiLen || khuVuc || ttChon.length !== TT_HD.length
   const xoaLoc = () => { setLocTT(''); setLocVat(''); setXe(''); setNguoiGiao(''); setNguoiLen(''); setKhuVuc(''); setTtChon(TT_HD) }
   const tongCot = (c: DinhNghiaCot<DongHD>) =>
-    COT_TONG.has(c.ma) ? hien.reduce((t, x) => t + (Number(c.lay?.(x)) || 0), 0) : null
+    COT_TONG.has(c.ma) ? hien.reduce((t, x) => t + (c.layDong ? c.layDong(x).reduce<number>((a, v) => a + (Number(v) || 0), 0) : Number(c.lay?.(x)) || 0), 0) : null
 
   function xuatChiTiet() {
     const tieuDe = ['Mã hoá đơn', 'Ngày giao', 'Khách hàng', 'Người lên đơn', 'Người giao', 'Sản phẩm', 'Đặt', 'Giao', 'Giá đặt', 'Giá bán', 'Thành tiền']
@@ -629,6 +634,9 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
                         <small>{[x.ma, hienNgay(x.h.Ngay), ...phuThe(x)].join(' · ')}</small>
                         <span className={'nhan-tt ' + NHAN_TT[x.trangThai]}>{TEN_TT_HD[x.trangThai]}</span>
                       </span>
+                      {cot.some((c) => c.ma === 'hang') && dongBan(x.h).map((d) => (
+                        <small key={d.SanPhamId} className="hd-mon"><span>{d.Ten}</span><span>{dinhDangSo(d.SoLuong)} × {dinhDangSo(d.DonGia)}</span></small>
+                      ))}
                       {cot.some((c) => c.ma === 'soVat') && (x.h.HDVat ? <small className="hd-vat">🧾 VAT {x.h.HDVat.So}</small> : choVAT(x.h) && <small className="hd-vat cho">🧾 Cần xuất VAT</small>)}
                     </span>
                   </button>

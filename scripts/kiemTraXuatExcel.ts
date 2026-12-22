@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { strFromU8, unzipSync } from 'fflate'
 import { taoXlsx, tenCot } from '../src/lib/xuatExcel'
-import { cotDangChon, docCotDaLuu } from '../src/lib/cotBang'
+import { cotDangChon, docCotDaLuu, hangExcel, soDongCon, type DinhNghiaCot } from '../src/lib/cotBang'
 
 assert.equal(tenCot(0), 'A')
 assert.equal(tenCot(25), 'Z')
@@ -30,3 +30,13 @@ assert.equal(docCotDaLuu('hỏng', cot), null)
 assert.equal(docCotDaLuu('[]', cot), null)
 
 console.log('kiemTraXuatExcel: OK')
+
+// Mỗi mặt hàng một hàng (22/12/2026): chữ chung lặp lại, số chung chỉ ở hàng đầu.
+type M = { ma: string; tong: number; mon: [string, number][] }
+const cotMon: DinhNghiaCot<M>[] = [{ ma: 'ma', ten: 'Mã', lay: (x) => x.ma }, { ma: 'hang', ten: 'Hàng', layDong: (x) => x.mon.map((m) => m[0]) },
+  { ma: 'sl', ten: 'SL', layDong: (x) => x.mon.map((m) => m[1]) }, { ma: 'tong', ten: 'Tổng', lay: (x) => x.tong }]
+const dsMon: M[] = [{ ma: 'HD1', tong: 90, mon: [['A', 2], ['B', 5]] }, { ma: 'HD2', tong: 0, mon: [] }]
+assert.equal(soDongCon(cotMon, dsMon[0]), 2); assert.equal(soDongCon(cotMon, dsMon[1]), 1)
+assert.deepEqual(hangExcel(cotMon, dsMon), [['HD1', 'A', 2, 90], ['HD1', 'B', 5, null], ['HD2', null, null, 0]])
+assert.deepEqual(hangExcel([cotMon[0], cotMon[3]], dsMon), [['HD1', 90], ['HD2', 0]])
+console.log('hangExcel: OK')
