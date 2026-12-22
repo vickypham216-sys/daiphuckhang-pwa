@@ -72,7 +72,7 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       {loi && <p className="loi">{loi}</p>}
       <section className="the the-rong">
-        <div className="tk-o">
+        <div className="tk-o tien-hai">
           <div className="o-so-mot"><span>Đang nợ NCC</span><strong>{du ? tien(tongNo) : '—'}</strong></div>
           <div className="o-so-mot"><span>Nợ vỏ NCC</span><strong>{du ? dinhDangSo(hien.reduce((a, d) => a + (vo[d.NCCId] ?? 0), 0)) + ' vỏ' : '—'}</strong></div>
         </div>

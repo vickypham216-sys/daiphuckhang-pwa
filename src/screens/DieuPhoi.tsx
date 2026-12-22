@@ -352,6 +352,9 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     return lam(() => updateDoc(doc(db, 'Chuyen', c.id), { TrangThai: 'Huy', SuaLuc: serverTimestamp(), SuaBoi: uid }), `Đã huỷ ${nhanChuyen(c)}.`)
   }
 
+  // Chưa tải xong xe / nhân viên thì đợi, đừng báo nhầm "Chưa có xe" (22/12/2026).
+  if (form && !(xeRaw && nvRaw && ganDay))
+    return <div className="man"><p className="dang-tai" role="status">Đang tải xe và nhân viên…</p>{loiNv && <p className="loi">{loiNv}</p>}<button className="nut-vien" onClick={() => setForm(null)}>Quay lại</button></div>
   if (form)
     return (
       <div className="man">
@@ -493,7 +496,7 @@ export default function DieuPhoi({ uid }: { uid: string }) {
                     <span className="nut-dong">
                       <button className="nut-vien" aria-label="Lên" disabled={ban || i === 0} onClick={() => dichChuyen(c, c.DonIds.indexOf(d.id), -1)}>↑</button>
                       <button className="nut-vien" aria-label="Xuống" disabled={ban || i === don.length - 1} onClick={() => dichChuyen(c, c.DonIds.indexOf(d.id), 1)}>↓</button>
-                      <button className="nut-nguy" aria-label="Bỏ khỏi chuyến" disabled={ban} onClick={() => boRa(c, d.id)}>✕</button>
+                      <button className="nut-vien nut-nguy-vien" aria-label="Bỏ khỏi chuyến" title="Bỏ khỏi chuyến" disabled={ban} onClick={() => boRa(c, d.id)}>✕</button>
                     </span>
                   )}
                   {doi?.donId === d.id && (
@@ -523,7 +526,7 @@ export default function DieuPhoi({ uid }: { uid: string }) {
               <div className="hang-nut nho">
                 <button className="nut-vien" onClick={() => { setForm(c); setTin(null); setLoi(null) }}>Sửa tổ xe</button>
                 {c.DonIds.length === 0 && (
-                  <button className="nut-nguy" onClick={() => huyChuyen(c)}>Huỷ chuyến</button>
+                  <button className="nut-vien nut-nguy-vien" onClick={() => huyChuyen(c)}>Huỷ chuyến</button>
                 )}
               </div>
             )}

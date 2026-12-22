@@ -77,8 +77,8 @@ function FormXuat({ c, don, sanPham: dsSp, ton, xong, huy }: {
   )
 }
 
-function TheChuyen({ c, don, sanPham, ton, baoTin, chuyenNgay }: {
-  c: CoId<Chuyen>; don: CoId<DonHang>[]; sanPham: CoId<BanGhi>[]; ton: Map<string, TonKho>; baoTin: (t: string) => void; chuyenNgay: CoId<Chuyen>[]
+function TheChuyen({ c, don, donDaTai, sanPham, ton, baoTin, chuyenNgay }: {
+  c: CoId<Chuyen>; don: CoId<DonHang>[]; donDaTai: boolean; sanPham: CoId<BanGhi>[]; ton: Map<string, TonKho>; baoTin: (t: string) => void; chuyenNgay: CoId<Chuyen>[]
 }) {
   const [mo, setMo] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
@@ -110,7 +110,7 @@ function TheChuyen({ c, don, sanPham, ton, baoTin, chuyenNgay }: {
         (mo ? (
           <FormXuat c={c} don={don} sanPham={sanPham} ton={ton} xong={(t) => { setMo(false); baoTin(t) }} huy={() => setMo(false)} />
         ) : (
-          <button onClick={() => setMo(true)}>Lập phiếu xuất</button>
+          <button disabled={!donDaTai} onClick={() => setMo(true)}>{donDaTai ? 'Lập phiếu xuất' : 'Đang tải đơn…'}</button>
         ))}
       {phieu && (
         <>
@@ -167,7 +167,7 @@ export default function XuatKho({ sanPham, ton }: { sanPham: CoId<BanGhi>[]; ton
         {chuyen && ds.length === 0 && <p className="ghi-chu">Chưa có chuyến nào. Điều phối tạo chuyến trước.</p>}
       </section>
       {tin && <p className="tin-tot" role="status">{tin}</p>}
-      {ds.map((c) => <TheChuyen key={c.id} c={c} don={don ?? []} sanPham={sanPham} ton={ton} baoTin={setTin} chuyenNgay={chuyen ?? []} />)}
+      {ds.map((c) => <TheChuyen key={c.id} c={c} don={don ?? []} donDaTai={don != null} sanPham={sanPham} ton={ton} baoTin={setTin} chuyenNgay={chuyen ?? []} />)}
     </>
   )
 }

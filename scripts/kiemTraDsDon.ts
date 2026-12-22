@@ -10,10 +10,10 @@ const tatCa = ['Moi', 'DaGan', 'DaGiao', 'KhongGiao', 'Huy']
 
 // Lỗi Vicky báo: đơn chưa giao ngày cũ phải hiện; đơn quá hạn lên đầu.
 const gan = locDon(ds, { tu: '2026-11-09', den: '9999-12-31', giuChuaGiao: true, trangThai: tatCa, tim: '', nguoiTao: '' }, H)
-assert.deepEqual(gan.map((x) => x.id), ['cu', 'qua', 'giao', 'huy', 'nay', 'mai'])
+assert.deepEqual(gan.map((x) => x.id), ['cu', 'qua', 'nay', 'mai', 'huy', 'giao'])
 assert.ok(quaHan(ds[0], H) && !quaHan(ds[2], H) && !quaHan(ds[4], H))
 // Chọn hẳn "Hôm nay": chỉ ngày giao hôm nay.
-assert.deepEqual(locDon(ds, { tu: H, den: H, giuChuaGiao: false, trangThai: tatCa, tim: '', nguoiTao: '' }, H).map((x) => x.id), ['huy', 'nay'])
+assert.deepEqual(locDon(ds, { tu: H, den: H, giuChuaGiao: false, trangThai: tatCa, tim: '', nguoiTao: '' }, H).map((x) => x.id), ['nay', 'huy'])
 // Lọc trạng thái + tìm không dấu.
 assert.deepEqual(locDon(ds, { tu: '2026-11-09', den: '9999-12-31', giuChuaGiao: true, trangThai: ['Moi'], tim: 'anh', nguoiTao: '' }, H).map((x) => x.id), ['mai'])
 assert.equal(locDon(ds, { tu: '2026-11-09', den: '9999-12-31', giuChuaGiao: true, trangThai: tatCa, tim: '', nguoiTao: 'Hoa' }, H).length, 0)

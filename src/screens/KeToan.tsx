@@ -77,12 +77,12 @@ function ChuyenKhoan() {
       <ul className="ds-nv">
         {dsSx.map((p) => (
           <li key={p.id} className="dong-nv">
-            <div className="dong-nv-than">
+            <div className="dong-nv-than nen-trang">
               <div className="chuyen-dau"><strong>{p.TenKhach}</strong><strong>{dinhDangSo(p.SoTien)}đ</strong></div>
               <p className="ghi-chu">{hienNgay(p.Ngay)} · {p.BienSo} C{p.SoChuyen} · {p.TenNguoiTao}<br />Nội dung CK: {p.NoiDung}</p>
               <div className="hang-nut">
-                <button disabled={ban} onClick={() => xacNhan(p, true)}>✔ Đã thấy tiền</button>
-                <button disabled={ban} className="nut-nguy" onClick={() => xacNhan(p, false)}>Không thấy</button>
+                <button disabled={ban} onClick={() => xacNhan(p, true)}>Đã thấy tiền</button>
+                <button disabled={ban} className="nut-vien nut-nguy-vien" onClick={() => xacNhan(p, false)}>Không thấy</button>
               </div>
             </div>
           </li>

@@ -1334,3 +1334,13 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Vicky báo chưa đổi xe được: bản trước chỉ cho chuyển sang chuyến chưa xuất kho, nên khi xe đúng cũng đang chạy thì danh sách trống.
 - `doiChuyenDon` giờ nhận chuyến đích DaXuatKho / DangGiao (khi chuyến cũ cũng đã xuất). Xe khác nhau → chuyển hàng của đơn (quy mã gốc tồn chung) từ TrenXe/PhieuXuat xe cũ sang xe mới; kiểm xe cũ còn đủ (TrenXe − phiếu giao của chuyến). Cùng xe → không đụng hàng. Từ chối khi một bên có HangDaChuyen.
 - Điều phối: danh sách chọn có chuyến đang chạy ("đang chạy — chuyển cả hàng"), xác nhận nhắc gọi cả hai tài xế.
+
+## 22/12/2026 — Rà UX/UI toàn bộ trang
+Đo tự động 31 mục × điện thoại 390 + laptop 1366, màn tài xế, 17 form / chi tiết, dữ liệu mẫu 14 ngày.
+- **Thứ tự đơn đặt** (`locDon`): quá hạn → chưa giao (ngày gần nhất trước) → đã xong (mới nhất trước). Trước đây đơn đã giao cũ nhất đứng đầu.
+- **Đang tải thì không mở form**: kiểm kho, nhập, huỷ, đặt tồn, xuất kho, tạo chuyến đợi đủ số liệu (`.dang-tai`). Trước đây hiện tồn 0 / "Chưa có xe" khi mạng chậm. Màn mới có form dựa trên số liệu phải theo cách này.
+- Laptop: `--chinh` #0062d6, `--chu-phu` #566074 (đủ tương phản 4.5:1); thanh đầu vẫn #0070f4. Chữ nhỏ tối thiểu 12.5px.
+- Điện thoại: vùng chạm ≥ 40px, nhãn tab 11.5px, ô tiền 2 cột (`.tien-hai`) không gãy số, thanh nút tạo đơn còn 2 hàng, bảng Chi phí hết tràn.
+- Nút đỏ đặc chỉ dành cho bước xác nhận cuối; nút mở đầu (Bỏ khỏi chuyến, Huỷ chuyến, Không thấy, Huỷ phiếu nhập) dùng `nut-vien nut-nguy-vien`.
+- Danh sách hàng hoá: cột tên đứng yên; dưới 1600px bỏ cột Ngày tạo; điện thoại bỏ ĐVT, Giá vốn.
+- Chưa làm: Nhập hàng / Xuất huỷ sang lọc trái + bảng; gộp 3 mục tồn kho gần giống nhau (chờ Vicky quyết).

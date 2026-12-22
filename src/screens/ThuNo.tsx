@@ -143,7 +143,7 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
             {noVo > 0 && ` · ${dinhDangSo(noVo)} vỏ`}
             {c && <><br /><small>(số trên máy chủ, chưa tính giao/thu trong chuyến đang chạy)</small></>}
           </p>
-          <div className="bang-chia">
+          <div className="bang-chia bang-chia-hai">
             <label>Tiền mặt<input inputMode="numeric" value={tm ? dinhDangSo(so(tm)) : ''} onChange={(e) => { setTheoDong(false); setTm(e.target.value.replace(/\D/g, '')) }} /></label>
             <label>Chuyển khoản<input inputMode="numeric" value={ck ? dinhDangSo(so(ck)) : ''} onChange={(e) => { setTheoDong(false); setCk(e.target.value.replace(/\D/g, '')) }} /></label>
           </div>
@@ -183,7 +183,7 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
         </>
       )}
       {loi && <p className="loi" role="alert">{loi}</p>}
-      <div className="hang-nut">
+      <div className="hang-nut nut-chinh-to">
         <button onClick={() => luu()} disabled={ban || !khId}>{ban ? 'Đang lưu…' : 'Lưu phiếu thu'}</button>
         <button className="nut-vien" onClick={() => luu(true)} disabled={ban || !khId}>Lưu &amp; In</button>
         <button className="nut-vien" onClick={huy} disabled={ban}>Huỷ</button>

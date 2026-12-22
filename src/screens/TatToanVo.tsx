@@ -70,7 +70,6 @@ export default function TatToanVo() {
     <div className="man man-rong">
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       <section className="the the-rong">
-        <h2>Tất toán vỏ</h2>
         <details className="hd-gon"><summary>ⓘ Khi nào dùng tất toán vỏ?</summary><p className="ghi-chu">Khách <b>nghỉ hẳn</b> mà còn nợ vỏ: ghi số vỏ khách trả lại (vào kho), phần còn lại là vỏ mất — chọn <b>đền</b> (cộng vào nợ tiền, thu như nợ thường) hoặc <b>xoá nợ</b> (ghi lý do). Khách còn mua đều thì không cần: nợ vỏ tự trừ ở lần giao sau.</p></details>
         {(cn.loi || kh.loi) && <p className="loi">{cn.loi || kh.loi}</p>}
         <label>Tìm khách đang nợ vỏ<input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="tên, SĐT, địa chỉ" /></label>

@@ -109,25 +109,25 @@ export default function HangHoa() {
             <table className="bang-bc hh-tb">
               <thead>
                 <tr>
-                  <th>Tên hàng</th><th>ĐVT</th><th>Giá bán</th>{xemGiaVon && <th>Giá vốn</th>}<th>Tồn kho</th><th>Trên xe</th><th>Khách đặt</th>
-                  <th>Bán TB/ngày</th><th>Dự kiến hết hàng</th><th>Thời gian tạo</th>
+                  <th>Tên hàng</th><th className="an-dt">ĐVT</th><th>Giá bán</th>{xemGiaVon && <th className="an-dt">Giá vốn</th>}<th>Tồn kho</th><th>Trên xe</th><th>Khách đặt</th>
+                  <th>Bán TB/ngày</th><th>Dự kiến hết</th><th className="an-hep">Ngày tạo</th>
                 </tr>
               </thead>
               <tbody>
                 <tr className="hh-tong">
-                  <td>Tổng</td><td />
-                  <td />{xemGiaVon && <td />}
+                  <td>Tổng</td><td className="an-dt" />
+                  <td />{xemGiaVon && <td className="an-dt" />}
                   <td>{tomTheoDonVi(ds.map((d) => ({ so: d.ton, dvt: dvt(d) })))}</td>
                   <td>{tomTheoDonVi(ds.map((d) => ({ so: d.xe, dvt: dvt(d) })))}</td>
                   <td>{tomTheoDonVi(ds.map((d) => ({ so: d.cho, dvt: dvt(d) })))}</td>
-                  <td /><td /><td />
+                  <td /><td /><td className="an-hep" />
                 </tr>
                 {ds.map((d) => (
                   <tr key={d.id} className={d.sp.TrangThai === 'Inactive' ? 'hh-ngung' : ''}>
                     <td><b>{d.sp.Ten}</b>{d.sp.CoVo && <small className="ghi-chu"> · có vỏ</small>}</td>
-                    <td>{d.sp.DonVi ?? ''}</td>
+                    <td className="an-dt">{d.sp.DonVi ?? ''}</td>
                     <td>{dinhDangSo(d.sp.GiaBan ?? 0)}</td>
-                    {xemGiaVon && <td>{d.gia ? <span title={`Lần nhập ${hienNgay(d.gia.ngay)}`}>{dinhDangSo(d.gia.gia)}</span> : <span className="ghi-chu">—</span>}</td>}
+                    {xemGiaVon && <td className="an-dt">{d.gia ? <span title={`Lần nhập ${hienNgay(d.gia.ngay)}`}>{dinhDangSo(d.gia.gia)}</span> : <span className="ghi-chu">—</span>}</td>}
                     <td className={d.ton < 0 ? 'so-am' : ''}>{dinhDangSo(d.ton)}</td>
                     <td>{d.xe ? dinhDangSo(d.xe) : ''}</td>
                     <td className={d.coTheBan < 0 ? 'so-am' : ''}>{d.cho ? dinhDangSo(d.cho) : ''}</td>
@@ -137,7 +137,7 @@ export default function HangHoa() {
                         : d.dk.loai === 'khongban' ? <span className="ghi-chu">—</span>
                         : <span className={d.dk.soNgay <= 7 ? 'so-am' : ''}>{hienNgay(d.dk.ngay)} <small className="ghi-chu">({d.dk.soNgay} ngày)</small></span>}
                     </td>
-                    <td>{d.sp.TaoLuc ? d.sp.TaoLuc.toDate().toLocaleDateString('vi-VN') : ''}</td>
+                    <td className="an-hep">{d.sp.TaoLuc ? d.sp.TaoLuc.toDate().toLocaleDateString('vi-VN') : ''}</td>
                   </tr>
                 ))}
                 {ds.length === 0 && <tr><td colSpan={10} className="ghi-chu">Không có mặt hàng nào khớp bộ lọc.</td></tr>}
