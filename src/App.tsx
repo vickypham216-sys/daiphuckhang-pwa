@@ -191,15 +191,17 @@ export default function App() {
   const vaiTro = phien.hoSo.VaiTro
   const { laAdmin, co } = quyen
   const laTaiXe = vaiTro === 'TaiXe' || vaiTro === 'PhuXe'
+  // Thủ kho cũng đi giao (22/12/2026, Vicky): có thêm "Chuyến của tôi", vẫn giữ màn kho.
+  const diGiao = laTaiXe || vaiTro === 'ThuKho'
   const duocMuc = (m: MucQT) => m.q.some((x) => (x === 'admin' ? laAdmin : co(x)))
   const nhom = locMenu(duocMuc)
   const manMacDinh: Man = laTaiXe ? 'chuyen' : 'trangchu'
-  const manHien: Man = qt && duocMuc(qt) ? (qt.man as Man) : man === 'chuyen' && laTaiXe ? 'chuyen' : manMacDinh
+  const manHien: Man = qt && duocMuc(qt) ? (qt.man as Man) : man === 'chuyen' && diGiao ? 'chuyen' : manMacDinh
   const chiMuc = qt != null
   const nhomSang = qt ? nhom.find((n) => n.cot.some((c) => c.muc.some((m) => m.ten === qt.ten)))?.ten ?? null : manHien === 'trangchu' ? 'Tổng quan' : null
   const coMenu = nhom.length > 0
   // Thanh tab đáy (chỉ điện thoại): Tổng quan + 3 lối tắt theo quyền + Menu.
-  const loiTat = UU_TIEN_TAB.map((t) => ({ ...t, muc: MOI_MUC.find((m) => m.ten === t.ten)! })).filter((t) => t.muc && duocMuc(t.muc)).slice(0, 3)
+  const loiTat = UU_TIEN_TAB.map((t) => ({ ...t, muc: MOI_MUC.find((m) => m.ten === t.ten)! })).filter((t) => t.muc && duocMuc(t.muc)).slice(0, diGiao && !laTaiXe ? 2 : 3)
   const trongLoiTat = qt != null && loiTat.some((t) => t.muc.ten === qt.ten)
 
   return (
@@ -216,7 +218,7 @@ export default function App() {
           </button>
           {coMenu && <MenuNgang nhom={nhom} dang={qt} nhomSang={nhomSang} mo={moQT} tongQuan={laTaiXe ? undefined : () => chonTab('trangchu')} />}
           <div className="app-header-phai">
-            {laTaiXe && coMenu && <button className={'nut-dau' + (manHien === 'chuyen' ? ' dang' : '')} onClick={() => chonTab('chuyen')}>Chuyến của tôi</button>}
+            {diGiao && coMenu && <button className={'nut-dau' + (manHien === 'chuyen' ? ' dang' : '')} onClick={() => chonTab('chuyen')}>Chuyến của tôi</button>}
             {laAdmin && <ChuongHuy uid={phien.uid} />}
             {co('donhang') && (
               <button className="nut-ban-hang" onClick={() => moQT(MOI_MUC.find((m) => m.man === 'donhang')!)}>
@@ -249,7 +251,7 @@ export default function App() {
               <span className="tabbar-boc"><Icon ten="trangchu" /></span><span className="tabbar-nhan">Tổng quan</span>
             </button>
           )}
-          {laTaiXe && (
+          {diGiao && (
             <button className={manHien === 'chuyen' && !moBang ? 'active' : ''} onClick={() => { setMoBang(false); chonTab('chuyen') }}>
               <span className="tabbar-boc"><Icon ten="chuyen" /></span><span className="tabbar-nhan">Chuyến</span>
             </button>

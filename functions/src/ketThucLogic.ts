@@ -44,6 +44,26 @@ export function chenhLech(phaiCo: TheoSp, dem: TheoSp): TheoSp {
   return kq
 }
 
+/**
+ * Xe không thể chở số ÂM: tự chốt (không đếm) mà ra âm nghĩa là lúc đi đã lấy thêm hàng ở
+ * kho nhưng phiếu xuất không ghi (đơn sửa tăng / thêm hàng sau khi xe đi). Trả về số lấy
+ * thêm theo sản phẩm (> 0) để trừ kho và cộng vào phiếu xuất — xe về đúng 0.
+ */
+export function buXeAm(day: TheoSp): TheoSp {
+  return Object.fromEntries(Object.entries(day).filter(([, n]) => n < 0).map(([k, n]) => [k, -n]))
+}
+
+/**
+ * Chuyển hàng nằm trên xe (đã hết chuyến) về kho. Còn dương: nhận `soLuong` bình về kho
+ * (1..đang có). Đang âm: trừ kho cả phần âm, xe về 0. Trả về số cộng vào kho, hoặc lỗi.
+ */
+export function tinhDoHangXe(dangCo: number, soLuong: unknown): number | string {
+  if (dangCo === 0) return "Xe không còn mặt hàng này — tải lại trang."
+  if (dangCo < 0) return dangCo
+  if (typeof soLuong !== "number" || !Number.isInteger(soLuong) || soLuong < 1 || soLuong > dangCo) return `Số nhận về kho phải từ 1 đến ${dangCo}.`
+  return soLuong
+}
+
 export interface CongNoThem {
   TenKhach: string
   NoTien: number

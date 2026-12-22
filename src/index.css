@@ -1715,3 +1715,16 @@ a.goi { color: var(--chinh); }
   :root[data-giaodien="admin"] .bang-ton th, :root[data-giaodien="admin"] .bang-ton td { padding-left: 10px; padding-right: 10px; }
 }
 .ds-don-chuyen small.nhan-tt.tt-DaGan { color: #194185; }
+
+/* ── Số "Trên xe" từ đâu ra (22/12/2026) ── */
+.nut-tren-xe { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 10px; font: inherit; font-weight: 700; color: var(--chinh); background: var(--the); border: 1px solid var(--vien); border-radius: 8px; cursor: pointer; }
+.nguon-xe { text-align: left; white-space: normal; }
+.nguon-mot-xe { margin-top: 10px; padding: 12px; background: var(--nen); border: 1px solid var(--vien); border-radius: var(--bo-the, 10px); }
+.nguon-mot-xe h4 { margin: 0 0 4px; font-size: 16px; }
+.nguon-chuyen { margin-top: 10px; }
+.nguon-chuyen p { margin: 0; }
+.nguon-chuyen ul { margin: 4px 0 0; padding-left: 18px; color: var(--chu-phu); }
+.nguon-chuyen li.lech { color: var(--chu); font-weight: 600; }
+.nguon-nut { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 12px; }
+.nguon-nut label { margin: 0; }
+.nguon-nut input { width: 110px; }

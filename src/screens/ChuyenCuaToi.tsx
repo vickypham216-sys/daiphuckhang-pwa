@@ -162,7 +162,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
       <p className="ghi-chu">Tài xế: {c.TaiXe.HoTen}{c.PhuXe.length > 0 && ` · Phụ xe: ${c.PhuXe.map((p) => p.HoTen).join(', ')}`}</p>
       {c.GhiChu && <p className="ghi-chu">📝 {c.GhiChu}</p>}
 
-      {chuaBatDau && <p className="ghi-chu">Bấm <b>Giao</b> ở khách đầu tiên để bắt đầu chuyến (cần có mạng lúc bấm). Hàng lên xe tự tính theo đơn; kho đếm lại khi chốt chuyến.</p>}
+      {chuaBatDau && <p className="ghi-chu">Bấm <b>Giao</b> ở khách đầu tiên để bắt đầu chuyến (cần có mạng lúc bấm). Hàng lên xe tự tính theo đơn.</p>}
       {phieu && phieu.TrangThai === 'DaNhan' && (
         <details className="ghi-chu">
           <summary>Hàng lên xe{phieu.TuDong ? ' (tự tính theo đơn)' : ` · ${phieu.TenNguoiNhan} nhận lúc ${gioPhut(phieu.NhanLuc)}`}</summary>

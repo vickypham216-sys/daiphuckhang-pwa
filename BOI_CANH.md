@@ -1344,3 +1344,13 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Nút đỏ đặc chỉ dành cho bước xác nhận cuối; nút mở đầu (Bỏ khỏi chuyến, Huỷ chuyến, Không thấy, Huỷ phiếu nhập) dùng `nut-vien nut-nguy-vien`.
 - Danh sách hàng hoá: cột tên đứng yên; dưới 1600px bỏ cột Ngày tạo; điện thoại bỏ ĐVT, Giá vốn.
 - Chưa làm: Nhập hàng / Xuất huỷ sang lọc trái + bảng; gộp 3 mục tồn kho gần giống nhau (chờ Vicky quyết).
+
+## 22/12/2026 — Số "Trên xe": xem nguồn, nhận về kho; thủ kho đi giao
+- Vicky báo giao xong hết mà vẫn thấy hàng trên xe (+1, −10). Hai lỗ hổng từ khi bỏ đếm (tự chốt): (1) đơn sửa tăng SAU khi xe đi → phiếu xuất không đổi, giao đủ thì xe âm, kho ghi dư; (2) hàng không giao được nằm lại xe, chuyến sau vẫn xuất đủ theo đơn → treo mãi.
+- `chotChuyen` không đếm: xe âm → `buXeAm` trừ bù kho + cộng vào phiếu xuất, xe về 0. Hàng DƯ vẫn để trên xe (chưa đổi quy tắc).
+- Callable `nhanHangTuXe` (quyền `xuatkho`): xe không còn chuyến chạy → nhận hàng dư về kho theo số đếm, hoặc trừ bù khi âm. Ghi DieuChinhTon + nhật ký; tổng kho + xe không đổi.
+- `tuChotChuyen` nhận `KetThucThay` (quyền `xuatkho`): kết thúc chuyến DangGiao thay tài xế; vẫn từ chối khi còn đơn chưa có phiếu.
+- `NguonTrenXe.tsx` + `chuoiChuyen` / `nguonChuyen` (`lib/tonKho.ts`): bấm số Trên xe → từng xe → chuyến, ngày → từng đơn đặt / giao và lý do lệch. Lùi tới chuyến khởi hành lúc xe còn 0, tối đa 45 ngày.
+- Tồn kho, Hàng hoá: phiếu giao của chuyến đang chạy lấy theo ChuyenId, không giới hạn 7 ngày.
+- Thủ kho: chọn được làm tài xế / phụ xe ở Điều phối, có tab "Chuyến của tôi". Không đổi firestore.rules (luật dựa vào ToXeUids).
+- Còn hở: sửa hoá đơn SAU khi chốt mà tăng số thì không trừ kho / xe.
