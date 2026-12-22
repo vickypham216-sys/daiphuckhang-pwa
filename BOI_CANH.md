@@ -1427,3 +1427,4 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 ## 22/12/2026 — Top khách nợ: số ngày nợ + tô đỏ quá hạn
 - Mỗi khách ghi số ngày của khoản nợ cũ nhất chưa trả (`tuoiNoTheoKhach`, trả nợ cũ trước). Nợ chỉ có từ đầu kỳ: ghi "chưa rõ ngày", không tô đỏ; có cả đầu kỳ lẫn hoá đơn: "hơn N ngày".
 - Hạn nợ chung `CaiDat/HanNo.SoNgay`, mặc định 30 (CHỜ Vicky xác nhận), Quản trị đổi ngay trong khối, có nhật ký. Chỉ để tô đỏ, không chặn bán.
+- Bỏ mã khách khỏi khối này (Vicky, 22/12/2026); cột số tiền rộng cố định để các thanh thẳng hàng.
