@@ -11,6 +11,8 @@ export interface NhapDon {
   ghiChu: string
   pttt: string
   xeChon: string
+  /** Điểm giao hộ đang nhập (22/12/2026; nháp cũ không có). */
+  diem?: { Ten: string; SoDienThoai: string; DiaChi: string; Hang: string }[]
   luc: number
 }
 const khoa = (uid: string) => `dpk-nhap-don-${uid}`

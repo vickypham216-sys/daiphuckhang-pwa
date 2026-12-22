@@ -1932,3 +1932,19 @@ button.nk-anh { flex: none; width: 120px; height: 90px; min-height: 0; padding: 
 .nk-diem .cx-nut { margin: 8px 0 0; }
 .ds-don-chuyen .nk-diem > li { display: list-item; border: 0; padding: 0; }
 .ds-don-chuyen .nk-diem > li::before { content: none; }
+
+/* Chọn điểm giao hộ cũ khi lên đơn (22/12/2026) */
+.diem-cu { display: grid; gap: 8px; margin: 8px 0; padding: 10px; border: 1px solid var(--vien); border-radius: 8px; background: var(--nhat); }
+.diem-cu p { margin: 0; }
+.diem-cu b small { font-weight: 400; color: var(--chu-phu); }
+.diem-cu-ds { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.diem-cu-ds > button { display: grid; gap: 1px; width: auto; min-height: 44px; padding: 8px 10px; text-align: left; justify-items: start; border-radius: 8px; }
+.diem-cu-ds strong, .diem-cu-ds small { overflow-wrap: anywhere; }
+.diem-cu-ds small { color: var(--chu-phu); font-weight: 400; }
+@media (max-width: 700px) { .diem-cu-ds { max-height: 260px; overflow-y: auto; grid-auto-rows: max-content; } }
+
+/* Tổng quan: khách đang nợ nhiều nhất (22/12/2026) */
+.tq-no { grid-column: 1 / -1; }
+.tq-no .top-thanh span { background: #b45309; }
+.tq-no .top-ten small { color: var(--chu-phu); }
+@media (max-width: 700px) { .tq-no .top-muoi li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; } .tq-no .top-thanh { grid-column: 1 / -1; grid-row: 2; height: 8px; } }
