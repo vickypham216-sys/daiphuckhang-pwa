@@ -226,6 +226,11 @@ service cloud.firestore {
     function nguoiLuuDung(d) {
       return d.TaoBoi == request.auth.uid && d.TenNguoiTao is string && d.TenNguoiTao.size() <= 120 && d.Luc == request.time;
     }
+    // Điểm giao hộ: mã = {mã đại lý}__{16 chữ số hex}.
+    function khachCua(id) {
+      return (id.matches('^.+__[0-9a-f]{16}$') || !id.matches('^.*__.*$'))
+        && exists(/databases/$(database)/documents/KhachHang/$(id.split('__')[0]));
+    }
     function viTriHopLe(d) {
       return d.keys().hasOnly(['Lat', 'Lng', 'SaiSo', 'Nguon', 'DiaChi', 'TaoBoi', 'TenNguoiTao', 'Luc', 'NhatKyId'])
         && nguoiLuuDung(d) && d.Nguon in ['gps', 'tay'] && d.DiaChi is string && d.DiaChi.size() <= 300
@@ -239,7 +244,7 @@ service cloud.firestore {
     match /ViTriKhach/{id} {
       allow read: if laNhanVien();
       allow create: if laNhanVien() && viTriHopLe(request.resource.data)
-        && exists(/databases/$(database)/documents/KhachHang/$(id));
+        && khachCua(id);
       allow update: if (laNhanVien() && resource.data.Lat == null && viTriHopLe(request.resource.data))
         || (coMotQuyen(['suakhach', 'xuatkho']) && coNhatKy('ViTriKhach', id)
             && (viTriHopLe(request.resource.data) || viTriBo(request.resource.data)));
@@ -252,7 +257,7 @@ service cloud.firestore {
     match /AnhNhaKhach/{id} {
       allow read: if laNhanVien();
       allow create: if laNhanVien() && anhNhaHopLe(request.resource.data)
-        && exists(/databases/$(database)/documents/KhachHang/$(id));
+        && khachCua(id);
       allow update: if (laNhanVien() && resource.data.Anh == null && anhNhaHopLe(request.resource.data))
         || (coMotQuyen(['suakhach', 'xuatkho']) && coNhatKy('AnhNhaKhach', id)
             && (anhNhaHopLe(request.resource.data)

@@ -1927,3 +1927,8 @@ button.nk-anh { flex: none; width: 120px; height: 90px; min-height: 0; padding: 
 .nha-khach.gon .nk-nut { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 .nha-khach.gon .nk-nut > button { white-space: normal; line-height: 1.2; font-size: 0.85rem; }
 .nha-khach:not(.gon) .nk-than { max-width: 480px; }
+.nk-diem { gap: 12px; }
+.nk-diem > li > .nha-khach { margin-top: 6px; }
+.nk-diem .cx-nut { margin: 8px 0 0; }
+.ds-don-chuyen .nk-diem > li { display: list-item; border: 0; padding: 0; }
+.ds-don-chuyen .nk-diem > li::before { content: none; }

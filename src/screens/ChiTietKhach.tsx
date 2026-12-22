@@ -12,7 +12,9 @@ import { MA_DAU_KY, TEN_TINH_TRANG } from '../lib/phanBoNo'
 import { inPhieu, ngayCuaPT, useNoKhach, type Phieu } from '../lib/noKhach'
 import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from '../lib/xuatHD'
 import type { BanGhi } from './DanhMuc'
-import NhaKhach, { useViTriKhach } from '../components/NhaKhach'
+import { diemGiaoCua } from '../lib/donHang'
+import { maDiemGiao } from '../lib/viTri'
+import NhaKhach, { DsNhaDiemGiao, useViTriKhach } from '../components/NhaKhach'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import type { HoaDon } from '../lib/hoaDon'
 import { useQuyen } from '../lib/quyen'
@@ -34,6 +36,9 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
   const id = kh.id
   const { don, hd, pt, cn, daChot, dsHd, dsPt, pb, so, loi } = useNoKhach(id)
   const dsDon = useMemo(() => [...(don ?? [])].sort((a, b) => b.NgayGiao.localeCompare(a.NgayGiao) || (b.MaDon ?? '').localeCompare(a.MaDon ?? '')), [don])
+  // Các điểm giao hộ từng có trong đơn của đại lý (đơn mới trước, trùng tên + địa chỉ thì gộp).
+  const dsDiem = useMemo(() => [...new Map([...dsDon].reverse().flatMap((d) => diemGiaoCua(d)).map((x) => [maDiemGiao(id, x), x])).values()].reverse(), [dsDon, id])
+  const [moDiem, setMoDiem] = useState(false)
   // Phiếu thu / chi: thu khi giao (TTHD…), thu nợ (PT-…), chi hoàn cọc (PC-…).
   const dsPhieu = useMemo(() => {
     const r: Phieu[] = []
@@ -126,6 +131,12 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
             <div><dt>Khu vực</dt><dd>{[kh.PhuongXa, kh.KhuVuc].filter(Boolean).join(', ') || <i>Chưa có</i>}</dd></div>
             <div className="ctk-rong"><dt>Địa chỉ giao</dt><dd>{String(kh.DiaChi ?? '') || <i>Chưa có</i>}</dd></div>
             <div className="ctk-rong"><dt>Vị trí, ảnh nhà</dt><dd><NhaKhach key={kh.id} khachId={kh.id} ten={String(kh.Ten ?? '')} diaChi={String(kh.DiaChi ?? '')} tenToi={tenToi} viTri={viTri} /></dd></div>
+            {dsDiem.length > 0 && (
+              <div className="ctk-rong"><dt>Điểm giao hộ</dt><dd>
+                <button type="button" className="nut-lien" aria-expanded={moDiem} onClick={() => setMoDiem(!moDiem)}>{moDiem ? 'Ẩn' : 'Xem'} {dsDiem.length} điểm — vị trí, ảnh nhà</button>
+                {moDiem && <DsNhaDiemGiao khachId={id} ds={dsDiem} tenToi={tenToi} />}
+              </dd></div>
+            )}
             <div className="ctk-rong"><dt>Xuất hoá đơn</dt><dd>{xuat ? <>{kh.LoaiNguoiMua ? `${TEN_LOAI_NGUOI_MUA[kh.LoaiNguoiMua as LoaiNguoiMua]}: ` : ''}{xuat}</> : <i>Chưa khai{sua ? ' — bấm Chỉnh sửa → tab Thông tin xuất hoá đơn' : ''}</i>}</dd></div>
             {kh.GhiChu ? <div className="ctk-rong"><dt>Ghi chú cho tài xế</dt><dd>📝 {String(kh.GhiChu)}</dd></div> : null}
           </dl>

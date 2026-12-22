@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { coToaDo, docToaDo, doiDiaChi, linkDuongToaDo, type ViTriKhach } from '../src/lib/viTri'
+import { coToaDo, docToaDo, doiDiaChi, linkDuongToaDo, maDiemGiao, type ViTriKhach } from '../src/lib/viTri'
 
 const d = { Lat: 10.9412, Lng: 107.2431 }
 for (const s of [
@@ -17,4 +17,10 @@ assert.equal(coToaDo({ Lat: null, Lng: null }), false); assert.equal(coToaDo(d),
 assert.equal(linkDuongToaDo(d), 'https://www.google.com/maps/dir/?api=1&destination=10.9412,107.2431')
 assert.equal(doiDiaChi({ DiaChi: 'An Viễn ' } as ViTriKhach, 'an viễn'), false)
 assert.equal(doiDiaChi({ DiaChi: 'An Viễn' } as ViTriKhach, 'Bắc Sơn'), true)
+const m1 = maDiemGiao('k6', { Ten: 'Quán cà phê Mai', DiaChi: 'Số 5, Bắc Sơn' })
+assert.match(m1, /^k6__[0-9a-f]{16}$/)
+assert.equal(m1, maDiemGiao('k6', { Ten: 'QUÁN CÀ PHÊ MAI ', DiaChi: 'số 5 Bắc Sơn' }))
+assert.notEqual(m1, maDiemGiao('k7', { Ten: 'Quán cà phê Mai', DiaChi: 'Số 5, Bắc Sơn' }))
+assert.notEqual(m1, maDiemGiao('k6', { Ten: 'Quán cà phê Mai', DiaChi: 'Số 6, Bắc Sơn' }))
+assert.equal(new Set(Array.from({ length: 20000 }, (_, i) => maDiemGiao('k', { Ten: 'Khách ' + i, DiaChi: 'Ấp ' + (i % 50) }))).size, 20000)
 console.log('kiemTraViTri: OK')

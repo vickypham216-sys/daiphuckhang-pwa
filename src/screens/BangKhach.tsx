@@ -15,6 +15,7 @@ import { tongVo } from '../../functions/src/vo'
 import type { DinhNghiaCot } from '../lib/cotBang'
 import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
 import { sinhNhatSap, tongBanTheoKhach, trongKhoang, tuoiNoTheoKhach, type PhieuKH, type TongBanKH, type TuoiNo } from '../lib/dsKhach'
+import { coToaDo, type ViTriKhach } from '../lib/viTri'
 import { boDau, type BanGhi } from './DanhMuc'
 
 type KH = BanGhi & { id: string }
@@ -27,6 +28,8 @@ interface DongKH {
   tb?: TongBanKH
   ngayTao: string | null
   nguoiTao: string
+  /** Đã lưu vị trí trên bản đồ chưa; null = đang tải. */
+  coViTri: boolean | null
 }
 interface CongNo { NoTien?: number; NoVo?: Record<string, number>; CocVo?: Record<string, number> }
 
@@ -40,6 +43,7 @@ const COT_KH: DinhNghiaCot<DongKH>[] = [
   { ma: 'sdt', ten: 'Điện thoại', nhom: 'Khách hàng', macDinh: true, lay: ({ x }) => chuoi(x.SoDienThoai) },
   { ma: 'ghiChu', ten: 'Ghi chú', nhom: 'Khách hàng', macDinh: true, lay: ({ x }) => chuoi(x.GhiChu) },
   { ma: 'diaChi', ten: 'Địa chỉ', nhom: 'Khách hàng', lay: ({ x }) => chuoi(x.DiaChi) },
+  { ma: 'viTri', ten: 'Vị trí bản đồ', nhom: 'Khách hàng', lay: ({ coViTri }) => (coViTri == null ? '' : coViTri ? 'Đã có' : 'Chưa có') },
   { ma: 'khuVuc', ten: 'Khu vực', nhom: 'Khách hàng', lay: ({ x }) => chuoi(x.KhuVuc) },
   { ma: 'phuongXa', ten: 'Phường / xã', nhom: 'Khách hàng', lay: ({ x }) => chuoi(x.PhuongXa) },
   { ma: 'nhom', ten: 'Nhóm khách', nhom: 'Khách hàng', lay: ({ x }) => chuoi(x.Nhom) },
@@ -102,6 +106,7 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
   const [gioiTinh, setGioiTinh] = useState('')
   const [sinhNhat, setSinhNhat] = useState<LocSN>('')
   const [locGD, setLocGD] = useState<LocGD>('')
+  const [locVT, setLocVT] = useState<'' | 'co' | 'chua'>('')
   const [taoTu, setTaoTu] = useState('')
   const [taoDen, setTaoDen] = useState('')
   const [tongBan, setTongBan] = useState<[string, string]>(['', ''])
@@ -121,6 +126,9 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
   const coNo = !loiNo
   const docTen = laAdmin || co('dieuphoi')
   const { ds: nd } = useNghe<{ HoTen?: string }>(() => query(collection(db, docTen ? 'NguoiDung' : 'KhachHang'), ...(docTen ? [] : [limit(1)])), [docTen])
+
+  const { ds: viTri, loi: loiVT } = useNghe<ViTriKhach>(() => collection(db, 'ViTriKhach'), [])
+  const coVT = useMemo(() => viTri && new Set(viTri.filter(coToaDo).map((v) => v.id)), [viTri])
 
   const tenNguoi = useMemo(() => new Map(docTen ? (nd ?? []).map((n) => [n.id, n.HoTen ?? '']) : []), [nd, docTen])
   const tb = useMemo(() => tongBanTheoKhach(phieu ?? []), [phieu])
@@ -145,8 +153,9 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
       tb: tb.get(x.id),
       ngayTao: tao ? ngayVN(0, tao) : null,
       nguoiTao: tenNguoi.get(chuoi(x.TaoBoi)) ?? '',
+      coViTri: coVT ? coVT.has(x.id) : null,
     }
-  }), [ds, cnMap, coNo, tuoi, tb, tenNguoi])
+  }), [ds, cnMap, coNo, tuoi, tb, tenNguoi, coVT])
 
   const duyNhat = (f: (d: DongKH) => string) => [...new Set(tatCa.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
   const dsNhom = duyNhat((d) => chuoi(d.x.Nhom).trim())
@@ -172,6 +181,7 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
     .filter((d) => !nhom || chuoi(d.x.Nhom).trim() === nhom)
     .filter((d) => !khuVuc || chuoi(d.x.KhuVuc).trim() === khuVuc)
     .filter((d) => !nguoiTao || d.nguoiTao === nguoiTao)
+    .filter((d) => !locVT || d.coViTri === (locVT === 'co'))
     .filter((d) => !loai || d.x.LoaiNguoiMua === loai)
     .filter((d) => !gioiTinh || d.x.GioiTinh === gioiTinh)
     .filter((d) => (!taoTu || (d.ngayTao ?? '') >= taoTu) && (!taoDen || (d.ngayTao ?? '9') <= taoDen))
@@ -188,10 +198,10 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
   const cotHien = cot.filter((c) => coNo || !COT_NO.has(c.ma))
   const tongCot = (c: DinhNghiaCot<DongKH>) => (COT_TONG.has(c.ma) ? hien.reduce((t, d) => t + (Number(c.lay?.(d)) || 0), 0) : null)
 
-  const soLoc = [nhom, khuVuc, nguoiTao, loai, gioiTinh, sinhNhat, locGD, taoTu || taoDen, tongBan.join(''), noHT.join(''), ngayNo.join('')].filter(Boolean).length
+  const soLoc = [nhom, khuVuc, nguoiTao, loai, locVT, gioiTinh, sinhNhat, locGD, taoTu || taoDen, tongBan.join(''), noHT.join(''), ngayNo.join('')].filter(Boolean).length
     + (trangThai !== 'dung' ? 1 : 0)
   const xoaLoc = () => {
-    setNhom(''); setKhuVuc(''); setNguoiTao(''); setLoai(''); setGioiTinh(''); setSinhNhat(''); setLocGD('')
+    setNhom(''); setKhuVuc(''); setNguoiTao(''); setLoai(''); setLocVT(''); setGioiTinh(''); setSinhNhat(''); setLocGD('')
     setTaoTu(''); setTaoDen(''); setTongBan(['', '']); setNoHT(['', '']); setNgayNo(['', '']); setTrangThai('dung')
   }
   const chon1 = (nhan: string, v: string, dat: (v: string) => void, luaChon: [string, string][]) => (
@@ -206,7 +216,7 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
   const tongNo = hien.reduce((t, d) => t + (d.no ?? 0), 0)
   const tongBanHien = hien.reduce((t, d) => t + (d.tb?.tongBan ?? 0), 0)
   const tenKy = KY_BAN.find(([k]) => k === kyBan)![1].toLowerCase()
-  const loi = loiDs ?? loiPg
+  const loi = loiDs ?? loiPg ?? loiVT
 
   return (
     <div className="man man-rong dh2 kh2">
@@ -221,6 +231,7 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
           {chon1('Trạng thái', trangThai, (v) => setTrangThai(v as typeof trangThai), [['dung', 'Đang dùng'], ['ngung', 'Ngưng dùng'], ['tatca', 'Tất cả']])}
           {dsNhom.length > 0 && chon1('Nhóm khách hàng', nhom, setNhom, tatCaVa(dsNhom))}
           {dsKhuVuc.length > 0 && chon1('Khu vực', khuVuc, setKhuVuc, tatCaVa(dsKhuVuc))}
+          {chon1('Vị trí trên bản đồ', locVT, (v) => setLocVT(v as typeof locVT), [['', 'Tất cả'], ['chua', 'Chưa có vị trí'], ['co', 'Đã có vị trí']])}
           {chon1('Loại khách hàng', loai, setLoai, [['', 'Tất cả'], ['CaNhan', 'Cá nhân'], ['CongTy', 'Công ty']])}
           {chon1('Giới tính', gioiTinh, setGioiTinh, [['', 'Tất cả'], ['Nam', 'Nam'], ['Nu', 'Nữ']])}
           {chon1('Sinh nhật', sinhNhat, (v) => setSinhNhat(v as LocSN), LOC_SN)}

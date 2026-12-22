@@ -9,8 +9,7 @@ import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { diemGiaoCua, hienNgay, ngayVN, tongTien, type DonHang } from '../lib/donHang'
-import NhaKhach, { NutDuong, useViTriKhach } from '../components/NhaKhach'
-import DsDiemGiao from '../components/DsDiemGiao'
+import NhaKhach, { DsNhaDiemGiao, NutDuong, useViTriKhach } from '../components/NhaKhach'
 import { CHUYEN_CHUA_XONG, TEN_TRANG_THAI_CHUYEN, chuyenCuaToi, type Chuyen } from '../lib/dieuPhoi'
 import { gioPhut, type PhieuXuat } from '../lib/xuatKho'
 import { TEN_PTTT } from '../lib/dsDon'
@@ -67,7 +66,7 @@ function usePhieuThu(chuyenId: string, bat: boolean) {
 interface ChungProps { uid: string; tenToi: string; sanPham: CoId<BanGhi>[]; khach: CoId<BanGhi>[]; tk: TaiKhoanNhan | null | undefined }
 
 /** Link chỉ đường Google Maps theo địa chỉ giao (chỉ gửi địa chỉ, không gửi tên / số điện thoại). */
-function linkDuong(d: DonHang, kh?: BanGhi) {
+function linkDuong(d: { DiaChi?: string }, kh?: BanGhi) {
   const dc = (d.DiaChi ?? '').trim()
   if (!dc || /chưa cập nhật/i.test(dc)) return null
   const them = [kh?.PhuongXa, kh?.KhuVuc].map((x) => String(x ?? '').trim()).filter((x) => x && !dc.toLowerCase().includes(x.toLowerCase()))
@@ -80,7 +79,8 @@ function NhaCuaDon({ d, kh, tenToi, duPhong, con }: { d: CoId<DonHang>; kh?: Ban
   const viTri = useViTriKhach(giaoHo ? null : d.KhachHangId)
   return con({
     nha: giaoHo ? null : <NhaKhach gon khachId={d.KhachHangId} ten={d.TenKhach} diaChi={String(kh?.DiaChi ?? d.DiaChi ?? '')} tenToi={tenToi} viTri={viTri} />,
-    duong: <NutDuong viTri={viTri} duPhong={duPhong} ten={d.TenKhach} />,
+    // Giao hộ: mỗi điểm có nút Đường riêng, không dẫn về nhà đại lý.
+    duong: giaoHo ? null : <NutDuong viTri={viTri} duPhong={duPhong} ten={d.TenKhach} />,
   })
 }
 
@@ -225,7 +225,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
                   <div className="cx-ten"><strong>{d.TenKhach}</strong><b>{dinhDangSo(tongTien(d.Dong))}đ</b></div>
                   <small>📍 {d.DiaChi}</small>
                   {diemGiaoCua(d).length > 0 && <small className="giao-ho">🚚 Giao hộ {diemGiaoCua(d).length} điểm — tiền, vỏ ghi chung cho đại lý; khách nợ ghi phiếu tay:</small>}
-                  {diemGiaoCua(d).length > 0 && <DsDiemGiao ds={diemGiaoCua(d)} />}
+                  {diemGiaoCua(d).length > 0 && <DsNhaDiemGiao gon khachId={d.KhachHangId} ds={diemGiaoCua(d)} tenToi={chung.tenToi} duPhong={(dc) => linkDuong({ DiaChi: dc })} />}
                   <ul className="cx-hang">{d.Dong.map((x) => <li key={x.SanPhamId}><b>{x.SoLuong}</b><span>{x.Ten}</span></li>)}</ul>
                   {d.ThanhToanDuKien && <small>💳 Khách hẹn trả: <b>{TEN_PTTT[d.ThanhToanDuKien]}</b></small>}
                   {(d.GhiChuKhach || d.GhiChu) && <small className="ghi-chu-don">📝 {[d.GhiChuKhach, d.GhiChu].filter(Boolean).join(' · ')}</small>}
