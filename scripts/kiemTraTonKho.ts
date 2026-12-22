@@ -42,6 +42,16 @@ const du = nguonChuyen(X('b', 2, 15, 0), [
   { id: 'A', ChuyenId: 'b', TenKhach: 'A', TrangThai: 'DaGiao', Dong: [{ SanPhamId: 'b', SoLuong: 10 }] },
   { id: 'H', ChuyenId: 'b', TenKhach: 'H', TrangThai: 'Huy', suaLuc: 5, Dong: [{ SanPhamId: 'b', SoLuong: 5 }] },
 ], [{ id: 'A', ChuyenId: 'b', DonId: 'A', TenKhach: 'A', Dong: [{ SanPhamId: 'b', SoLuong: 9 }] }], 'b')
+// Đơn A sửa 11 → 10 và đơn C bỏ hẳn mặt hàng sau khi xe đi (giờ 5 > giờ xuất 2); đơn B sửa trước khi xe đi.
+const sua = nguonChuyen(X('b', 2, 24, 0), [
+  { id: 'A', ChuyenId: 'b', TenKhach: 'A', TrangThai: 'DaGiao', SoLanSua: 1, suaDonLuc: 5, Dong: [{ SanPhamId: 'b', SoLuong: 10 }], DongBanDau: [{ SanPhamId: 'b', SoLuong: 11 }] },
+  { id: 'B', ChuyenId: 'b', TenKhach: 'B', TrangThai: 'DaGiao', SoLanSua: 1, suaDonLuc: 1, Dong: [{ SanPhamId: 'b', SoLuong: 10 }] },
+  // Sửa sau khi xe đi nhưng sửa mặt hàng khác: không đổ cho mặt hàng này.
+  { id: 'D', ChuyenId: 'b', TenKhach: 'D', TrangThai: 'DaGan', SoLanSua: 1, suaDonLuc: 5, Dong: [{ SanPhamId: 'b', SoLuong: 2 }], DongBanDau: [{ SanPhamId: 'b', SoLuong: 2 }, { SanPhamId: 't', SoLuong: 1 }] },
+  { id: 'C', ChuyenId: 'b', TenKhach: 'C', TrangThai: 'DaGan', SoLanSua: 1, suaDonLuc: 5, Dong: [], DongBanDau: [{ SanPhamId: 'b', SoLuong: 3 }] },
+], ['A', 'B'].map((id) => ({ id, ChuyenId: 'b', DonId: id, TenKhach: id, Dong: [{ SanPhamId: 'b', SoLuong: 10 }] })), 'b')
+assert.equal(sua.ngoaiDon, 2)
+assert.deepEqual(sua.don.map((x) => [x.donId, x.dat, x.vi]), [['A', 10, 'đơn sửa sau khi xe đi'], ['B', 10, ''], ['D', 2, 'chưa giao'], ['C', 0, 'chưa giao, đơn sửa sau khi xe đi']])
 assert.equal(du.lech, 6); assert.equal(du.ngoaiDon, 0); assert.deepEqual(du.don.map((x) => x.vi), ['giao thiếu', 'đơn huỷ sau khi xe đi'])
 
 const d = dongTon('b', 10, { b: 6 }, { b: 13 })

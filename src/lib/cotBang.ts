@@ -12,6 +12,8 @@ export interface DinhNghiaCot<T = unknown> {
   nhom?: string
   /** Giá trị cho cả màn hình lẫn Excel. Số giữ là số để Excel cộng được. */
   lay?: (x: T) => string | number | null | undefined
+  /** Nhãn nhỏ dưới giá trị, chỉ trên màn hình (vd "Đã sửa"). */
+  nhan?: (x: T) => string | null
   /** Cột theo từng dòng con (vd từng mặt hàng): bảng tách mỗi dòng con một hàng, cột khác gộp ô. */
   layDong?: (x: T) => (string | number | null)[]
 }

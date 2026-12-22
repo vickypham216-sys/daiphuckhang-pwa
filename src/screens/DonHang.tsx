@@ -1,4 +1,6 @@
 // Màn Đơn hàng — Sales (và Admin, Điều phối) nhập đơn cho ngày giao.
+import LichSuDon, { NhanDaSua, chuDaSua } from '../components/LichSuDon'
+import { soSanh as soSanhNK } from '../../functions/src/nhatKyLogic'
 import GhiChuThem from '../components/GhiChuThem'
 import { DONG_CONG_TY } from '../lib/congTy'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -395,7 +397,11 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
     try {
       let id: string
       let tinXong: string
-      if (dau && laSua) {
+      if (dau && laSua && JSON.stringify(du.Dong) === JSON.stringify(dau.Dong) && soSanhNK(dau as unknown as Record<string, unknown>, du).length === 0) {
+        // Bấm lưu mà không đổi gì: không ghi, đơn không bị mang dấu "Đã sửa".
+        id = dau.id
+        tinXong = `Đơn của ${kh!.Ten} không có gì thay đổi`
+      } else if (dau && laSua) {
         await suaKemNhatKy('DonHang', dau.id, 'update', {
           ...du,
           SuaLuc: serverTimestamp(),
@@ -766,7 +772,6 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
   const tongNY = dong.reduce((s, r) => s + r.niemYet * r.x.SoLuong, 0)
   const canTra = tongTien(d.Dong)
   const daGiao = d.TrangThai === 'DaGiao'
-  const suaLuc = (d as { SuaDonLuc?: { toDate(): Date }; TenNguoiSua?: string; SoLanSua?: number })
   const xuat = () => taiXlsx(`${d.MaDon ?? 'don-' + d.id.slice(0, 6)}.xlsx`, 'Đơn đặt hàng',
     ['Mã hàng', 'Tên hàng', 'Số lượng', 'Đã giao', 'Đơn giá', 'Giảm giá', 'Giá bán', 'Thành tiền'],
     dong.map((r) => [r.ma, r.x.Ten, r.x.SoLuong, r.giao, r.niemYet, r.giam, r.x.DonGia, r.x.SoLuong * r.x.DonGia]))
@@ -790,7 +795,6 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
           <dt>Người tạo</dt><dd>{d.TenNguoiTao}</dd>
           {d.ThanhToanDuKien && <><dt>Thanh toán dự kiến</dt><dd>{TEN_PTTT[d.ThanhToanDuKien]}</dd></>}
           <dt>Thời gian tạo</dt><dd>{hienNgayTao(d) || '—'}</dd>
-          {suaLuc.SuaDonLuc && <><dt>Sửa gần nhất</dt><dd>{ngayGio(suaLuc.SuaDonLuc)}{suaLuc.TenNguoiSua ? ` · ${suaLuc.TenNguoiSua}` : ''}{suaLuc.SoLanSua ? ` (${suaLuc.SoLanSua} lần)` : ''}</dd></>}
           <dt>Trạng thái</dt><dd><span className={'nhan-tt tt-' + d.TrangThai}>{TEN_TRANG_THAI_DON[d.TrangThai]}</span></dd>
         </dl>
       </div>
@@ -801,6 +805,7 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
         </div>
       )}
       {d.LyDoHuy && <p className="loi">Lý do huỷ: {d.LyDoHuy}</p>}
+      <LichSuDon loai="DonHang" id={d.id} d={d} />
       <GhiChuThem noi="DonHang" id={d.id} kem={(d as { PhieuGiaoId?: string | null }).PhieuGiaoId ?? null} uid={uid} tenToi={tenToi}
         coGhi={['donhang', 'suadon', 'huydon', 'dieuphoi', 'baocao', 'ketoan'].some(co)} goiY="VD: khách dặn để hàng ở bảo vệ; đã gọi dời sang chiều…" />
       <div className="bang-cuon">
@@ -879,9 +884,10 @@ const hienNgayTao = (d: Don) => {
 const tongNiemYet = (d: Don, sp: Map<string, SPGia>) => d.Dong.reduce((s, x) => s + giaNiemYet(x, sp) * x.SoLuong, 0)
 /** Cột bảng Đặt hàng — chọn ẩn / hiện như KiotViet (lưu trên máy). */
 const COT_DON: CotDon[] = [
-  { ma: 'maDon', ten: 'Mã đặt hàng', macDinh: true, gt: (d) => <b>{d.MaDon ?? '—'}</b>, xuat: (d) => d.MaDon ?? '' },
+  { ma: 'maDon', ten: 'Mã đặt hàng', macDinh: true, gt: (d) => <><b>{d.MaDon ?? '—'}</b><NhanDaSua d={d} /></>, xuat: (d) => d.MaDon ?? '' },
   { ma: 'ngayGiao', ten: 'Ngày giao', macDinh: true, gt: (d) => hienNgay(d.NgayGiao), xuat: (d) => d.NgayGiao },
   { ma: 'taoLuc', ten: 'Thời gian tạo', macDinh: true, gt: (d) => hienNgayTao(d), xuat: (d) => hienNgayTao(d) },
+  { ma: 'daSua', ten: 'Đã sửa', gt: (d) => chuDaSua(d.SoLanSua) ?? '', xuat: (d) => d.SoLanSua ?? 0 },
   { ma: 'suaLuc', ten: 'Ngày cập nhật', gt: (d) => ngayGio((d as { SuaLuc?: { toDate(): Date } }).SuaLuc), xuat: (d) => ngayGio((d as { SuaLuc?: { toDate(): Date } }).SuaLuc) },
   { ma: 'soNgayCho', ten: 'Số ngày chờ', so: true, gt: (d, x) => soNgayCho(ngayTao(d), d.TrangThai, x.homNay) ?? '', xuat: (d, x) => soNgayCho(ngayTao(d), d.TrangThai, x.homNay) ?? '' },
   { ma: 'maKH', ten: 'Mã KH', macDinh: true, gt: (d) => d.MaKH ?? '—', xuat: (d) => d.MaKH ?? '' },
@@ -1277,7 +1283,7 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
                 {cheDoHuy && <span className={'dh2-o' + (chon.has(d.id) && huyDuoc(d) ? ' co' : '')} aria-hidden="true">{chon.has(d.id) && huyDuoc(d) ? '✓' : ''}</span>}
                 <span className="dh2-giua">
                   <span className="dh2-d1"><strong>{d.TenKhach}</strong><b>{dinhDangSo(tongTien(d.Dong))}</b></span>
-                  <span className="dh2-d2"><small>{phuThe(d) || hienNgay(d.NgayGiao)}{d.XeGan ? ` · 🚚 ${d.XeGan}` : ''}</small>{nhanTT(d)}</span>
+                  <span className="dh2-d2"><small>{phuThe(d) || hienNgay(d.NgayGiao)}{d.XeGan ? ` · 🚚 ${d.XeGan}` : ''}{d.SoLanSua ? <> · <NhanDaSua d={d} /></> : null}</small>{nhanTT(d)}</span>
                 </span>
               </button>
             </li>

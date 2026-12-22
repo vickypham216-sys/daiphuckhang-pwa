@@ -122,8 +122,8 @@ export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong, tong }: {
 }) {
   const theoDong = cot.some((c) => c.layDong)
   const laSo = (c: DinhNghiaCot<T>) => ds.some((x) => (c.layDong ? c.layDong(x).some((v) => typeof v === 'number') : typeof c.lay?.(x) === 'number'))
-  const o = (c: DinhNghiaCot<T>, v: string | number | null | undefined, gop?: number) =>
-    <td key={c.ma} rowSpan={gop} className={(typeof v === 'number' ? 'so ' : '') + 'c-' + c.ma}>{typeof v === 'number' ? dinhDangSo(v) : v ?? ''}</td>
+  const o = (c: DinhNghiaCot<T>, v: string | number | null | undefined, gop?: number, nhan?: string | null) =>
+    <td key={c.ma} rowSpan={gop} className={(typeof v === 'number' ? 'so ' : '') + 'c-' + c.ma}>{typeof v === 'number' ? dinhDangSo(v) : v ?? ''}{nhan && <span className="nhan-sua">{nhan}</span>}</td>
   return (
     <div className="bang-cuon">
       <table className={'bang-bc bang-cot' + (theoDong ? ' theo-dong' : '')}>
@@ -143,7 +143,7 @@ export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong, tong }: {
             const k = khoa(x)
             return [
               <tr key={k} className={chonDong ? 'dong-bam' + (dongMo === k ? ' dang-mo' : '') : ''} onClick={chonDong ? () => chonDong(x) : undefined}>
-                {cot.map((c) => o(c, c.lay?.(x)))}
+                {cot.map((c) => o(c, c.lay?.(x), undefined, c.nhan?.(x)))}
               </tr>,
               dongMo === k && moRong ? (
                 <tr key={k + ':mo'} className="dong-mo-rong">
@@ -159,7 +159,7 @@ export function BangCot<T>({ cot, ds, khoa, chonDong, dongMo, moRong, tong }: {
           return (
             <tbody key={k} className={'nhom-dong' + (chonDong ? ' dong-bam' : '') + (dongMo === k ? ' dang-mo' : '')} onClick={chonDong ? () => chonDong(x) : undefined}>
               {Array.from({ length: n }, (_, i) => (
-                <tr key={i}>{cot.map((c) => (c.layDong ? o(c, c.layDong(x)[i]) : i === 0 ? o(c, c.lay?.(x), n) : null))}</tr>
+                <tr key={i}>{cot.map((c) => (c.layDong ? o(c, c.layDong(x)[i]) : i === 0 ? o(c, c.lay?.(x), n, c.nhan?.(x)) : null))}</tr>
               ))}
               {dongMo === k && moRong && <tr className="dong-mo-rong"><td colSpan={cot.length}>{moRong(x)}</td></tr>}
             </tbody>

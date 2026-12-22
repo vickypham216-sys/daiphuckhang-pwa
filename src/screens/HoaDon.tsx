@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { collection, doc, documentId, getDocs, query, where, type Timestamp } from 'firebase/firestore'
 import { useQuyen } from '../lib/quyen'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
+import LichSuDon, { NhanDaSua, chuDaSua } from '../components/LichSuDon'
 import GhiChuThem from '../components/GhiChuThem'
 import { FormHuyHD, FormSuaHD } from '../components/SuaHoaDon'
 import { db } from '../lib/firebase'
@@ -14,7 +15,7 @@ import { TEN_TRANG_THAI_DON, diemGiaoCua, hienNgay, ngayVN, type DonHang } from 
 import { donTuHoaDon, moDonChep } from '../lib/chepDon'
 import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
 import {
-  TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, choVAT, maHoaDon, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, trangThaiHD,
+  TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, choVAT, maHoaDon, soSanh, thanhToanHD, theoNguoiLenDon, trangThaiHD,
   type HoaDon as HD, type LocThanhToan, type TrangThaiHD,
 } from '../lib/hoaDon'
 import { TEN_PTTT, type PTTT } from '../lib/dsDon'
@@ -50,7 +51,8 @@ const chuoi = (v: unknown) => (v == null ? '' : String(v))
 /** Mặt hàng có giao — mỗi món một dòng trong bảng (22/12/2026). */
 const dongBan = (h: HD) => h.Dong.filter((d) => d.SoLuong > 0)
 const COT_HD: DinhNghiaCot<DongHD>[] = [
-  { ma: 'maHD', ten: 'Mã hoá đơn', nhom: 'Hoá đơn', macDinh: true, lay: ({ ma }) => ma },
+  { ma: 'maHD', ten: 'Mã hoá đơn', nhom: 'Hoá đơn', macDinh: true, lay: ({ ma }) => ma, nhan: ({ h }) => chuDaSua(h.SoLanSua) },
+  { ma: 'daSua', ten: 'Số lần sửa', nhom: 'Hoá đơn', lay: ({ h }) => h.SoLanSua ?? 0 },
   { ma: 'soVat', ten: 'Hoá đơn VAT', nhom: 'Xuất hoá đơn', macDinh: true, themSau: true, lay: ({ h }) => h.HDVat?.So ?? (choVAT(h) ? 'Cần xuất' : '') },
   { ma: 'thoiGian', ten: 'Thời gian', nhom: 'Hoá đơn', macDinh: true, lay: ({ h }) => `${ngayVNso(h.Ngay)} ${gio(h.GioMay)}`.trim() },
   { ma: 'maDH', ten: 'Mã đặt hàng', nhom: 'Hoá đơn', lay: ({ h, don }) => (h.DonId ? don?.MaDon ?? maDH(h.DonId) : '') },
@@ -108,22 +110,6 @@ const lucTs = (t: unknown) => {
 }
 const TEN_CK: Record<string, string> = { ChoXacNhan: 'chờ kế toán xác nhận', DaXacNhan: 'đã xác nhận', KhongThay: 'KHÔNG THẤY tiền — chuyển sang nợ' }
 
-function LichSuSua({ d }: { d: DonHang }) {
-  const thayDoi = d.DongBanDau ? thayDoiDon(d.DongBanDau, d.Dong) : []
-  return d.SoLanSua ? (
-    <div className={thayDoi.length ? 'canh-bao' : 'ghi-chu'}>
-      Đơn đã sửa {d.SoLanSua} lần, lần cuối bởi {d.TenNguoiSua ?? '?'} lúc {lucTs(d.SuaDonLuc)}.
-      {thayDoi.length > 0 && (
-        <ul className="hd-thay-doi">{thayDoi.map((t) => <li key={t}>{t}</li>)}</ul>
-      )}
-    </div>
-  ) : d.DongBanDau ? (
-    <p className="ghi-chu">Đơn không bị sửa sau khi tạo.</p>
-  ) : (
-    <p className="ghi-chu">Đơn tạo trước khi app lưu lịch sử sửa — không biết có sửa hay không.</p>
-  )
-}
-
 function DonDat({ id, mo }: { id: string; mo: () => void }) {
   const d = useNgheMot<DonHang>(() => doc(db, 'DonHang', id), [id])
   if (d === undefined) return <p className="ghi-chu">Đang tải đơn đặt…</p>
@@ -138,7 +124,7 @@ function DonDat({ id, mo }: { id: string; mo: () => void }) {
         {d.GhiChu && (<><dt>Ghi chú đơn</dt><dd>{d.GhiChu}</dd></>)}
         {d.GhiChuKhach && (<><dt>Ghi chú khách</dt><dd>{d.GhiChuKhach}</dd></>)}
       </dl>
-      <LichSuSua d={d} />
+      <LichSuDon loai="DonHang" id={id} d={d} />
     </div>
   )
 }
@@ -184,7 +170,7 @@ function ChiTietDonDat({ id }: { id: string }) {
         <dt>Tổng SL</dt><dd>{dinhDangSo(d.Dong.reduce((t, x) => t + x.SoLuong, 0))}</dd>
         <dt>Tổng tiền hàng</dt><dd><strong>{dinhDangSo(tong)}</strong></dd>
       </dl>
-      <LichSuSua d={d} />
+      <LichSuDon loai="DonHang" id={id} d={d} />
     </div>
   )
 }
@@ -360,7 +346,7 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?:
       </dl>
 
       {h.TT.GhiNo < 0 && <p className="ghi-chu">Khách trả dư {dinhDangSo(-h.TT.GhiNo)}đ — đã trừ vào công nợ.</p>}
-      {(h as { SoLanSua?: number }).SoLanSua ? <p className="ghi-chu">✎ Đã sửa {(h as { SoLanSua?: number }).SoLanSua} lần{(h as { TenNguoiSua?: string }).TenNguoiSua ? `, gần nhất bởi ${(h as { TenNguoiSua?: string }).TenNguoiSua}` : ''} (xem Nhật ký thay đổi).</p> : null}
+      <LichSuDon loai="PhieuGiao" id={h.id} d={h} />
 
       {(co('suahd') || co('huyhd') || co('donhang')) && !che && (
         <div className="hang-nut">
@@ -633,7 +619,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
                     <span className="dh2-giua">
                       <span className="dh2-d1"><strong>{x.h.TenKhach}</strong><b>{dinhDangSo(x.s.tienHang)}</b></span>
                       <span className="dh2-d2">
-                        <small>{[x.ma, hienNgay(x.h.Ngay), ...phuThe(x)].join(' · ')}</small>
+                        <small>{[x.ma, hienNgay(x.h.Ngay), ...phuThe(x)].join(' · ')}{x.h.SoLanSua ? <> · <NhanDaSua d={x.h} /></> : null}</small>
                         <span className={'nhan-tt ' + NHAN_TT[x.trangThai]}>{TEN_TT_HD[x.trangThai]}</span>
                       </span>
                       {cot.some((c) => c.ma === 'hang') && dongBan(x.h).map((d) => (
