@@ -15,6 +15,7 @@ export interface PhieuBC {
   TienCoc?: number
   KhongGiao?: boolean
   TaiCho?: boolean
+  TaiKho?: boolean
   DonId?: string | null
   BienSo?: string
   TenNguoiTao?: string
@@ -120,7 +121,7 @@ export function tongHop(ds: PhieuBC[], salesCuaDon: (donId: string) => string | 
     }
     gom(xe, p.BienSo ?? '?', p.BienSo ?? '?', sl, dt)
     gom(kh, p.KhachHangId ?? 'le:' + (p.TenKhach ?? ''), p.KhachHangId ? (p.TenKhach ?? '?') : `${p.TenKhach ?? ''} (khách lẻ)`, sl, dt)
-    const s = p.TaiCho || !p.DonId ? 'Bán tại chỗ' : (salesCuaDon(p.DonId) ?? '(không rõ)')
+    const s = p.TaiKho ? 'Bán tại kho' : p.TaiCho || !p.DonId ? 'Bán tại chỗ' : (salesCuaDon(p.DonId) ?? '(không rõ)')
     gom(sa, s, s, sl, dt)
   }
   kq.tienCoc = ds.reduce((s, p) => s + (p.KhongGiao ? 0 : p.TienCoc ?? 0), 0)

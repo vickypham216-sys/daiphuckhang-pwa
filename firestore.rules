@@ -614,6 +614,8 @@ service cloud.firestore {
         && request.resource.data.XeId == chuyenCua(request.resource.data.ChuyenId).XeId
         && request.resource.data.Dong is list && request.resource.data.Dong.size() > 0 && request.resource.data.Dong.size() <= 30
         && request.resource.data.Vo is list
+        // Hoá đơn bán tại kho: chỉ máy chủ ghi (banTaiKho).
+        && request.resource.data.get('TaiKho', false) == false
         && ttGiaoHopLe(request.resource.data.TT, request.resource.data.PhaiThu)
         && (request.resource.data.get('GhiChuGiao', null) == null
             || (request.resource.data.GhiChuGiao is string && request.resource.data.GhiChuGiao.size() <= 300))

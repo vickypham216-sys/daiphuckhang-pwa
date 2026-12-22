@@ -5,6 +5,8 @@ export interface DinhNghiaCot<T = unknown> {
   ten: string
   /** Bật sẵn khi người dùng chưa chọn gì. */
   macDinh?: boolean
+  /** Cột thêm sau này: người đã tự chọn cột vẫn được bật một lần (tắt lại được). */
+  themSau?: boolean
   /** Nhóm trong hộp chọn cột (vd "Tiền", "Giao hàng") — nhiều cột thì dễ tìm. */
   nhom?: string
   /** Giá trị cho cả màn hình lẫn Excel. Số giữ là số để Excel cộng được. */

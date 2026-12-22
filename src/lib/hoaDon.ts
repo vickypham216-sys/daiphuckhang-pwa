@@ -11,6 +11,11 @@ export interface HoaDon {
   SoChuyen: number
   DonId: string | null
   TaiCho: boolean
+  /** Bán tại kho (22/12/2026): máy chủ ghi, không có đơn đặt, có sẵn mã HĐ. */
+  TaiKho?: boolean
+  MaHD?: string
+  /** Hoá đơn VAT kế toán đã xuất bên phần mềm HĐĐT (22/12/2026). */
+  HDVat?: { So: string; Ngay: string; TenNguoi?: string } | null
   KhachHangId: string | null
   TenKhach: string
   DiaChi: string
@@ -101,18 +106,19 @@ export function theoNguoiLenDon(
 }
 
 /** Mã hoá đơn trùng số với mã đặt hàng: DH000123 → HD000123. Đơn cũ chưa có mã → HĐ-xxxxxx. */
-export function maHoaDon(id: string, maDon?: string | null): string {
+export function maHoaDon(id: string, maDon?: string | null, maSan?: string | null): string {
+  if (maSan) return maSan
   const m = maDon ? /^DH(\d+)$/.exec(maDon) : null
   return m ? 'HD' + m[1] : maHD(id)
 }
 
-export type TrangThaiHD = 'dung' | 'lech' | 'taicho' | 'khonggiao' | 'baosai'
+export type TrangThaiHD = 'dung' | 'lech' | 'taikho' | 'taicho' | 'khonggiao' | 'baosai'
 export const TEN_TT_HD: Record<TrangThaiHD, string> = {
-  dung: 'Đúng đơn', lech: 'Lệch đơn', taicho: 'Bán tại chỗ', khonggiao: 'Không giao được', baosai: 'Khách báo ghi sai',
+  dung: 'Đúng đơn', lech: 'Lệch đơn', taikho: 'Bán tại kho', taicho: 'Bán tại chỗ', khonggiao: 'Không giao được', baosai: 'Khách báo ghi sai',
 }
 /** Một hoá đơn chỉ thuộc MỘT trạng thái — ưu tiên cái nghiêm trọng hơn. */
-export function trangThaiHD(h: Pick<HoaDon, 'KhachBaoSai' | 'KhongGiao' | 'TaiCho'>, lech: boolean): TrangThaiHD {
-  return h.KhachBaoSai ? 'baosai' : h.KhongGiao ? 'khonggiao' : lech ? 'lech' : h.TaiCho ? 'taicho' : 'dung'
+export function trangThaiHD(h: Pick<HoaDon, 'KhachBaoSai' | 'KhongGiao' | 'TaiCho' | 'TaiKho'>, lech: boolean): TrangThaiHD {
+  return h.KhachBaoSai ? 'baosai' : h.KhongGiao ? 'khonggiao' : lech ? 'lech' : h.TaiKho ? 'taikho' : h.TaiCho ? 'taicho' : 'dung'
 }
 
 export type LocThanhToan = '' | 'conno' | 'du' | 'tienmat' | 'ck' | 'ckcho' | 'ckkhongthay'

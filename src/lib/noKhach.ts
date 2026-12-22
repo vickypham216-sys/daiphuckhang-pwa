@@ -86,7 +86,7 @@ export function useNoKhach(id: string) {
     () => (hd ?? [])
       .map((h) => {
         const s = soSanh(h)
-        return { h, s, tt: thanhToanHD(h, s.tienHang), ma: maHoaDon(h.id, h.DonId ? donTheoId.get(h.DonId)?.MaDon : undefined), trangThai: trangThaiHD(h, s.lech) }
+        return { h, s, tt: thanhToanHD(h, s.tienHang), ma: maHoaDon(h.id, h.DonId ? donTheoId.get(h.DonId)?.MaDon : undefined, h.MaHD), trangThai: trangThaiHD(h, s.lech) }
       })
       .sort((a, b) => b.h.Ngay.localeCompare(a.h.Ngay) || (b.h.GioMay ?? 0) - (a.h.GioMay ?? 0)),
     [hd, donTheoId],

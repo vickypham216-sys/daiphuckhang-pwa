@@ -1886,3 +1886,8 @@ main .cx-nut a.nut-lienket { display: inline-flex; margin: 0; padding: 0 8px; al
 .giao-day-tom span.no { color: var(--loi); }
 .giao-day .nut-to { min-height: 52px; min-width: 0; }
 @media (max-width: 380px) { .cx-nut { margin-left: -30px; } .giao-day .nut-to { font-size: 1rem; padding: 6px 8px; } }
+
+/* Bán tại kho + hoá đơn VAT (22/12/2026) */
+.hd-vat { display: block; margin-top: 2px; color: var(--chu-phu); font-size: 0.8rem; }
+.dh2-nut .dh-tao { white-space: nowrap; }
+@media (max-width: 699px) { .hd-nut { flex-wrap: wrap; } .hd-nut > *, .hd-nut button { white-space: nowrap; } .hd-nut > * { flex: 1 0 auto; } }

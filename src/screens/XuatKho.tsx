@@ -3,6 +3,7 @@
 // Máy chủ (xuatKho) chặn xuất thiếu so với đơn và xuất quá tồn kho.
 import { useState } from 'react'
 import { collection, doc, query, where } from 'firebase/firestore'
+import { laQuayKho } from '../../functions/src/banKhoLogic'
 import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
@@ -153,7 +154,7 @@ export default function XuatKho({ sanPham, ton }: { sanPham: CoId<BanGhi>[]; ton
   const { ds: veKhoCu } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('TrangThai', '==', 'VeKho')), [])
   const ds = [
     ...(veKhoCu ?? []).filter((c) => c.Ngay !== ngay).sort((a, b) => (a.Ngay < b.Ngay ? -1 : 1)),
-    ...(chuyen ?? []).filter((c) => c.TrangThai !== 'Huy').sort((a, b) => a.BienSo.localeCompare(b.BienSo) || a.SoChuyen - b.SoChuyen),
+    ...(chuyen ?? []).filter((c) => c.TrangThai !== 'Huy' && !laQuayKho(c)).sort((a, b) => a.BienSo.localeCompare(b.BienSo) || a.SoChuyen - b.SoChuyen),
   ]
   return (
     <>

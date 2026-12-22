@@ -9,7 +9,7 @@ import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
 import { bienDongTu, canVo, canVoChung, haoHut, xnt, type CanVo, type TheoSp, type XNT } from '../lib/baoCaoKho'
 import { VO, tongVo } from '../../functions/src/vo'
 import TonKhoHienTai from './TonKhoHienTai'
-import { lapBangTon } from '../../functions/src/tonTheo'
+import { dongTheoTon, lapBangTon } from '../../functions/src/tonTheo'
 import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
 import type { DinhNghiaCot } from '../lib/cotBang'
 
@@ -39,6 +39,7 @@ const COT_KHO: DinhNghiaCot<DongKho>[] = [
   { ma: 'dauDay', ten: 'Tồn đầu kỳ', macDinh: true, lay: hang((d) => d.x.dauDay) },
   { ma: 'nhap', ten: 'Nhập NCC', macDinh: true, lay: hang((d) => d.x.nhap) },
   { ma: 'xuat', ten: 'Xuất lên xe', macDinh: true, lay: hang((d) => d.x.xuat) },
+  { ma: 'banKho', ten: 'Bán tại kho', macDinh: true, lay: hang((d) => d.x.banKho) },
   { ma: 'traVe', ten: 'Xe trả về', lay: hang((d) => d.x.traVe) },
   { ma: 'huy', ten: 'Xuất huỷ / vỡ', lay: hang((d) => d.x.huy) },
   { ma: 'dieuChinhDay', ten: 'Điều chỉnh (đầy)', lay: hang((d) => d.x.dieuChinhDay) },
@@ -48,6 +49,7 @@ const COT_KHO: DinhNghiaCot<DongKho>[] = [
   { ma: 'voVe', ten: 'Vỏ xe mang về', lay: vo((d) => d.x.voVe) },
   { ma: 'voHuy', ten: 'Vỏ huỷ (+ giữ lại / − hỏng)', lay: vo((d) => d.x.voHuy) },
   { ma: 'voVanPhong', ten: 'Vỏ khách trả văn phòng', lay: vo((d) => d.x.voVanPhong) },
+  { ma: 'voBanKho', ten: 'Vỏ thu khi bán tại kho', lay: vo((d) => d.x.voBanKho) },
   { ma: 'dieuChinhRong', ten: 'Điều chỉnh (vỏ)', lay: vo((d) => d.x.dieuChinhRong) },
   { ma: 'cuoiRong', ten: 'Vỏ rỗng cuối kỳ', lay: vo((d) => d.x.cuoiRong) },
 ]
@@ -111,15 +113,19 @@ function ChiTietKho() {
   const { ds: ttVo } = useNghe<{ Ngay?: string; VoTra?: number }>(
     () => query(collection(db, 'PhieuTatToanVo'), where('Ngay', '>=', tu)), [tu])
 
+  const { ds: ban } = useNghe<{ Ngay: string; Dong: { SanPhamId: string; SoLuong: number }[]; Vo?: { VoThu: number }[] }>(
+    () => query(collection(db, 'PhieuGiao'), where('TaiKho', '==', true)), [])
+
   const tonMap = new Map((ton ?? []).map((t) => [t.id, t]))
   // Hàng KM tồn chung: không có dòng XNT riêng (trừ khi còn tồn riêng cũ chưa gộp).
   const bangTon = lapBangTon(spRaw ?? [])
   const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive' && (!bangTon[s.id] || (tonMap.get(s.id)?.Day ?? 0) !== 0)).sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
   const bd = useMemo(() => bienDongTu(nhap ?? [], xuat ?? [], ds ?? [],
-    (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), [...(thuVp ?? []), ...(ttVo ?? []).map((t) => ({ Ngay: t.Ngay, Nguon: 'VanPhong', VoVaoKho: t.VoTra ?? 0 }))], huy ?? []), [nhap, xuat, ds, dc, thuVp, ttVo, huy])
+    (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), [...(thuVp ?? []), ...(ttVo ?? []).map((t) => ({ Ngay: t.Ngay, Nguon: 'VanPhong', VoVaoKho: t.VoTra ?? 0 }))], huy ?? [],
+    (ban ?? []).filter((p) => p.Ngay >= tu).map((p) => ({ ...p, Dong: dongTheoTon(p.Dong, lapBangTon(spRaw ?? [])) }))), [nhap, xuat, ds, dc, thuVp, ttVo, huy, ban, tu, spRaw])
   const dsKy = (ds ?? []).filter((d) => d.Ngay >= ky.tu && d.Ngay <= ky.den)
   const hh = haoHut(dsKy)
-  const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds || !thuVp || !huy
+  const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds || !thuVp || !huy || !ban
   const { cot, chon, luu } = useCot('tonkho', COT_KHO)
   // Hàng đầy theo sản phẩm (không tính vỏ); vỏ là MỘT số chung.
   const canHang = (id: string) => canVo(id, tonMap.get(id), xe ?? [], [], [])
@@ -189,6 +195,7 @@ function ChiTietKho() {
             <Dong nhan="Trả nhà cung cấp" so={-xVo.voTraNCC} dau />
             <Dong nhan="Xe mang về" so={xVo.voVe} dau />
             {xVo.voVanPhong !== 0 && <Dong nhan="Khách trả ở văn phòng" so={xVo.voVanPhong} dau />}
+            {xVo.voBanKho !== 0 && <Dong nhan="Thu khi bán tại kho" so={xVo.voBanKho} dau />}
             {xVo.voHuy !== 0 && <Dong nhan="Xuất huỷ (giữ vỏ / vỏ hỏng)" so={xVo.voHuy} dau />}
             {xVo.dieuChinhRong !== 0 && <Dong nhan="Điều chỉnh" so={xVo.dieuChinhRong} dau />}
             <Dong nhan="Vỏ rỗng cuối kỳ" so={xVo.cuoiRong} dam />
@@ -201,6 +208,7 @@ function ChiTietKho() {
                 <Dong nhan="Tồn đầu kỳ (đầy)" so={x.dauDay} dam />
                 <Dong nhan="Nhập nhà cung cấp" so={x.nhap} dau />
                 <Dong nhan="Xuất lên xe" so={-x.xuat} dau />
+                {x.banKho !== 0 && <Dong nhan="Bán tại kho" so={-x.banKho} dau />}
                 <Dong nhan="Xe trả về kho" so={x.traVe} dau />
                 {x.huy !== 0 && <Dong nhan="Xuất huỷ / vỡ" so={-x.huy} dau />}
                 {x.dieuChinhDay !== 0 && <Dong nhan="Điều chỉnh" so={x.dieuChinhDay} dau />}

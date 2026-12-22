@@ -163,8 +163,9 @@ function BaoCaoDoanhThu() {
 
 /** Tab Báo cáo: Doanh thu, Hoá đơn (Admin, Kế toán) · Tồn kho & vỏ (Admin, Kế toán, Thủ kho). */
 export default function BaoCao({ mucBanDau, chiMuc, uid, tenToi }: { mucBanDau?: string; chiMuc?: boolean; uid: string; tenToi: string }) {
-  const xemDoanhThu = useQuyen().co('ketoan')
-  const [muc, setMuc] = useState<'dt' | 'hd' | 'kho' | 'khach'>((mucBanDau as 'dt') ?? (xemDoanhThu ? 'dt' : 'kho'))
+  const { co } = useQuyen()
+  const xemDoanhThu = co('ketoan')
+  const [muc, setMuc] = useState<'dt' | 'hd' | 'bankho' | 'kho' | 'khach'>((mucBanDau as 'dt') ?? (xemDoanhThu ? 'dt' : 'kho'))
   return (
     <>
       {xemDoanhThu && !chiMuc && (
@@ -175,7 +176,9 @@ export default function BaoCao({ mucBanDau, chiMuc, uid, tenToi }: { mucBanDau?:
           <button className={muc === 'khach' ? '' : 'nut-vien'} onClick={() => setMuc('khach')}>Khách</button>
         </div>
       )}
-      {!xemDoanhThu || muc === 'kho' ? <BaoCaoKho /> : muc === 'hd' ? <HoaDon uid={uid} tenToi={tenToi} /> : muc === 'khach' ? <BaoCaoKhach /> : <BaoCaoDoanhThu />}
+      {/* Thủ kho (không có quyền xem sổ sách tiền): chỉ thấy hoá đơn bán tại kho. */}
+      {(muc === 'hd' || muc === 'bankho') && (xemDoanhThu || co('xuatkho')) ? <HoaDon uid={uid} tenToi={tenToi} chiTaiKho={!xemDoanhThu} moTao={muc === 'bankho'} />
+        : !xemDoanhThu || muc === 'kho' ? <BaoCaoKho /> : muc === 'khach' ? <BaoCaoKhach /> : <BaoCaoDoanhThu />}
     </>
   )
 }

@@ -8,7 +8,13 @@ import { dinhDangSo } from '../lib/so'
 export function useCot<T>(khoa: string, ds: DinhNghiaCot<T>[]) {
   const [chon, setChon] = useState<string[] | null>(() => {
     try {
-      return docCotDaLuu(localStorage.getItem('cot:' + khoa), ds)
+      const cu = docCotDaLuu(localStorage.getItem('cot:' + khoa), ds)
+      const them = ds.filter((c) => c.themSau && !localStorage.getItem(`cot-moi:${khoa}:${c.ma}`)).map((c) => c.ma)
+      for (const m of them) localStorage.setItem(`cot-moi:${khoa}:${m}`, '1')
+      if (!cu || them.every((m) => cu.includes(m))) return cu
+      const moi = [...cu, ...them.filter((m) => !cu.includes(m))]
+      localStorage.setItem('cot:' + khoa, JSON.stringify(moi))
+      return moi
     } catch {
       return null
     }

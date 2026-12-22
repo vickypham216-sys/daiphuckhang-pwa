@@ -58,3 +58,8 @@ const bd4 = bienDongTu([], [], [], [], [], [{ Ngay: '2026-12-07', Dong: [{ SanPh
 const x4 = xnt('b', { Day: 7 }, bd4, '2026-12-07', '2026-12-07'); assert.equal(x4.huy, 3); assert.equal(x4.dauDay, 10)
 const v4 = xnt(VO, { VoRong: 9 }, bd4, '2026-12-07', '2026-12-07'); assert.equal(v4.voHuy, -1); assert.equal(v4.dauRong, 10)
 console.log('kiemTraBaoCaoKho (huỷ): OK')
+// Bán tại kho (22/12/2026): 4 bình, thu 3 vỏ — tồn đầu kỳ dựng ngược đúng.
+const bd5 = bienDongTu([], [], [], [], [], [], [{ Ngay: '2026-12-22', Dong: [{ SanPhamId: 'b', SoLuong: 4 }], Vo: [{ VoThu: 3 }] }])
+const x5 = xnt('b', { Day: 6 }, bd5, '2026-12-22', '2026-12-22'); assert.equal(x5.banKho, 4); assert.equal(x5.dauDay, 10)
+const v5 = xnt(VO, { VoRong: 8 }, bd5, '2026-12-22', '2026-12-22'); assert.equal(v5.voBanKho, 3); assert.equal(v5.dauRong, 5)
+console.log('kiemTraBaoCaoKho (bán tại kho): OK')

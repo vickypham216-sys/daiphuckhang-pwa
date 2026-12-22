@@ -95,7 +95,7 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
         ...(chot === 'chua' ? { TT: { TienMat: tienMat, ChuyenKhoan: chuyenKhoan, GhiNo: ghiNo }, ...(voChung ? { Vo: vo } : {}), LyDoGiamGia: lyDoGiam, LyDoGiaoThieu: lyDoThieu } : { TraVeKho: traVeKho }),
       })
       dongDong(kq.daChot
-        ? `Đã sửa hoá đơn. Công nợ khách ${am(kq.noTienThem ?? 0)}đ${kq.noVoThem ? `, nợ vỏ ${am(kq.noVoThem)}` : ''}${kq.traKho ? `, ${kq.traKho} hàng về kho` : ''}.`
+        ? `Đã sửa hoá đơn. Công nợ khách ${am(kq.noTienThem ?? 0)}đ${kq.noVoThem ? `, nợ vỏ ${am(kq.noVoThem)}` : ''}${kq.traKho ? (kq.traKho > 0 ? `, ${kq.traKho} hàng về kho` : `, trừ thêm ${-kq.traKho} hàng trong kho`) : ''}.`
         : 'Đã sửa hoá đơn — chốt chuyến sẽ tính theo số mới.')
     } catch (e) {
       setLoi(loiMayChu(e))
@@ -106,7 +106,9 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
   return (
     <div className="form-dm sua-hd">
       <h3>Sửa hoá đơn</h3>
-      <p className="ghi-chu">{chot === 'chot'
+      <p className="ghi-chu">{h.TaiKho
+        ? 'Bán tại kho: tiền đã thu giữ nguyên, chênh lệch vào công nợ khách; bớt hàng thì cộng lại kho, thêm hàng thì trừ kho. Khách lẻ mà sai tiền: huỷ rồi ra hoá đơn mới.'
+        : chot === 'chot'
         ? 'Chuyến đã chốt: tiền mặt / chuyển khoản tài xế đã thu giữ nguyên — phần chênh lệch cộng / trừ vào công nợ khách. Số bình có vỏ đổi → nợ vỏ đổi theo.'
         : 'Chuyến chưa chốt: sửa tự do — kho chốt chuyến sẽ tính theo số mới.'}</p>
       {daChuyen && <p className="canh-bao">Xe đã chạy chuyến sau, hàng chuyến này đã chuyển sang đó — chưa chốt thì chỉ sửa được giá và tiền. Muốn đổi số lượng / vỏ: nhờ thủ kho chốt chuyến trước.</p>}
@@ -178,7 +180,7 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
           {!h.KhachHangId && ghiNo !== h.TT.GhiNo && ' — khách lẻ không ghi nợ được, không lưu được.'}
         </p>
       )}
-      {chot === 'chot' && giamSo && (
+      {chot === 'chot' && giamSo && !h.TaiKho && (
         <label className="o-tick"><input type="checkbox" checked={traVeKho} onChange={(e) => setTraVeKho(e.target.checked)} />Phần giảm là hàng khách trả lại — cộng lại vào kho</label>
       )}
       <label>Lý do sửa *<input value={lyDo} onChange={(e) => setLyDo(e.target.value)} placeholder="Giao nhầm số, sai giá, khách trả lại…" /></label>
@@ -206,8 +208,10 @@ export function FormHuyHD({ h, dong }: { h: CoId<HD>; dong: (tin: string, daHuy?
     if (!lyDo.trim()) return setLoi('Cần ghi lý do huỷ.')
     setBan(true)
     try {
-      const kq = await goi<{ daChot: boolean; noTien: number; traKho: number; chuyenVeKho: boolean }>('huyHoaDon', { PhieuId: h.id, LyDo: lyDo })
-      dong(kq.daChot
+      const kq = await goi<{ daChot: boolean; noTien: number; traKho: number; chuyenVeKho: boolean; taiKho?: boolean; traTienMat?: number; voTra?: number }>('huyHoaDon', { PhieuId: h.id, LyDo: lyDo })
+      dong(kq.taiKho
+        ? `Đã huỷ hoá đơn bán tại kho: ${kq.traKho} hàng về kho${kq.traTienMat ? `, trả lại khách ${dinhDangSo(kq.traTienMat)}đ tiền mặt` : ''}${kq.voTra ? `, trả lại khách ${kq.voTra} vỏ` : ''}${kq.noTien ? `, công nợ khách ${am(kq.noTien)}đ` : ''}.`
+        : kq.daChot
         ? `Đã huỷ hoá đơn (khách trả hàng): ${kq.traKho} hàng về kho, công nợ khách ${am(kq.noTien)}đ.`
         : kq.chuyenVeKho
           ? 'Đã huỷ hoá đơn. Chuyến đã về kho nên tài xế không giao lại được — huỷ đơn (Admin) hoặc lập đơn mới trước khi kho chốt chuyến.'
@@ -223,6 +227,10 @@ export function FormHuyHD({ h, dong }: { h: CoId<HD>; dong: (tin: string, daHuy?
       <h3>Huỷ hoá đơn</h3>
       {daChuyen ? (
         <p className="canh-bao">Xe đã chạy chuyến sau, hàng chuyến này đã chuyển sang đó — chưa huỷ được. Nhờ thủ kho chốt chuyến trước, rồi huỷ (= khách trả hàng, hàng về kho).</p>
+      ) : h.TaiKho ? (
+        <p className="canh-bao">Huỷ = như chưa bán: {h.Dong.map((d) => `${d.SoLuong} ${d.Ten}`).join(', ')} về lại kho, trả lại vỏ khách đã đưa, đảo công nợ.
+          {h.TT.TienMat > 0 && <> Tiền mặt {dinhDangSo(h.TT.TienMat)}đ: chưa nộp kế toán thì <b>trả lại khách</b>; đã nộp thì trừ vào nợ của khách.</>}
+          {h.TT.ChuyenKhoan > 0 && <> Chuyển khoản {dinhDangSo(h.TT.ChuyenKhoan)}đ: kiểm tra khách đã chuyển chưa để hoàn.</>}</p>
       ) : chot === 'chua' ? (
         <p className="ghi-chu">Chuyến chưa chốt: phiếu giao bị xoá (lưu bản cũ), đơn quay về <b>chờ giao</b> để tài xế giao lại hoặc huỷ đơn. Hàng coi như còn trên xe.</p>
       ) : (

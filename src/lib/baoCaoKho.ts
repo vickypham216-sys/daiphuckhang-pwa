@@ -13,6 +13,8 @@
 //       DieuChinhTon   đầy Sau−Trước, vỏ rỗng Sau−Trước
 //       PhieuThu       (văn phòng, từ 07/12/2026) vỏ rỗng +VoVaoKho
 //       PhieuTatToanVo (khách nghỉ, từ 07/12/2026) vỏ rỗng +VoTra — gộp vào 'thuvp'
+//       PhieuGiao      (TaiKho — bán tại kho, từ 22/12/2026) đầy −SoLuong, vỏ rỗng +VoThu; sửa / huỷ hoá đơn
+//                      sửa luôn phiếu và tồn cùng lúc nên vẫn khớp
 //       PhieuHuy       đầy −SoLuong, vỏ rỗng +VoDoi (giữ vỏ − vỏ hỏng)
 //     Thêm chứng từ mới đổi TonKho mà quên thêm vào đây là XNT lệch.
 
@@ -24,7 +26,7 @@
 import { VO, tongVo } from '../../functions/src/vo'
 
 export type TheoSp = Record<string, number>
-export type LoaiBienDong = 'nhap' | 'xuat' | 'trave' | 'dieuchinh' | 'thuvp' | 'huy'
+export type LoaiBienDong = 'nhap' | 'xuat' | 'trave' | 'dieuchinh' | 'thuvp' | 'huy' | 'bankho'
 export interface BienDong { ngay: string; sp: string; day: number; voRong: number; loai: LoaiBienDong }
 
 export interface CanVo {
@@ -79,8 +81,8 @@ export function canVoChung(
 }
 
 export interface XNT {
-  dauDay: number; nhap: number; xuat: number; traVe: number; huy: number; dieuChinhDay: number; cuoiDay: number
-  dauRong: number; voTraNCC: number; voVe: number; voVanPhong: number; voHuy: number; dieuChinhRong: number; cuoiRong: number
+  dauDay: number; nhap: number; xuat: number; banKho: number; traVe: number; huy: number; dieuChinhDay: number; cuoiDay: number
+  dauRong: number; voTraNCC: number; voVe: number; voVanPhong: number; voBanKho: number; voHuy: number; dieuChinhRong: number; cuoiRong: number
 }
 
 export function xnt(sp: string, hienTai: { Day?: number; VoRong?: number } | undefined, bd: BienDong[], tu: string, den: string): XNT {
@@ -90,11 +92,11 @@ export function xnt(sp: string, hienTai: { Day?: number; VoRong?: number } | und
   const cuoiDay = (hienTai?.Day ?? 0) - sau.reduce((s, b) => s + b.day, 0)
   const cuoiRong = (hienTai?.VoRong ?? 0) - sau.reduce((s, b) => s + b.voRong, 0)
   const tong = (loai: LoaiBienDong, k: 'day' | 'voRong') => trong.filter((b) => b.loai === loai).reduce((s, b) => s + b[k], 0)
-  const nhap = tong('nhap', 'day'), xuat = 0 - tong('xuat', 'day'), traVe = tong('trave', 'day'), huy = 0 - tong('huy', 'day'), dieuChinhDay = tong('dieuchinh', 'day')
-  const voTraNCC = 0 - tong('nhap', 'voRong'), voVe = tong('trave', 'voRong'), voVanPhong = tong('thuvp', 'voRong'), voHuy = tong('huy', 'voRong'), dieuChinhRong = tong('dieuchinh', 'voRong')
+  const nhap = tong('nhap', 'day'), xuat = 0 - tong('xuat', 'day'), banKho = 0 - tong('bankho', 'day'), traVe = tong('trave', 'day'), huy = 0 - tong('huy', 'day'), dieuChinhDay = tong('dieuchinh', 'day')
+  const voTraNCC = 0 - tong('nhap', 'voRong'), voVe = tong('trave', 'voRong'), voVanPhong = tong('thuvp', 'voRong'), voBanKho = tong('bankho', 'voRong'), voHuy = tong('huy', 'voRong'), dieuChinhRong = tong('dieuchinh', 'voRong')
   return {
-    dauDay: cuoiDay - nhap + xuat - traVe + huy - dieuChinhDay, nhap, xuat, traVe, huy, dieuChinhDay, cuoiDay,
-    dauRong: cuoiRong + voTraNCC - voVe - voVanPhong - voHuy - dieuChinhRong, voTraNCC, voVe, voVanPhong, voHuy, dieuChinhRong, cuoiRong,
+    dauDay: cuoiDay - nhap + xuat + banKho - traVe + huy - dieuChinhDay, nhap, xuat, banKho, traVe, huy, dieuChinhDay, cuoiDay,
+    dauRong: cuoiRong + voTraNCC - voVe - voVanPhong - voBanKho - voHuy - dieuChinhRong, voTraNCC, voVe, voVanPhong, voBanKho, voHuy, dieuChinhRong, cuoiRong,
   }
 }
 
@@ -106,6 +108,8 @@ export function bienDongTu(
   dieuChinh: { ngay: string; SanPhamId: string; Truoc: { Day: number; VoRong: number }; Sau: { Day: number; VoRong: number } }[],
   thuVanPhong: { Ngay?: string; Nguon?: string; VoVaoKho?: number }[] = [],
   phieuHuy: { Ngay: string; Dong: { SanPhamId: string; SoLuong: number }[]; VoDoi?: number }[] = [],
+  /** Hoá đơn bán tại kho — Dong đã quy về mã tồn. */
+  banKho: { Ngay: string; Dong: { SanPhamId: string; SoLuong: number }[]; Vo?: { VoThu: number }[] }[] = [],
 ): BienDong[] {
   const kq: BienDong[] = []
   const them = (b: BienDong) => { if (b.day || b.voRong) kq.push(b) }
@@ -128,6 +132,10 @@ export function bienDongTu(
   for (const p of phieuHuy) {
     for (const d of p.Dong) them({ ngay: p.Ngay, sp: d.SanPhamId, day: 0 - d.SoLuong, voRong: 0, loai: 'huy' })
     them({ ngay: p.Ngay, sp: VO, day: 0, voRong: p.VoDoi ?? 0, loai: 'huy' })
+  }
+  for (const p of banKho) {
+    for (const d of p.Dong) them({ ngay: p.Ngay, sp: d.SanPhamId, day: 0 - d.SoLuong, voRong: 0, loai: 'bankho' })
+    them({ ngay: p.Ngay, sp: VO, day: 0, voRong: (p.Vo ?? []).reduce((s, v) => s + v.VoThu, 0), loai: 'bankho' })
   }
   return kq
 }

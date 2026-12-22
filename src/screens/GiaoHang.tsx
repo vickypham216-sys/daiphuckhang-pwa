@@ -34,6 +34,7 @@ import {
   type VoGiao,
 } from '../../functions/src/giaoLogic'
 import { TEN_VO, VO, soCoVo, tongVo, type TheoSp } from '../../functions/src/vo'
+import { goi, loiMayChu } from '../lib/goiMayChu'
 
 const so = (s: string | undefined) => {
   const n = docSo(s ?? '')
@@ -41,7 +42,8 @@ const so = (s: string | undefined) => {
 }
 
 interface Props {
-  c: CoId<Chuyen>
+  /** Chuyến đang giao; không có khi bán tại kho. */
+  c?: CoId<Chuyen>
   uid: string
   tenToi: string
   /** Có = giao theo đơn; không = đơn tại chỗ. */
@@ -53,13 +55,17 @@ interface Props {
   /** Hàng lên xe tự tính theo đơn (không ai đếm lúc lên xe) → đơn tại chỗ chọn
    *  được mọi sản phẩm, không chặn theo "còn trên xe" (kho đếm lại khi chốt). */
   tuDo?: boolean
+  /** Bán tại kho (22/12/2026): khách tới kho mua — máy chủ ghi hoá đơn, trừ kho ngay; cần mạng. `conTrenXe` = tồn kho. */
+  banKho?: (id: string, ma: string) => void
   tk: TaiKhoanNhan | null | undefined
   xong: (tin: string) => void
   huy: () => void
 }
 
-export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenXe, tuDo = false, tk, xong, huy }: Props) {
+export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenXe, tuDo = false, banKho, tk, xong, huy }: Props) {
   const taiCho = !don
+  const [idPhieu] = useState(() => doc(collection(db, 'PhieuGiao')).id)
+  const [timSp, setTimSp] = useState('')
   const spTheoId = useMemo(() => new Map(sanPham.map((s) => [s.id, s])), [sanPham])
 
   // ── Khách (đơn tại chỗ) ────────────────────────────────────────────
@@ -136,7 +142,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     can < 0 ? (traLai === 'no' ? { TienMat: 0, ChuyenKhoan: 0, GhiNo: can } : { TienMat: can, ChuyenKhoan: 0, GhiNo: 0 })
     : { TienMat: hinhThuc === 'tm' ? daTra : 0, ChuyenKhoan: hinhThuc === 'ck' ? daTra : 0, GhiNo: can - daTra }
   const tenKhach = don?.TenKhach ?? kh?.Ten ?? ''
-  const noiDungCK = noiDungChuyenKhoan(tenKhach, (don?.id ?? 'TC').slice(0, 6))
+  const noiDungCK = noiDungChuyenKhoan(tenKhach, (don?.id ?? (banKho ? idPhieu : 'TC')).slice(0, 6))
 
   // ── Ký nhận (15/12/2026) ───────────────────────────────────────────
   const [chuKy, setChuKy] = useState<string | null>(null)
@@ -151,8 +157,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const khung = useRef<HTMLDivElement>(null)
   useEffect(() => { cuonToi(khung.current) }, [])
   // Sửa lại ô nào thì tắt dòng báo lỗi cũ.
-  useEffect(() => { setLoi(null) }, [cachTra, traGo, khongGiaoTick, lyDoThieu, lyDoGiam, gia, voThuGo])
-  const daNhap = !!chuKy || !!ghiChuGiao.trim() || !!lyDoThieu.trim() || cachTra !== null || voThuGo !== undefined || Object.keys(gia).length > 0
+  useEffect(() => { setLoi(null) }, [cachTra, traGo, khongGiaoTick, lyDoThieu, lyDoGiam, gia, voThuGo, sl, kh])
+  const daNhap = !!kh || (taiCho && dong.length > 0) || !!chuKy || !!ghiChuGiao.trim() || !!lyDoThieu.trim() || cachTra !== null || voThuGo !== undefined || Object.keys(gia).length > 0
   const thoat = () => { if (!daNhap || confirm('Bỏ phiếu đang ghi? Những gì đã nhập (vỏ, tiền, chữ ký…) sẽ mất.')) huy() }
   const buocVo = (n: number) => setVoThuGo(String(Math.max(0, voThuSo + n)))
 
@@ -180,6 +186,26 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     const lk = kiemTraKy({ khongGiao, batBuoc: batBuocKy, anh: chuKy })
     if (lk) return setLoi(lk)
 
+    if (banKho && !kh?.id && giaCoc > 0 && vo.some((v) => v.NoVo > 0)) return setLoi('Khách lẻ không nợ vỏ được — thu cọc vỏ, hoặc chọn khách có trong danh sách.')
+
+    if (banKho) {
+      const thieu = [...new Set(dong.map((d) => idTon(bangTon, d.SanPhamId)))].filter((id) =>
+        dong.filter((x) => idTon(bangTon, x.SanPhamId) === id).reduce((t, x) => t + x.SoLuong, 0) > (conTrenXe[id] ?? 0))
+      const choAm = thieu.length > 0
+      if (choAm && !confirm(`Sổ kho không đủ: ${thieu.map((id) => `${String(spTheoId.get(id)?.Ten ?? id)} còn ${conTrenXe[id] ?? 0}`).join(', ')}.\nVẫn ra hoá đơn? (tồn kho sẽ âm — nhớ kiểm kho lại)`)) return
+      setBan(true)
+      try {
+        const kq = await goi<{ id: string; MaHD: string }>('banTaiKho', {
+          PhieuId: idPhieu, KhachHangId: kh?.id ?? null, TenKhach: tenKhach, VoThu: voThuSo, KhachNoVo: khachNoVo, TT, ChoAm: choAm,
+          Dong: dong.map((d) => ({ SanPhamId: d.SanPhamId, SoLuong: d.SoLuong, DonGia: d.DonGia })),
+          LyDoGiamGia: lyDoGiam, GhiChu: ghiChuGiao, ChuKy: chuKy, NoiDungCK: noiDungCK,
+        })
+        xong(`Đã ra hoá đơn ${kq.MaHD} cho ${tenKhach}.`)
+        banKho(kq.id, kq.MaHD)
+      } catch (e) { setLoi(loiMayChu(e)); setBan(false) }
+      return
+    }
+    if (!c) return
     setBan(true)
     const b = writeBatch(db)
     const ref = don ? doc(db, 'PhieuGiao', don.id) : doc(collection(db, 'PhieuGiao'))
@@ -214,7 +240,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const tc = tienCoc(vo)
   return (
     <div className="form-giao" ref={khung}>
-      <h3>{taiCho ? 'Đơn tại chỗ' : `Giao: ${don!.TenKhach}`}</h3>
+      <h3>{banKho ? 'Hoá đơn bán tại kho' : taiCho ? 'Đơn tại chỗ' : `Giao: ${don!.TenKhach}`}</h3>
       {!taiCho && diemGiaoCua(don!).length > 0 && <>
         <p className="giao-ho">🚚 Giao hộ {diemGiaoCua(don!).length} điểm cho đại lý. Nhập TỔNG hàng, vỏ, tiền của cả các điểm — tất cả ghi cho {don!.TenKhach}. Khách cuối nợ: ghi phiếu tay cho khách ký.</p>
         <DsDiemGiao ds={diemGiaoCua(don!)} />
@@ -222,9 +248,9 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       {!taiCho && <p className="ghi-chu">📍 {don!.DiaChi}{don!.SoDienThoai && <> · 📞 <a className="goi" href={`tel:${don!.SoDienThoai}`}>{don!.SoDienThoai}</a></>}</p>}
       {!taiCho && (don!.GhiChuKhach || don!.GhiChu) && <p className="ghi-chu-don">📝 {[don!.GhiChuKhach, don!.GhiChu].filter(Boolean).join(' · ')}</p>}
       {/* Ghi chú giao hàng để LÊN ĐẦU form (17/12/2026) — trước đây nằm cuối, tài xế không thấy. */}
-      <label className="ghi-chu-giao">📝 Ghi chú giao hàng
+      <label className="ghi-chu-giao">📝 {banKho ? 'Ghi chú' : 'Ghi chú giao hàng'}
         <textarea rows={1} maxLength={300} value={ghiChuGiao} onChange={(e) => setGhiChuGiao(e.target.value)}
-          placeholder="VD: gửi bảo vệ, cổng sau…" />
+          placeholder={banKho ? 'VD: khách lấy hoá đơn VAT…' : 'VD: gửi bảo vệ, cổng sau…'} />
       </label>
 
 
@@ -237,13 +263,14 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
         ) : (
           <div className="chon-khach">
             <label>Khách<input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm khách, hoặc gõ tên khách lẻ" /></label>
+            {banKho && !tim.trim() && <button type="button" className="nut-vien" onClick={() => setKh({ id: null, Ten: 'KHÁCH LẺ', DiaChi: '' })}>Khách lẻ (không cần tên)</button>}
             {tim.trim() && (
               <ul className="ds-goi-y">
                 {goiY.map((k) => (
                   <li key={k.id}><button type="button" onClick={() => setKh({ id: k.id, Ten: String(k.Ten), DiaChi: String(k.DiaChi ?? '') })}>
                     <strong>{String(k.Ten)}</strong><small>{[k.SoDienThoai, k.DiaChi].filter(Boolean).join(' · ')}</small></button></li>
                 ))}
-                <li><button type="button" onClick={() => setKh({ id: null, Ten: tim.trim(), DiaChi: '' })}>
+                <li><button type="button" onClick={() => setKh({ id: null, Ten: tim.trim().toLocaleUpperCase('vi'), DiaChi: '' })}>
                   <strong>Khách lẻ: "{tim.trim()}"</strong><small>Không lưu vào danh sách khách, không ghi nợ được</small></button></li>
               </ul>
             )}
@@ -251,15 +278,16 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
         ))}
 
       <div className={'bang-giao' + (taiCho ? '' : ' khoa-sl')}>
-          <div className="bang-giao-dau"><span>Sản phẩm</span><span>Giao</span><span>Đơn giá</span></div>
-          {dongGoc.map((d) => {
+          {taiCho && dongGoc.length > 8 && <input type="search" value={timSp} onChange={(e) => setTimSp(e.target.value)} placeholder="Tìm sản phẩm" aria-label="Tìm sản phẩm" />}
+          <div className="bang-giao-dau"><span>Sản phẩm</span><span>{banKho ? 'Số' : 'Giao'}</span><span>Đơn giá</span></div>
+          {dongGoc.filter((d) => !taiCho || !timSp.trim() || so(sl[d.SanPhamId]) > 0 || boDau(d.Ten).includes(boDau(timSp.trim()))).map((d) => {
             const x = taiCho ? so(sl[d.SanPhamId]) : d.SoLuongDon
             const g = gia[d.SanPhamId] !== undefined ? so(gia[d.SanPhamId]) : d.GiaDon
             return (
               <div key={d.SanPhamId} className="bang-giao-dong">
                 <span>
                   {d.Ten}
-                  <small>{taiCho ? (tuDo && (conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0}`) : d.DonVi.toLowerCase()}{x < d.SoLuongDon && !taiCho && !khongGiao ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : g > d.GiaDon && x > 0 ? (duocTangGia ? ' · TĂNG GIÁ' : ' · KHÔNG ĐƯỢC TĂNG GIÁ') : ''}</small>
+                  <small>{banKho ? `${d.DonVi.toLowerCase()} · kho còn ${dinhDangSo(conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0)}` : taiCho ? (tuDo && (conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0) <= 0 ? 'ngoài số theo đơn' : `trên xe còn ${tuDo ? '~' : ''}${conTrenXe[idTon(bangTon, d.SanPhamId)] ?? 0}`) : d.DonVi.toLowerCase()}{x < d.SoLuongDon && !taiCho && !khongGiao ? ' · GIAO THIẾU' : ''}{g < d.GiaDon ? ' · GIẢM GIÁ' : g > d.GiaDon && x > 0 ? (duocTangGia ? ' · TĂNG GIÁ' : ' · KHÔNG ĐƯỢC TĂNG GIÁ') : ''}</small>
                 </span>
                 {taiCho
                   ? <input inputMode="numeric" aria-label={`Giao ${d.Ten}`} placeholder="0" value={sl[d.SanPhamId] ?? ''}
@@ -285,7 +313,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       {!khongGiao && coVo && (
         <div className="khoi-vo">
           <h3>Vỏ</h3>
-          <div className="o-vo">Vỏ rỗng thu về <small className="ghi-chu">(giao {giaoCoVo} bình · vỏ loại nào cũng được)</small>
+          <div className="o-vo">Vỏ rỗng thu về <small className="ghi-chu">({banKho ? 'bán' : 'giao'} {giaoCoVo} bình · vỏ loại nào cũng được)</small>
             <span className="o-buoc">
               <button type="button" className="nut-vien" aria-label="Bớt 1 vỏ" disabled={voThuSo <= 0} onClick={() => buocVo(-1)}>−</button>
               <input inputMode="numeric" aria-label="Vỏ thu" value={voThuGo ?? String(giaoCoVo)}
@@ -293,7 +321,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
               <button type="button" className="nut-vien" aria-label="Thêm 1 vỏ" onClick={() => buocVo(1)}>+</button>
             </span>
           </div>
-          {khId && <p className="ghi-chu">{dangNo > 0 ? <>Khách đang nợ <b>{dangNo} vỏ</b></> : 'Khách không nợ vỏ'} (chưa tính chuyến này).</p>}
+          {khId && <p className="ghi-chu">{dangNo > 0 ? <>Khách đang nợ <b>{dangNo} vỏ</b></> : 'Khách không nợ vỏ'} {banKho ? '(chưa tính lần này)' : '(chưa tính chuyến này)'}.</p>}
           {voThuSo > giaoCoVo && (
             <p className="vo-ket">Thu dư {voThuSo - giaoCoVo} vỏ →{' '}
               {[chia1.TraNoVo > 0 && <>xoá nợ <b>{chia1.TraNoVo}</b> vỏ</>, chia1.HoanCocVo > 0 && <>hoàn cọc <b>{chia1.HoanCocVo}</b> vỏ = <b>{dinhDangSo(chia1.HoanCocVo * giaCoc)}đ</b> (trừ vào tiền thu)</>]
@@ -384,7 +412,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
           </p>
         )}
         <div className="hang-nut">
-          <button className="nut-to" onClick={luu} disabled={ban}>{khongGiao ? 'Lưu: không giao được' : '✔ Lưu giao hàng'}</button>
+          <button className="nut-to" onClick={luu} disabled={ban}>{banKho ? (ban ? 'Đang lưu…' : '✔ Ra hoá đơn') : khongGiao ? 'Lưu: không giao được' : '✔ Lưu giao hàng'}</button>
           <button className="nut-vien" onClick={thoat} disabled={ban}>Huỷ</button>
         </div>
       </div>
