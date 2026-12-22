@@ -100,6 +100,9 @@ function MotXe({ x, sp, ten, dvt, bang, xuat }: { x: XeCo; sp: string; ten: stri
       {cac && khac !== 0 && <p className="ghi-chu">{dau(khac)}: không gắn với chuyến nào trong {LUI} ngày qua (hàng để lại từ lâu, sửa hoá đơn sau khi chốt, hoặc đã nhận về kho một phần).</p>}
       {loi && <p className="loi" role="alert">{loi}</p>}
       {tin && <p className="tin-tot" role="status">{tin}</p>}
+      {co('xuatkho') && x.con > 0 && !x.chay && (
+        <p className="canh-bao">Bấm “Nhận về kho” thì kho tăng thêm đúng số đó. Nếu hàng đã nằm trong kho và đã được đếm vào tồn rồi, nhận xong phải đặt lại tồn theo số đếm thật, không thì kho dư.</p>
+      )}
       {co('xuatkho') && x.con !== 0 && !x.chay && (
         <div className="nguon-nut">
           {x.con > 0 && <label>Số đếm thật trên xe <input inputMode="numeric" value={sl} onChange={(e) => setSl(e.target.value)} /></label>}

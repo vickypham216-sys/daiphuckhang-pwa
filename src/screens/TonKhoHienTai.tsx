@@ -11,6 +11,7 @@ import { dongTon, hangDonCho, hangTheoXe, hangTrenXe, khopTinhTrang, tomTheoDonV
 import { VO } from '../../functions/src/vo'
 import { lapBangTon } from '../../functions/src/tonTheo'
 import NguonTrenXe, { type XeCo } from '../components/NguonTrenXe'
+import TheKho from '../components/TheKho'
 import { useQuyen } from '../lib/quyen'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 
@@ -46,6 +47,7 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
   const { ds: giao } = useNghe<{ ChuyenId: string; Dong: { SanPhamId: string; SoLuong: number }[] }>(
     () => query(collection(db, 'PhieuGiao'), where('ChuyenId', 'in', idChay.length ? idChay : ['-'])), [idChay.join(',')])
   const [moXe, setMoXe] = useState<string | null>(null)
+  const [xemThe, setXemThe] = useState<string | null>(null)
 
   // Hàng KM tồn chung (tonTheo.ts): không có dòng riêng, số nằm ở dòng sản phẩm gốc.
   const bang = useMemo(() => lapBangTon(spRaw ?? []), [spRaw])
@@ -98,8 +100,10 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
       [...ds.map((d) => [d.sp.Ten, d.ton, d.xe, d.cho, d.coTheBan, d.sp.DonVi ?? '']), ['Vỏ rỗng (chung)', voKho, null, null, null, 'vỏ']])
   }
 
+  const the = coSo.find((d) => d.id === xemThe)
   return (
     <div className="tk-luoi">
+      {the && xeDaTai && <TheKho sp={the.id} ten={the.sp.Ten} dvt={dvt(the)} kho={the.ton} xe={the.xe} bang={bang} dong={() => setXemThe(null)} />}
       <aside className="tk-loc">
         <section className="the">
           <h3>Tình trạng</h3>
@@ -160,7 +164,7 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
 
         <section className="the the-rong">
           <h2>Hàng trong kho</h2>
-          <p className="ghi-chu">Có thể bán = trong kho trừ hàng của đơn đang chờ xuất kho. Bấm số <b>Trên xe</b> để xem xe nào, ngày nào, đơn nào.</p>
+          <p className="ghi-chu">Có thể bán = trong kho trừ hàng của đơn đang chờ xuất kho. Bấm số <b>Trên xe</b> để xem xe nào, ngày nào, đơn nào. Bấm <b>Lịch sử nhập xuất</b> để dò từng lần số tăng giảm.</p>
           {loi && <p className="loi">{loi}</p>}
           {!daTai ? <p>Đang tải…</p> : (
             <table className="bang-ton tk-bang">
@@ -174,6 +178,7 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
                     <td>
                       <strong>{d.sp.Ten}</strong>
                       <small className="ghi-chu tk-phu">{[d.sp.DonVi, d.sp.CoVo && 'có vỏ', d.sp.TrangThai === 'Inactive' && 'ngưng bán', kmCua(d.id).length > 0 && `tồn chung: ${kmCua(d.id).join(', ')}`].filter(Boolean).join(' · ')}</small>
+                      {co('kho') && <button type="button" className="nut-the-kho" onClick={(e) => { e.stopPropagation(); setXemThe(d.id) }}>Lịch sử nhập xuất</button>}
                       {(coXe(d.id) || d.cho !== 0) && (
                         <small className="ghi-chu tk-chi-hep">{xeDaTai && coXe(d.id) && nutXe(d.id, `trên xe ${so(d.xe)}`)}{d.cho !== 0 && <span className="tk-cho-dong">đơn chờ {so(d.cho)}</span>}</small>
                       )}
