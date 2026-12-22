@@ -175,7 +175,7 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
                       <strong>{d.sp.Ten}</strong>
                       <small className="ghi-chu tk-phu">{[d.sp.DonVi, d.sp.CoVo && 'có vỏ', d.sp.TrangThai === 'Inactive' && 'ngưng bán', kmCua(d.id).length > 0 && `tồn chung: ${kmCua(d.id).join(', ')}`].filter(Boolean).join(' · ')}</small>
                       {(coXe(d.id) || d.cho !== 0) && (
-                        <small className="ghi-chu tk-chi-hep">{xeDaTai && coXe(d.id) && nutXe(d.id, `trên xe ${so(d.xe)}`)}{d.cho !== 0 && ` đơn chờ ${so(d.cho)}`}</small>
+                        <small className="ghi-chu tk-chi-hep">{xeDaTai && coXe(d.id) && nutXe(d.id, `trên xe ${so(d.xe)}`)}{d.cho !== 0 && <span className="tk-cho-dong">đơn chờ {so(d.cho)}</span>}</small>
                       )}
                     </td>
                     <td><strong className={d.ton < 0 ? 'chu-loi' : d.ton === 0 ? 'ghi-chu' : ''}>{so(d.ton)}</strong></td>

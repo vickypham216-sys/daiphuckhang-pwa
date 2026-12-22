@@ -187,15 +187,15 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
         <div className="dh2-tom"><span><b>{coNo.length}</b> khách · nợ tiền <b>{dinhDangSo(tong)}đ</b> · nợ vỏ <b>{dinhDangSo(tongNoVo)}</b></span></div>
         {loi && <p className="loi">{loi}</p>}
         {ds && coNo.length === 0 && <p className="ghi-chu">{tatCaNo.length ? 'Không có khách khớp bộ lọc.' : 'Chưa có khách nào nợ.'}</p>}
-        <table className="bang-ton">
+        <table className="bang-ton bang-the">
           <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th>{coCoc && <th>Cọc vỏ đang giữ</th>}</tr></thead>
           <tbody>
             {coNo.map((c) => (
               <tr key={c.id} className={co('thuno') ? 'bam-duoc' : ''} onClick={() => { if (co('thuno')) { setThu(c.id); setTin(null) } }}>
                 <td>{c.TenKhach}</td>
-                <td>{dinhDangSo(c.NoTien)}</td>
-                <td>{tongVo(c.NoVo) ? dinhDangSo(tongVo(c.NoVo)) : '—'}</td>
-                {coCoc && <td className={(c.TienCoc ?? 0) < 0 ? 'so-am' : ''} title={(c.TienCoc ?? 0) < 0 ? 'Âm = đã hoàn cọc khách đóng từ trước khi dùng app' : undefined}>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>}
+                <td data-nhan="nợ">{dinhDangSo(c.NoTien)}</td>
+                <td data-nhan="vỏ">{tongVo(c.NoVo) ? dinhDangSo(tongVo(c.NoVo)) : '—'}</td>
+                {coCoc && <td data-nhan="cọc" className={(c.TienCoc ?? 0) < 0 ? 'so-am' : ''} title={(c.TienCoc ?? 0) < 0 ? 'Âm = đã hoàn cọc khách đóng từ trước khi dùng app' : undefined}>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>}
               </tr>
             ))}
           </tbody>

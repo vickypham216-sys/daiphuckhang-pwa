@@ -575,7 +575,7 @@ label > * { min-width: 0; }
 .hd-dong-dau { display: flex; justify-content: space-between; gap: 8px; }
 .hd-dong small { color: var(--chu-phu); }
 .chi-may-tinh { display: none; }
-@media (min-width: 700px) { .chi-may-tinh { display: block; } .chi-dien-thoai { display: none; } }
+@media (min-width: 900px) { .chi-may-tinh { display: block; } .chi-dien-thoai { display: none; } }
 .hd-thay-doi { margin: 4px 0 0; padding-left: 18px; }
 
 /* Chọn cột + xuất Excel */
@@ -939,7 +939,7 @@ a.mn-muc { color: var(--chu); }
 @media (max-width: 699px) { .dh .hh-loc .the:nth-child(4) { display: block; } }
 .dh-tim-hang { display: flex; gap: 8px; align-items: center; }
 .dh-tim-hang .hh-tim { flex: 1; }
-.dh-nut-loc { width: auto; flex: none; min-height: 44px; padding: 6px 12px; }
+.dh-nut-loc { display: inline-flex; align-items: center; width: auto; flex: none; min-height: 44px; padding: 6px 12px; }
 @media (min-width: 900px) { .dh-nut-loc { display: none; } }
 @media (max-width: 899px) { .dh-gon > .the:not(:first-child) { display: none !important; } }
 
@@ -951,7 +951,7 @@ a.mn-muc { color: var(--chu); }
 .dh-nut-dau { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .dh-nho { width: auto; min-height: 40px; padding: 6px 12px; }
 .chi-may-tinh-flex { display: none !important; }
-@media (min-width: 700px) { .chi-may-tinh-flex { display: inline-flex !important; } }
+@media (min-width: 700px) { .chi-may-tinh-flex { display: inline-flex !important; align-items: center; } }
 .dh-cot { position: relative; }
 .dh-cot-tha { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; background: var(--the); border: 1px solid var(--vien); border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 10px 14px; display: grid; grid-template-columns: repeat(2, minmax(170px, 1fr)); gap: 0 18px; }
@@ -1105,8 +1105,8 @@ a.mn-muc { color: var(--chu); }
 .dh2-d2 .nhan-tt { flex: none; font-size: 0.72rem; }
 .dh2-o { flex: none; width: 22px; height: 22px; border: 2px solid var(--vien); border-radius: 6px; display: grid; place-items: center; font-weight: 700; color: #fff; }
 .dh2-o.co { background: var(--loi); border-color: var(--loi); }
-@media (min-width: 700px) { .dh2-the.chi-dien-thoai { display: none; } }
-@media (max-width: 699px) {
+@media (min-width: 900px) { .dh2-the.chi-dien-thoai { display: none; } }
+@media (max-width: 899px) {
   .dh2 { grid-template-columns: 1fr; gap: 10px; }
   .dh2-trai { display: none; }
   .dh2-trai.mo { display: block; position: fixed; z-index: 60; left: 0; right: 0; top: auto; bottom: 0; max-height: 85dvh; border-radius: 16px 16px 0 0;
@@ -1125,7 +1125,7 @@ a.mn-muc { color: var(--chu); }
   .dh2 .dh-thanh-chon span small { display: none; }
 }
 .dh2-trai .dh2-o-tt input { min-height: 0; padding: 0; }
-@media (min-width: 700px) { .dh2-trai .dh2-o-tt { min-height: 28px; padding: 2px 0; font-size: 0.88rem; } }
+@media (min-width: 900px) { .dh2-trai .dh2-o-tt { min-height: 28px; padding: 2px 0; font-size: 0.88rem; } }
 @media (max-width: 699px) {
   .dh2-hang { flex-wrap: wrap; }
   .dh2-hang > .nut-vien { flex: none; }
@@ -1300,7 +1300,7 @@ a.mn-muc { color: var(--chu); }
 @media (max-width: 899px) {
   .hh-loc .the:first-child { display: flex; gap: 8px; align-items: center; }
   .hh-loc .the:first-child .hh-tim { flex: 1; }
-  .hh-nut-loc { display: inline-flex; width: auto; flex: none; min-height: 44px; padding: 6px 14px; }
+  .hh-nut-loc { display: inline-flex; align-items: center; width: auto; flex: none; min-height: 44px; padding: 6px 14px; }
   .hh-loc .hh-loc-phu:not(.mo) { display: none; }
 }
 /* Hướng dẫn dài thu gọn (12/12/2026): một dòng "ⓘ …", bấm mới mở. */
@@ -1728,3 +1728,99 @@ a.goi { color: var(--chinh); }
 .nguon-nut { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 12px; }
 .nguon-nut label { margin: 0; }
 .nguon-nut input { width: 110px; }
+
+/* ── Rà soát theo cỡ màn hình (22/12/2026) ─────────────────────────────
+   Mốc máy tính ↔ điện thoại thống nhất ở 900px (trước: bảng đổi ở 700px, menu đổi ở
+   900px nên fold mở ngang bị cột lọc + bảng rộng, khuất cột tiền). */
+
+/* Laptop nhỏ 900–1279px: thanh menu không đè tên công ty, không tràn ngang. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .app-header.co-menu .app-chu { display: none; }
+  :root[data-giaodien="admin"] .mn-nhom { padding: 0 8px; }
+  :root[data-giaodien="admin"] .app-header { padding: 0 12px; }
+}
+@media (min-width: 900px) and (max-width: 1023px) {
+  :root[data-giaodien="admin"] .mn-nhom { padding: 0 5px; font-size: 13px; }
+  .nut-tk-ten { display: none; }
+}
+/* Màn rộng nhưng bấm bằng ngón tay (máy tính bảng, laptop cảm ứng). */
+@media (min-width: 900px) and (pointer: coarse) {
+  .dh2-trai .dh2-o-tt { min-height: 40px; }
+  .dh2-nhom select, .dh2-nhom input[type=date] { min-height: 40px; }
+}
+
+/* Fold mở, máy tính bảng dọc 600–899px: thẻ xếp 2 cột. Thẻ đang mở chi tiết thì trọn hàng. */
+@media (min-width: 600px) and (max-width: 899px) {
+  .dh2-the, .ds-nv, .dp-ds-cho, .ds-viec { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dh2-the > li > button:only-child { height: 100%; }
+  .dh2-the > li:has(> button + *), .ds-nv > li:has(.dong-nv-than), .dh2-the > li:not(:has(> button)) { grid-column: 1 / -1; }
+  .ds-chuyen-tq { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .dh2-ngan .ctd-luoi { grid-template-columns: 1fr 1fr; }
+  .dai-chip { flex-wrap: wrap; overflow: visible; }
+  .dh2-trai.mo { max-width: 600px; margin: 0 auto; }
+}
+@media (max-width: 899px) { .hd2-baosai > summary, .form-giao summary, .the > details > summary { min-height: 40px; align-content: center; } }
+
+.ds-chuyen-tq li { flex-wrap: nowrap; }
+.ds-chuyen-tq li > div:first-child { min-width: 0; }
+.ds-don-chuyen { grid-template-columns: minmax(0, 1fr); }
+.tk-cho-dong { display: block; }
+
+@media (max-width: 599px) {
+  /* Sổ quỹ: diễn giải trọn chiều rộng, số tiền trên – tồn quỹ dưới, thay vì ba cột bó hẹp. */
+  .sq-bang thead { display: none; }
+  .sq-bang, .sq-bang tbody { display: block; }
+  .sq-bang tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 9px 2px; border-bottom: 1px solid var(--vien); }
+  .sq-bang td { border: 0; padding: 0; }
+  .sq-bang td:nth-child(2) { grid-column: 1; grid-row: 1 / span 2; }
+  .sq-bang td:nth-child(3) { grid-column: 2; grid-row: 1; }
+  .sq-bang td:nth-child(4) { grid-column: 2; grid-row: 2; font-size: 0.8rem; color: var(--chu-phu); }
+  .sq-bang td:nth-child(4)::before { content: 'tồn '; }
+  .sq-bang td[colspan] { display: block; grid-column: 1 / -1; }
+  /* Chi tiết đơn: giữ tên, số lượng, giá bán, thành tiền; giảm giá đã có ở phần tổng. */
+  .ctd-hang th:nth-child(1), .ctd-hang td:nth-child(1), .ctd-hang th:nth-child(4), .ctd-hang td:nth-child(4),
+  .ctd-hang th:nth-child(5), .ctd-hang td:nth-child(5) { display: none; }
+}
+@media (max-width: 430px) {
+  /* Bảng nợ: tên khách một dòng riêng, số có nhãn ở dòng dưới. */
+  .bang-the thead { display: none; }
+  .bang-the, .bang-the tbody { display: block; }
+  .bang-the tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 9px 4px; border-bottom: 1px solid var(--vien); }
+  .bang-the td { border: 0; padding: 0; }
+  .bang-the td:first-child { flex: 1 0 100%; }
+  .bang-the td[data-nhan]::before { content: attr(data-nhan) ' '; color: var(--chu-phu); font-size: 0.8rem; }
+}
+/* Fold gập, điện thoại nhỏ. */
+@media (max-width: 380px) {
+  .bang-giao-dong > :first-child, .bang-xuat-dong > :first-child { grid-column: 1 / -1; }
+  .bang-giao-dong > :nth-child(2), .bang-xuat-dong > :nth-child(2) { grid-column: 2; }
+  .bang-giao-dong, .bang-xuat-dong { border-bottom: 1px solid var(--vien); padding-bottom: 6px; }
+  .tq-kpi { gap: 4px; }
+  .tq-kpi > div { gap: 7px; }
+  .tq-kpi strong { font-size: 1.1rem; }
+  .tq-icon { width: 28px; height: 28px; font-size: 0.8rem; }
+  .o-so-mot { padding: 10px !important; }
+  .o-so-mot strong, .o-so-chinh strong { font-size: 1.02rem; }
+  .tk-o { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dh2-nut { flex-wrap: wrap; }
+  .dh2-hang .dh-nho, .dh2 .dh-tao { padding-left: 7px; padding-right: 7px; font-size: 0.92rem; }
+}
+@media (max-width: 430px) {
+  .bang-the tr.bam-duoc:hover td { background: none; }
+  .tq-kpi strong { font-size: 1.15rem; }
+  .tq-tab { flex-wrap: wrap; }
+}
+.ds-don-chuyen .doi-xe { flex: 1 1 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.ds-don-chuyen .doi-xe select { width: 100%; }
+@media (min-width: 600px) and (max-width: 899px) { .form-tab.ctk-tab { flex-wrap: wrap; } }
+@media (max-width: 380px) {
+  .sq-bon { gap: 6px; }
+  .sq-bon .o-so-mot { padding: 8px !important; }
+  .sq-bon .o-so-mot strong { font-size: 0.92rem; letter-spacing: -0.01em; }
+  .ctd-hang { font-size: 0.85rem; }
+  .ctd-hang th { font-size: 11px; letter-spacing: 0; white-space: normal; }
+}
+@media (min-width: 900px) and (max-width: 1279px) { .app-header.co-menu .app-header-row { gap: 8px; } .app-header.co-menu .mn { margin-left: 6px; } }
+/* Dòng phụ của thẻ: xuống tối đa 2 dòng thay vì cắt mất biển số / số còn cần thu. */
+.dh2-d2 { align-items: flex-end; }
+.dh2-d2 small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
