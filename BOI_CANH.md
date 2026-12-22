@@ -1387,3 +1387,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Cột "Hàng hoá" chỉ còn tên; thêm cột Số lượng, Đơn giá (tự bật cùng Hàng hoá) và Thành tiền món (tắt sẵn). `DinhNghiaCot.layDong` = cột theo dòng con; `BangCot` gộp ô (rowSpan) các cột chung, mỗi hoá đơn một `<tbody>`.
 - Excel (`hangExcel`): mỗi món một hàng, chữ chung lặp lại, SỐ chung (tổng tiền…) chỉ ở hàng đầu để cộng cột không bị nhân lên.
 - Điện thoại: mỗi món một dòng "tên — SL × giá" dưới thẻ hoá đơn khi cột Hàng hoá bật.
+
+## 22/12/2026 — Chuyến cũ quên bấm "Xong giao, về kho" không chặn xe nữa
+- Lỗi thực tế: xe 60K-726.61, đơn chuyến cũ đã giao hết nhưng chuyến vẫn `DangGiao` → chuyến mới bị chặn; nút về kho lại chỉ hiện cho tổ xe chuyến cũ.
+- `batDauGiao` gọi `ketThucChuyenQuen`: chuyến `DangGiao` khác của xe, MỌI đơn đã có phiếu (hoặc đã huỷ) → tự chốt như "Kết thúc thay". Chỉ khi chuyến cũ là ngày trước, hoặc người bấm thuộc tổ xe chuyến cũ. Cùng ngày khác tổ: vẫn chặn (máy kia có thể còn phiếu thu nợ chưa gửi).
+- Còn đơn chưa có phiếu: báo tên khách, ngày, tài xế của chuyến cũ.
+- Điều phối: thẻ "Chuyến ngày cũ chưa kết thúc" + nút Kết thúc chuyến (quyền `xuatkho`).
