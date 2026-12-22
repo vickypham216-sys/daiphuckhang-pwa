@@ -1364,3 +1364,11 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - 900–1279px: ẩn tên công ty trên thanh menu (chỉ còn logo) vì trước bị menu đè lên và trang tràn ngang.
 - Dòng phụ của thẻ đơn/hoá đơn xuống tối đa 2 dòng, không cắt mất biển số.
 - Khối CSS nằm cuối `src/index.css`, mục "Rà soát theo cỡ màn hình".
+
+## 22/12/2026 — Màn giao hàng của tài xế
+- **Bấm Giao là cuộn tới form** (`src/lib/cuonToi.ts`, chừa đúng thanh đầu trang). Trước đây form mở ra nằm dưới màn hình.
+- **Cách trả tiền phải bấm chọn**: Tiền mặt / Chuyển khoản / Nợ hết / Trả một phần. Thay quy ước 15/12 "để trống = khách nợ" vì quên nhập là thành nợ. Dữ liệu ghi (`TT`) không đổi dạng.
+- Chọn đủ tiền thì số thu **bám theo số phải thu**, kể cả khi sửa số vỏ sau đó (trước: nút "Đủ" giữ số cũ, chênh lệch cọc vỏ thành nợ).
+- Số phải thu, cách trả, lỗi và nút Lưu dính đáy màn hình. Huỷ khi đã nhập thì hỏi lại. Vỏ có nút − / +.
+- Danh sách: khách chưa giao ở trên (giữ số thứ tự chuyến), khách đã ghi gom vào mục gập. Có nút Gọi, Đường (Google Maps, chỉ gửi địa chỉ), hàng mỗi món một dòng, tiền hàng của đơn.
+- Đầu thẻ chuyến: thanh tiến độ, "Tiền mặt đang giữ". Chọn ngày xem chuyến cũ chuyển xuống cuối trang.
