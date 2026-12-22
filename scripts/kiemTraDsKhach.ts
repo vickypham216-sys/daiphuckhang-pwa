@@ -28,8 +28,8 @@ assert.equal(tuoiNoTheoKhach(new Map([['a', 9999]]), [{ ...pg[0], Ngay: '2026-10
 
 assert.deepEqual(tinhTrangNo(tn.get('a'), 10), { chu: '10 ngày', qua: false }) // đúng hạn chưa phải quá
 assert.deepEqual(tinhTrangNo(tn.get('a'), 9), { chu: '10 ngày · quá hạn', qua: true })
-assert.deepEqual(tinhTrangNo(tn.get('d'), 30), { chu: '44 ngày · quá hạn · có nợ đầu kỳ', qua: true })
-assert.deepEqual(tinhTrangNo(tn.get('d'), 45), { chu: '44 ngày · có nợ đầu kỳ', qua: false })
+assert.deepEqual(tinhTrangNo(tn.get('d'), 30), { chu: '44 ngày · quá hạn', qua: true })
+assert.deepEqual(tinhTrangNo(tn.get('d'), 45), { chu: '44 ngày', qua: false })
 assert.equal(tinhTrangNo({ tuNgay: '2026-12-15', soNgay: 0, dauKy: false }, 30).chu, 'nợ hôm nay')
 
 assert.equal(trongKhoang(5, null, null), true)

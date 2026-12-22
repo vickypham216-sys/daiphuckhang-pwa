@@ -1431,3 +1431,4 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 
 ## 22/12/2026 — Nợ đầu kỳ coi như từ 01/11/2026
 - Vicky chốt: nợ đầu kỳ (không có ngày hoá đơn) tính tuổi từ 01/11/2026 (`NGAY_NO_DAU_KY`, `dsKhach.ts`). Thay cho "chưa rõ ngày, không tô đỏ". Áp ở Top khách nợ và Danh sách khách (Số ngày nợ, Nợ từ ngày, bộ lọc). Chỉ là cách tính, không sửa số liệu; trả tiền vẫn trừ nợ đầu kỳ trước.
+- Số ngày nợ chuyển ra cột riêng sau số tiền (22/12/2026). Nợ cũ CHƯA nhập đầu kỳ; Vicky sẽ gửi file Excel.

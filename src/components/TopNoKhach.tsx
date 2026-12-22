@@ -81,9 +81,10 @@ export default function TopNoKhach({ xemHet }: { xemHet?: () => void }) {
             const ten = k?.Ten || x.TenKhach || 'Khách chưa rõ tên'
             return (
               <li key={x.id} className={tt.get(x.id)?.qua ? 'qua-han' : ''}>
-                <span className="top-ten" title={ten}>{ten}<small className="no-ngay">{tt.get(x.id)?.chu ?? '…'}</small></span>
+                <span className="top-ten" title={ten}>{ten}</span>
                 <span className="top-thanh"><span style={{ width: `${(x.NoTien / max) * 100}%` }} /></span>
                 <span className="top-so">{dinhDangSo(x.NoTien)}đ</span>
+                <span className="no-ngay">{tt.get(x.id)?.chu ?? '…'}{tuoi && tuoi.get(x.id)?.dauKy && <small>có nợ đầu kỳ</small>}</span>
               </li>
             )
           })}
