@@ -1354,3 +1354,13 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Tồn kho, Hàng hoá: phiếu giao của chuyến đang chạy lấy theo ChuyenId, không giới hạn 7 ngày.
 - Thủ kho: chọn được làm tài xế / phụ xe ở Điều phối, có tab "Chuyến của tôi". Không đổi firestore.rules (luật dựa vào ToXeUids).
 - Còn hở: sửa hoá đơn SAU khi chốt mà tăng số thì không trừ kho / xe.
+
+## 22/12/2026 — UX theo cỡ màn hình: laptop nhỏ, điện thoại, fold
+- **Mốc duy nhất 900px** cho máy tính ↔ điện thoại (`.chi-may-tinh`, `.chi-dien-thoai`, ngăn lọc `.dh2-trai`). Trước đây bảng đổi ở 700px còn menu đổi ở 900px, nên fold mở ngang (884px) có cột lọc + bảng rộng, khuất cột tiền. Riêng `.chi-may-tinh-flex` (nút Xuất Excel/Cột) vẫn hiện từ 700px.
+- 600–899px (fold mở): danh sách thẻ 2 cột; thẻ đang mở chi tiết trọn hàng.
+- ≤599px: Sổ quỹ bỏ dạng 4 cột, số tiền trên / tồn dưới; chi tiết đơn chỉ còn tên, SL, giá bán, thành tiền.
+- ≤430px: bảng nợ khách (`.bang-the` + `data-nhan`) tên một dòng, số có nhãn dòng dưới.
+- ≤380px (fold gập): form giao và phiếu xuất cho tên hàng một dòng riêng; ô số 2 cột; hộp Đổi xe hết tràn.
+- 900–1279px: ẩn tên công ty trên thanh menu (chỉ còn logo) vì trước bị menu đè lên và trang tràn ngang.
+- Dòng phụ của thẻ đơn/hoá đơn xuống tối đa 2 dòng, không cắt mất biển số.
+- Khối CSS nằm cuối `src/index.css`, mục "Rà soát theo cỡ màn hình".
