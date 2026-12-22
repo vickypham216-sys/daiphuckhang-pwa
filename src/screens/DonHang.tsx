@@ -30,6 +30,7 @@ import { luaChonXe, type Chuyen } from '../lib/dieuPhoi'
 import { ganDonVaoChuyen } from '../lib/ganDon'
 import { Icon } from '../components/BieuTuong'
 import { useNghe, useNgheMot } from '../lib/nghe'
+import { soVoiHienTai, xemDonChep, xoaDonChep } from '../lib/chepDon'
 import DsDiemGiao from '../components/DsDiemGiao'
 import { taiXlsx } from '../lib/xuatExcel'
 import { laLoiMatMang, taoCoMa } from '../lib/maSo'
@@ -240,7 +241,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
   const homNay = ngayVN()
   const { co } = useQuyen()
   const [kh, setKh] = useState<{ id: string; Ten: string; DiaChi: string; SoDienThoai: string | null; GhiChu: string | null } | null>(
-    dau ? { id: dau.KhachHangId, Ten: dau.TenKhach, DiaChi: dau.DiaChi, SoDienThoai: dau.SoDienThoai, GhiChu: dau.GhiChuKhach } : nhap?.kh ?? null,
+    dau ? !dau.KhachHangId ? null : { id: dau.KhachHangId, Ten: dau.TenKhach, DiaChi: dau.DiaChi, SoDienThoai: dau.SoDienThoai, GhiChu: dau.GhiChuKhach } : nhap?.kh ?? null,
   )
   const [ngayTaoDon, setNgayTaoDon] = useState(dau && !saoChep ? ngayTao(dau) ?? homNay : homNay)
   const [ngay, setNgay] = useState(dau && !saoChep ? dau.NgayGiao : nhap && nhap.ngay >= homNay ? nhap.ngay : ngayVN(1))
@@ -453,6 +454,9 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
     return onSnapshot(doc(db, 'CongNoKhach', kh.id), (x) => setNo(x.data() ?? {}), () => setNo(null))
   }, [kh])
   const noVo = Object.values(no?.NoVo ?? {}).reduce((t, n) => t + n, 0)
+  // Đơn chép: nhắc giá cũ khác giá hiện tại / hàng, khách đã ngưng (danh mục tải xong mới so).
+  const soCu = saoChep && sanPham.length > 0 ? soVoiHienTai(dong, sanPham) : null
+  const khNgung = !!saoChep && !!kh && khach.length > 0 && !khach.some((k) => k.id === kh.id)
   const tongSl = dong.reduce((t, d) => t + d.SoLuong, 0)
   const ngayNhanh: [string, string][] = [[ngayVN(-1), 'Hôm qua'], [ngayVN(0), 'Hôm nay'], [ngayVN(1), 'Ngày mai'], [ngayVN(2), 'Ngày kia']]
 
@@ -463,6 +467,16 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
         <button type="button" className="nut-chu fd-dong" onClick={coNhap && luuTam ? luuTam : huy} disabled={ban} aria-label={coNhap ? 'Đóng (giữ nháp)' : 'Đóng'} title={coNhap ? 'Đóng — đơn đang nhập được giữ lại' : undefined}>✕</button>
       </div>
       {tinTruoc && <p className="tin-tot" role="status">✔ {tinTruoc}</p>}
+      {soCu && (soCu.lechGia.length > 0 || soCu.ngung.length > 0 || khNgung) && (
+        <div className="fd-nhap" role="status">
+          <span>
+            {khNgung && <>⚠ Khách này đã ngưng.<br /></>}
+            {soCu.ngung.length > 0 && <>⚠ Đã ngưng bán: {soCu.ngung.map((d) => d.Ten).join(', ')}.<br /></>}
+            {soCu.lechGia.length > 0 && <>Đang dùng giá cũ, khác giá bán hiện tại: {soCu.lechGia.map((d) => `${d.Ten} ${dinhDangSo(d.DonGia)}đ (nay ${dinhDangSo(d.giaMoi)}đ)`).join(', ')}.</>}
+          </span>
+          {soCu.lechGia.length > 0 && <button type="button" className="nut-lien" onClick={() => setGia((g) => ({ ...g, ...Object.fromEntries(soCu.lechGia.map((d) => [d.SanPhamId, d.giaMoi])) }))}>Dùng giá hiện tại</button>}
+        </div>
+      )}
       {nhap && coNoiDung(nhap) && (
         <p className="fd-nhap" role="status">
           <span>↺ Đang tiếp tục đơn nhập dở (lưu lúc {new Date(nhap.luc).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} {hienNgay(new Date(nhap.luc + 7 * 3600_000).toISOString().slice(0, 10))}).</span>
@@ -907,11 +921,13 @@ export default function DonHang({ uid, tenToi, duocGan }: { uid: string; tenToi:
   const [cheDoHuy, setCheDoHuy] = useState(false)
   const [chiQuaHan, setChiQuaHan] = useState(false)
   const [moHang, setMoHang] = useState(false)
-  const [form, setForm] = useState<'moi' | CoId<Don> | null>(null)
+  // Mở từ nút "Sao chép thành đơn mới" ở Hoá đơn / Khách hàng (lib/chepDon.ts).
+  const [form, setForm] = useState<'moi' | CoId<Don> | null>(xemDonChep)
+  useEffect(() => xoaDonChep(), [])
   // Tạo & lên đơn khác: đổi key để form mới tinh, hiện tin đơn vừa tạo.
   const [lanForm, setLanForm] = useState(0)
   const [tinTiep, setTinTiep] = useState<string | null>(null)
-  const [chep, setChep] = useState(false)
+  const [chep, setChep] = useState(() => xemDonChep() != null)
   const [cot, setCot] = useState<string[]>(docCot)
   const [moCot, setMoCot] = useState(false)
   useEffect(() => {

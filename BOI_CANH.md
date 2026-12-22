@@ -1399,3 +1399,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - `traGo`: '' = chưa nhập (lưu sẽ hỏi "Ghi khách NỢ HẾT …?"), null = đã bấm Đủ (bám số phải thu khi sửa vỏ), chuỗi số = nhập tay.
 - Có tiền thu mà chưa chọn TM/CK: không cho lưu (không mặc định tiền mặt, tránh sai số tiền tài xế phải nộp).
 - Dùng chung cho Bán tại kho.
+
+## 22/12/2026 — Sao chép hoá đơn cũ thành đơn đặt hàng
+- Nút **Sao chép thành đơn mới** ở chi tiết Hoá đơn và hộp hoá đơn trong hồ sơ khách (quyền `donhang`). `src/lib/chepDon.ts`.
+- Chép: khách (tên, địa chỉ mới nhất), hàng, số lượng ĐÃ GIAO, giá đã bán, điểm giao hộ. KHÔNG chép: tiền, vỏ, xe, ghi chú, ngày. Hoá đơn "không giao được" → số đã đặt. Khách lẻ → phải chọn khách.
+- Giá giữ theo hoá đơn cũ; khác giá bán hiện tại thì nhắc + nút "Dùng giá hiện tại". Hàng / khách đã ngưng: nhắc, không chặn. Nhắc cả khi sao chép từ đơn đặt.
