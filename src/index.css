@@ -1891,3 +1891,6 @@ main .cx-nut a.nut-lienket { display: inline-flex; margin: 0; padding: 0 8px; al
 .hd-vat { display: block; margin-top: 2px; color: var(--chu-phu); font-size: 0.8rem; }
 .dh2-nut .dh-tao { white-space: nowrap; }
 @media (max-width: 699px) { .hd-nut { flex-wrap: wrap; } .hd-nut > *, .hd-nut button { white-space: nowrap; } .hd-nut > * { flex: 1 0 auto; } }
+.hd-vat.cho { color: var(--vang-chu); font-weight: 600; }
+.khoi-vat { display: grid; gap: 8px; }
+.khoi-vat p { margin: 0; }

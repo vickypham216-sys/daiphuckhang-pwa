@@ -27,7 +27,7 @@ import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, typ
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
-import { TEN_TAI_KHO, XE_KHO, chuanSoVAT, docBanKho, doiKhoKhiSua, idQuay, lapBanKho, nopTienQuay, tinhHuyBanKho, type SpBan } from "./banKhoLogic";
+import { TEN_TAI_KHO, XE_KHO, chuanSoVAT, docBanKho, docCanVAT, doiKhoKhiSua, idQuay, lapBanKho, nopTienQuay, tinhHuyBanKho, type SpBan } from "./banKhoLogic";
 import { GIA_COC_MAC_DINH, coGiamGia, coGiaoThieu, coTangGia, kiemTraPhieuGiao, tienCoc, tienHang, type DongGiao, type VoGiao } from "./giaoLogic";
 import { buXeAm, tinhDoHangXe, batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
 
@@ -1419,7 +1419,7 @@ export const banTaiKho = onCall(async (req) => {
       KhachHangId: khId, TenKhach: tenKhach, DiaChi: String(kh?.data()?.DiaChi ?? ""), DiemGiao: null,
       KhongGiao: false, KhachBaoSai: false, KhachNoiDaDat: null, CoGiaoThieu: false, LyDoGiaoThieu: null,
       CK: p.TT.ChuyenKhoan > 0 ? { TrangThai: "ChoXacNhan", NoiDung: typeof req.data?.NoiDungCK === "string" ? req.data.NoiDungCK.slice(0, 100) : `DPK ${MaHD}` } : null,
-      KyNhan: !!ky, GhiChuGiao: ghiChu || null, TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: luc, GioMay: Date.now(),
+      KyNhan: !!ky, GhiChuGiao: ghiChu || null, ...docCanVAT(req.data?.CanVAT, req.data?.TTVat), TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: luc, GioMay: Date.now(),
     });
     if (ky) tx.set(db().collection("ChuKy").doc(id), { Anh: ky, TaoBoi: nguoi.uid, Luc: luc });
     Object.keys(xuat).forEach((k, i) => tx.set(refTon[i], { SanPhamId: k, Ten: sp[k]?.Ten ?? snapTon[i].data()?.Ten ?? k, CoVo: sp[k]?.CoVo ?? snapTon[i].data()?.CoVo ?? false,
@@ -1448,6 +1448,31 @@ export const ghiHoaDonVAT = onCall(async (req) => {
     tx.update(ref, { HDVat: so ? { So: so, Ngay: ngay, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp() } : null });
     ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "PhieuGiao", MaDoiTuong: id, TenDoiTuong: `${String(cu.TenKhach ?? "")} · ${String(cu.Ngay ?? "")}`,
       MoTa: so ? "Ghi số hoá đơn VAT" : "Xoá số hoá đơn VAT", ThayDoi: [{ Truong: "Hoá đơn VAT", Cu: String(cu.HDVat?.So ?? ""), Moi: so }], LyDo: "" });
+  });
+  return { ok: true };
+});
+
+// Đánh dấu "khách cần lấy VAT" sau khi đã ra hoá đơn (22/12/2026): kế toán mọi hoá đơn,
+// người bán tại kho chỉ hoá đơn bán tại kho. Đã có số VAT thì khoá.
+export const danhDauVAT = onCall(async (req) => {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Chưa đăng nhập.");
+  const id = req.data?.PhieuId;
+  if (typeof id !== "string" || !id) throw new HttpsError("invalid-argument", "Thiếu hoá đơn.");
+  const taiKho = (await db().collection("PhieuGiao").doc(id).get()).data()?.TaiKho === true;
+  const nguoi = await batBuocQuyen(req, "ketoan").catch((e) => { if (taiKho) return batBuocQuyen(req, "xuatkho"); throw e; });
+  const moi = docCanVAT(req.data?.CanVAT, req.data?.TTVat);
+  await db().runTransaction(async (tx) => {
+    const ref = db().collection("PhieuGiao").doc(id);
+    const s = await tx.get(ref);
+    if (!s.exists) throw new HttpsError("not-found", "Hoá đơn không còn (có thể đã huỷ).");
+    const cu = s.data()!;
+    if (cu.KhongGiao === true) throw new HttpsError("failed-precondition", "Phiếu không giao được — không có gì để xuất VAT.");
+    if (cu.HDVat) throw new HttpsError("failed-precondition", "Hoá đơn này đã xuất VAT rồi.");
+    tx.update(ref, moi);
+    const chu = (x: { CanVAT?: boolean; TTVat?: string | null }) => (x.CanVAT ? `Cần VAT${x.TTVat ? `: ${x.TTVat}` : ""}` : "Không");
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "PhieuGiao", MaDoiTuong: id, TenDoiTuong: `${String(cu.TenKhach ?? "")} · ${String(cu.Ngay ?? "")}`,
+      MoTa: moi.CanVAT ? "Đánh dấu khách cần VAT" : "Bỏ dấu khách cần VAT", ThayDoi: [{ Truong: "Khách cần VAT", Cu: chu(cu), Moi: chu(moi) }], LyDo: "" });
   });
   return { ok: true };
 });

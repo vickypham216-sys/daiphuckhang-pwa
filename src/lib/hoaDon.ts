@@ -15,6 +15,9 @@ export interface HoaDon {
   TaiKho?: boolean
   MaHD?: string
   /** Hoá đơn VAT kế toán đã xuất bên phần mềm HĐĐT (22/12/2026). */
+  /** Khách cần lấy VAT (tích lúc ra hoá đơn) + thông tin xuất gõ tay. */
+  CanVAT?: boolean
+  TTVat?: string | null
   HDVat?: { So: string; Ngay: string; TenNguoi?: string } | null
   KhachHangId: string | null
   TenKhach: string
@@ -104,6 +107,9 @@ export function theoNguoiLenDon(
   }
   return [...m.values()].sort((a, b) => b.baoSai - a.baoSai || b.soDon - a.soDon || a.ten.localeCompare(b.ten, 'vi'))
 }
+
+/** Khách cần VAT mà chưa xuất. */
+export const choVAT = (h: { CanVAT?: boolean; HDVat?: unknown; KhongGiao?: boolean }) => h.CanVAT === true && !h.HDVat && !h.KhongGiao
 
 /** Mã hoá đơn trùng số với mã đặt hàng: DH000123 → HD000123. Đơn cũ chưa có mã → HĐ-xxxxxx. */
 export function maHoaDon(id: string, maDon?: string | null, maSan?: string | null): string {

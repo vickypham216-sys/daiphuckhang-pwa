@@ -102,6 +102,12 @@ export function tinhHuyBanKho(p: { KhachHangId: string | null; TenKhach: string;
   }
 }
 
+/** Khách cần lấy VAT: thông tin xuất gõ tay (không tích → bỏ). */
+export function docCanVAT(can: unknown, tt: unknown): { CanVAT: boolean; TTVat: string | null } {
+  const CanVAT = can === true
+  return { CanVAT, TTVat: (CanVAT && typeof tt === 'string' && tt.trim().slice(0, 300)) || null }
+}
+
 /** Số hoá đơn VAT kế toán gõ. '' = xoá. null = sai. */
 export function chuanSoVAT(v: unknown): string | null {
   if (typeof v !== 'string') return null
