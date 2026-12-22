@@ -19,8 +19,8 @@ const dangNo = () => query(collection(db, 'CongNoKhach'), where('NoTien', '>', 0
 export default function TopNoKhach({ xemHet }: { xemHet?: () => void }) {
   const { ds, loi } = useNghe<No>(() => query(dangNo(), orderBy('NoTien', 'desc'), limit(10)), [])
   const ma = (ds ?? []).map((x) => x.id)
-  // Tên, mã lấy từ hồ sơ khách (tên trong sổ nợ có thể là tên cũ).
-  const { ds: khach } = useNghe<{ Ten?: string; MaKH?: string }>(
+  // Tên lấy từ hồ sơ khách (tên trong sổ nợ có thể là tên cũ).
+  const { ds: khach } = useNghe<{ Ten?: string }>(
     () => query(collection(db, 'KhachHang'), where(documentId(), 'in', ma.length ? ma : ['-'])), [ma.join()])
   const { ds: phieu } = useNghe<PhieuKH>(() => query(collection(db, 'PhieuGiao'), where('KhachHangId', 'in', ma.length ? ma : ['-'])), [ma.join()])
   const { ds: chuyen } = useNghe<{ TrangThai: string }>(
@@ -81,7 +81,7 @@ export default function TopNoKhach({ xemHet }: { xemHet?: () => void }) {
             const ten = k?.Ten || x.TenKhach || 'Khách chưa rõ tên'
             return (
               <li key={x.id} className={tt.get(x.id)?.qua ? 'qua-han' : ''}>
-                <span className="top-ten" title={ten}>{ten}{k?.MaKH && <small> · {k.MaKH}</small>}<small className="no-ngay">{tt.get(x.id)?.chu ?? '…'}</small></span>
+                <span className="top-ten" title={ten}>{ten}<small className="no-ngay">{tt.get(x.id)?.chu ?? '…'}</small></span>
                 <span className="top-thanh"><span style={{ width: `${(x.NoTien / max) * 100}%` }} /></span>
                 <span className="top-so">{dinhDangSo(x.NoTien)}đ</span>
               </li>

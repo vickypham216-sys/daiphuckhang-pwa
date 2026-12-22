@@ -1956,3 +1956,4 @@ button.nk-anh { flex: none; width: 120px; height: 90px; min-height: 0; padding: 
 .tq-no .no-ngay { display: block; overflow: hidden; text-overflow: ellipsis; }
 .tq-no .qua-han .top-ten, .tq-no .qua-han .top-so, .tq-no .qua-han .no-ngay { color: var(--loi); font-weight: 700; }
 .tq-no .qua-han .top-thanh span { background: var(--loi); }
+@media (min-width: 701px) { .tq-no .top-so { min-width: 96px; } }
