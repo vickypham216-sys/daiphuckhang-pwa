@@ -3,12 +3,13 @@
 // Không còn bước kho xuất / tài xế nhận (10/12/2026): bấm Giao lần đầu → máy chủ
 // tự lập phiếu xuất theo đơn (batDauGiao). Kho đếm lại lúc chốt chuyến.
 // Giao từng khách + đơn tại chỗ: GiaoHang.tsx (chạy được khi mất sóng).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { collection, doc, onSnapshot, query, serverTimestamp, updateDoc, waitForPendingWrites, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { diemGiaoCua, hienNgay, ngayVN, tongTien, type DonHang } from '../lib/donHang'
+import NhaKhach, { NutDuong, useViTriKhach } from '../components/NhaKhach'
 import DsDiemGiao from '../components/DsDiemGiao'
 import { CHUYEN_CHUA_XONG, TEN_TRANG_THAI_CHUYEN, chuyenCuaToi, type Chuyen } from '../lib/dieuPhoi'
 import { gioPhut, type PhieuXuat } from '../lib/xuatKho'
@@ -71,6 +72,16 @@ function linkDuong(d: DonHang, kh?: BanGhi) {
   if (!dc || /chưa cập nhật/i.test(dc)) return null
   const them = [kh?.PhuongXa, kh?.KhuVuc].map((x) => String(x ?? '').trim()).filter((x) => x && !dc.toLowerCase().includes(x.toLowerCase()))
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([dc, ...them].join(', '))}`
+}
+
+/** Vị trí + ảnh nhà của khách trong một đơn. Đơn giao hộ (nhiều điểm): không dùng nhà đại lý. */
+function NhaCuaDon({ d, kh, tenToi, duPhong, con }: { d: CoId<DonHang>; kh?: BanGhi; tenToi: string; duPhong: string | null; con: (o: { nha: ReactNode; duong: ReactNode }) => ReactNode }) {
+  const giaoHo = diemGiaoCua(d).length > 0
+  const viTri = useViTriKhach(giaoHo ? null : d.KhachHangId)
+  return con({
+    nha: giaoHo ? null : <NhaKhach gon khachId={d.KhachHangId} ten={d.TenKhach} diaChi={String(kh?.DiaChi ?? d.DiaChi ?? '')} tenToi={tenToi} viTri={viTri} />,
+    duong: <NutDuong viTri={viTri} duPhong={duPhong} ten={d.TenKhach} />,
+  })
 }
 
 function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
@@ -203,10 +214,12 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
       <ol className="ds-don-chuyen cx-ds">
         {conGiao.map((d, i) => {
           const dangMo = moGiao === d.id
-          const duong = linkDuong(d, chung.khach.find((k) => k.id === d.KhachHangId))
+          const kh = chung.khach.find((k) => k.id === d.KhachHangId)
+          const duong = linkDuong(d, kh)
           return (
             // Số thứ tự giữ theo thứ tự chuyến đã xếp, không đánh lại khi khách trước đã giao.
             <li key={d.id} className={dangMo ? 'dang-mo' : i === 0 && !moGiao ? 'ke-tiep' : ''} style={{ counterReset: `thu-tu ${dsDon.indexOf(d)}` }}>
+              <NhaCuaDon d={d} kh={kh} tenToi={chung.tenToi} duPhong={duong} con={({ nha, duong }) => (<>
               {!dangMo && (
                 <div className="cx-than">
                   <div className="cx-ten"><strong>{d.TenKhach}</strong><b>{dinhDangSo(tongTien(d.Dong))}đ</b></div>
@@ -216,14 +229,16 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
                   <ul className="cx-hang">{d.Dong.map((x) => <li key={x.SanPhamId}><b>{x.SoLuong}</b><span>{x.Ten}</span></li>)}</ul>
                   {d.ThanhToanDuKien && <small>💳 Khách hẹn trả: <b>{TEN_PTTT[d.ThanhToanDuKien]}</b></small>}
                   {(d.GhiChuKhach || d.GhiChu) && <small className="ghi-chu-don">📝 {[d.GhiChuKhach, d.GhiChu].filter(Boolean).join(' · ')}</small>}
+                  {nha}
                   <div className="cx-nut">
                     {d.SoDienThoai && <a className="nut-lienket" href={`tel:${d.SoDienThoai}`} aria-label={`Gọi ${d.TenKhach}`}>📞 Gọi</a>}
-                    {duong && <a className="nut-lienket" href={duong} target="_blank" rel="noreferrer" aria-label={`Chỉ đường tới ${d.TenKhach}`}>🗺 Đường</a>}
+                    {duong}
                     {moDuoc && <button className="nut-giao" disabled={ban || !!moGiao} onClick={() => mo(d.id)}>{ban ? '…' : 'Giao'}</button>}
                   </div>
                 </div>
               )}
               {dangMo && <FormGiao c={c} don={d} conTrenXe={conTrenXe} tuDo={!phieu || !!phieu.TuDong} xong={xongGiao} huy={() => setMoGiao(null)} {...chung} />}
+              </>)} />
             </li>
           )
         })}

@@ -12,6 +12,7 @@ import { MA_DAU_KY, TEN_TINH_TRANG } from '../lib/phanBoNo'
 import { inPhieu, ngayCuaPT, useNoKhach, type Phieu } from '../lib/noKhach'
 import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from '../lib/xuatHD'
 import type { BanGhi } from './DanhMuc'
+import NhaKhach, { useViTriKhach } from '../components/NhaKhach'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import type { HoaDon } from '../lib/hoaDon'
 import { useQuyen } from '../lib/quyen'
@@ -26,7 +27,8 @@ const ngayTao = (t: unknown) => (t && typeof (t as Timestamp).toDate === 'functi
 type LocSo = 'tat' | 'ban' | 'tt'
 
 
-export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string }; sua?: ReactNode }) {
+export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: string }; sua?: ReactNode; tenToi: string }) {
+  const viTri = useViTriKhach(kh.id)
   const [tab, setTab] = useState<Tab>('Thông tin')
   const [dangSua, setDangSua] = useState(false)
   const id = kh.id
@@ -123,6 +125,7 @@ export default function ChiTietKhach({ kh, sua }: { kh: BanGhi & { id: string };
             <div><dt>Facebook</dt><dd>{kh.Facebook ? String(kh.Facebook) : <i>Chưa có</i>}</dd></div>
             <div><dt>Khu vực</dt><dd>{[kh.PhuongXa, kh.KhuVuc].filter(Boolean).join(', ') || <i>Chưa có</i>}</dd></div>
             <div className="ctk-rong"><dt>Địa chỉ giao</dt><dd>{String(kh.DiaChi ?? '') || <i>Chưa có</i>}</dd></div>
+            <div className="ctk-rong"><dt>Vị trí, ảnh nhà</dt><dd><NhaKhach key={kh.id} khachId={kh.id} ten={String(kh.Ten ?? '')} diaChi={String(kh.DiaChi ?? '')} tenToi={tenToi} viTri={viTri} /></dd></div>
             <div className="ctk-rong"><dt>Xuất hoá đơn</dt><dd>{xuat ? <>{kh.LoaiNguoiMua ? `${TEN_LOAI_NGUOI_MUA[kh.LoaiNguoiMua as LoaiNguoiMua]}: ` : ''}{xuat}</> : <i>Chưa khai{sua ? ' — bấm Chỉnh sửa → tab Thông tin xuất hoá đơn' : ''}</i>}</dd></div>
             {kh.GhiChu ? <div className="ctk-rong"><dt>Ghi chú cho tài xế</dt><dd>📝 {String(kh.GhiChu)}</dd></div> : null}
           </dl>

@@ -1404,3 +1404,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Nút **Sao chép thành đơn mới** ở chi tiết Hoá đơn và hộp hoá đơn trong hồ sơ khách (quyền `donhang`). `src/lib/chepDon.ts`.
 - Chép: khách (tên, địa chỉ mới nhất), hàng, số lượng ĐÃ GIAO, giá đã bán, điểm giao hộ. KHÔNG chép: tiền, vỏ, xe, ghi chú, ngày. Hoá đơn "không giao được" → số đã đặt. Khách lẻ → phải chọn khách.
 - Giá giữ theo hoá đơn cũ; khác giá bán hiện tại thì nhắc + nút "Dùng giá hiện tại". Hàng / khách đã ngưng: nhắc, không chặn. Nhắc cả khi sao chép từ đơn đặt.
+
+## 22/12/2026 — Vị trí GPS + ảnh nhà khách
+- `ViTriKhach/{mã khách}` {Lat, Lng, SaiSo, Nguon, DiaChi…}, `AnhNhaKhach/{mã khách}` {Anh jpeg data URL ≤ 200k ký tự}. Lưu theo KHÁCH, không theo đơn. `lib/viTri.ts`, `lib/layViTri.ts`, `components/NhaKhach.tsx`.
+- Tài xế: nút 📍 / 📷 trên thẻ đơn, chỉ hiện khi còn thiếu; lưu lần đầu (mất sóng vẫn được). Sai số GPS > 100 m không nhận. Đổi / bỏ: quyền `suakhach` hoặc `xuatkho`, kèm nhật ký (rules chặn).
+- Nút Đường: có tọa độ → dẫn đúng điểm; chưa có → theo địa chỉ chữ như cũ. Không dùng khoá Google Maps.
+- Hồ sơ khách: dán tọa độ / link dài Google Maps. Link rút gọn (maps.app.goo.gl) không đọc được — app hướng dẫn chép số.
+- Khách đổi địa chỉ sau khi lưu → nhắc. Đơn giao hộ nhiều điểm: không dùng vị trí đại lý, chưa lưu vị trí từng điểm.
