@@ -54,7 +54,7 @@ const COT_KH: DinhNghiaCot<DongKH>[] = [
   { ma: 'mst', ten: 'Mã số thuế', nhom: 'Khách hàng', lay: ({ x }) => chuoi(x.MaSoThue) },
   { ma: 'noHienTai', ten: 'Nợ hiện tại', nhom: 'Công nợ', macDinh: true, lay: ({ no }) => no },
   { ma: 'soNgayNo', ten: 'Số ngày nợ', nhom: 'Công nợ', macDinh: true, lay: ({ tuoi }) => tuoi?.soNgay ?? null },
-  { ma: 'noTuNgay', ten: 'Nợ từ ngày', nhom: 'Công nợ', lay: ({ tuoi }) => (tuoi?.tuNgay ? (tuoi.itNhat ? 'trước ' : '') + ngayVNso(tuoi.tuNgay) : '') },
+  { ma: 'noTuNgay', ten: 'Nợ từ ngày', nhom: 'Công nợ', lay: ({ tuoi }) => (tuoi?.tuNgay ? ngayVNso(tuoi.tuNgay) : '') },
   { ma: 'noVo', ten: 'Nợ vỏ', nhom: 'Công nợ', lay: ({ noVo }) => noVo },
   { ma: 'cocVo', ten: 'Cọc vỏ đang giữ', nhom: 'Công nợ', lay: ({ cocVo }) => cocVo },
   { ma: 'tongBan', ten: 'Tổng bán', nhom: 'Bán hàng', macDinh: true, lay: ({ tb }) => tb?.tongBan ?? 0 },
@@ -134,6 +134,7 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
   const tb = useMemo(() => tongBanTheoKhach(phieu ?? []), [phieu])
   const cnMap = useMemo(() => new Map((congNo ?? []).map((c) => [c.id, c])), [congNo])
   const tuoi = useMemo(() => {
+    if (!phieuNo || !phieu || !chuyen) return new Map<string, TuoiNo>() // chưa tải đủ hoá đơn thì chưa tính (kẻo nhầm là nợ đầu kỳ)
     const gop = new Map<string, PhieuKH>()
     for (const p of [...(phieuNo ?? []), ...(phieu ?? [])] as (PhieuKH & { id: string })[]) gop.set(p.id, p)
     return tuoiNoTheoKhach(new Map((congNo ?? []).map((c) => [c.id, c.NoTien ?? 0])), [...gop.values()],
@@ -298,7 +299,7 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
               </div>
               <p className="ghi-chu hh-chu-thich">
                 Tổng bán, số lần mua, giao dịch cuối tính trên phiếu giao {tenKy} (đổi ở bộ lọc “Thời gian tính tổng bán”).
-                {coNo && ' Nợ hiện tại gồm các chuyến đã chốt. Số ngày nợ: tính từ hoá đơn ghi nợ cũ nhất chưa trả (trả nợ cũ trước).'}
+                {coNo && ' Nợ hiện tại gồm các chuyến đã chốt. Số ngày nợ: tính từ hoá đơn ghi nợ cũ nhất chưa trả (trả nợ cũ trước); nợ đầu kỳ coi như từ 01/11/2026.'}
               </p>
             </div>
           )}
