@@ -7,7 +7,8 @@ import { useNgheMot, type CoId } from '../lib/nghe'
 import { useQuyen } from '../lib/quyen'
 import { auth } from '../lib/auth'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
-import { SAI_SO_TOI_DA, coToaDo, docToaDo, doiDiaChi, linkDuongToaDo, linkXemToaDo, type ViTriKhach } from '../lib/viTri'
+import type { DiemGiao } from '../lib/donHang'
+import { SAI_SO_TOI_DA, coToaDo, docToaDo, doiDiaChi, linkDuongToaDo, linkXemToaDo, maDiemGiao, type ViTriKhach } from '../lib/viTri'
 import { layGPS, nenAnh } from '../lib/layViTri'
 
 export const useViTriKhach = (id: string | null | undefined) =>
@@ -144,4 +145,26 @@ export default function NhaKhach({ khachId, ten, diaChi, tenToi, viTri, gon }: P
 export function NutDuong({ viTri, duPhong, ten }: { viTri: ViTriKhach | null | undefined; duPhong: string | null; ten: string }) {
   const link = coToaDo(viTri) ? linkDuongToaDo(viTri) : duPhong
   return link ? <a className="nut-lienket" href={link} target="_blank" rel="noreferrer" aria-label={`Chỉ đường tới ${ten}`}>{coToaDo(viTri) ? '📍' : '🗺'} Đường</a> : null
+}
+
+/** Một điểm giao hộ của đại lý: người nhận, hàng, vị trí + ảnh nhà riêng của điểm đó. */
+function MotDiem({ khachId, x, tenToi, gon, duPhong }: { khachId: string; x: DiemGiao; tenToi: string; gon?: boolean; duPhong?: (diaChi: string) => string | null }) {
+  const ma = maDiemGiao(khachId, x)
+  const viTri = useViTriKhach(ma)
+  return (
+    <li>
+      <b>{x.Ten}</b>{gon && x.Hang && <span> — {x.Hang}</span>}
+      <small>📍 {x.DiaChi}{!gon && x.SoDienThoai && ` · 📞 ${x.SoDienThoai}`}</small>
+      <NhaKhach gon={gon} khachId={ma} ten={x.Ten} diaChi={x.DiaChi} tenToi={tenToi} viTri={viTri} />
+      {gon && (
+        <div className="cx-nut">
+          {x.SoDienThoai && <a className="nut-lienket" href={`tel:${x.SoDienThoai}`} aria-label={`Gọi ${x.Ten}`}>📞 Gọi</a>}
+          <NutDuong viTri={viTri} duPhong={duPhong?.(x.DiaChi) ?? null} ten={x.Ten} />
+        </div>
+      )}
+    </li>
+  )
+}
+export function DsNhaDiemGiao({ ds, ...chung }: { khachId: string; ds: DiemGiao[]; tenToi: string; gon?: boolean; duPhong?: (diaChi: string) => string | null }) {
+  return <ol className={'ds-diem-giao nk-diem' + (chung.gon ? ' gon' : '')}>{ds.map((x, i) => <MotDiem key={i + maDiemGiao(chung.khachId, x)} x={x} {...chung} />)}</ol>
 }

@@ -1,5 +1,6 @@
 // VỊ TRÍ + ẢNH NHÀ KHÁCH (22/12/2026, Vicky). Phần tính thuần để test.
 // ViTriKhach/{mã khách}: { Lat, Lng, SaiSo, Nguon, DiaChi, TaoBoi, TenNguoiTao, Luc } — Lat null = đã bỏ.
+// Điểm giao hộ của đại lý: cùng hai chỗ lưu, mã = {mã đại lý}__{băm tên + địa chỉ điểm}.
 // AnhNhaKhach/{mã khách}: { Anh (data URL jpeg) | null, TaoBoi, TenNguoiTao, Luc } — tách riêng vì nặng.
 export interface ToaDo { Lat: number; Lng: number }
 export interface ViTriKhach {
@@ -53,3 +54,18 @@ export const coToaDo = (v: Partial<ViTriKhach> | null | undefined): v is ViTriKh
 export const linkDuongToaDo = (v: { Lat: number | null; Lng: number | null }) => `https://www.google.com/maps/dir/?api=1&destination=${v.Lat},${v.Lng}`
 export const linkXemToaDo = (v: { Lat: number | null; Lng: number | null }) => `https://www.google.com/maps/search/?api=1&query=${v.Lat},${v.Lng}`
 export const doiDiaChi = (v: ViTriKhach, diaChi: string) => v.DiaChi.trim().toLowerCase() !== diaChi.trim().toLowerCase()
+
+/** Mã lưu của một điểm giao hộ: theo đại lý + tên + địa chỉ (bỏ dấu, hoa thường, dấu câu) —
+ *  đơn sau ghi lại cùng tên, địa chỉ thì tự nhận ra điểm cũ. */
+export function maDiemGiao(khachId: string, x: { Ten: string; DiaChi: string }): string {
+  const gon = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const s = `${gon(x.Ten)}|${gon(x.DiaChi)}`
+  let a = 0xdeadbeef, b = 0x41c6ce57
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    a = Math.imul(a ^ c, 2654435761)
+    b = Math.imul(b ^ c, 1597334677)
+  }
+  const h = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
+  return `${khachId}__${h(a ^ (b >>> 13))}${h(b ^ (a >>> 16))}`
+}

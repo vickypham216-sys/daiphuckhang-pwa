@@ -1411,3 +1411,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Nút Đường: có tọa độ → dẫn đúng điểm; chưa có → theo địa chỉ chữ như cũ. Không dùng khoá Google Maps.
 - Hồ sơ khách: dán tọa độ / link dài Google Maps. Link rút gọn (maps.app.goo.gl) không đọc được — app hướng dẫn chép số.
 - Khách đổi địa chỉ sau khi lưu → nhắc. Đơn giao hộ nhiều điểm: không dùng vị trí đại lý, chưa lưu vị trí từng điểm.
+
+## 22/12/2026 — Lọc "Chưa có vị trí" + vị trí từng điểm giao hộ
+- Danh sách khách: lọc "Vị trí trên bản đồ" (Tất cả / Chưa có / Đã có), cột chọn thêm "Vị trí bản đồ" (có trong Excel). Lọc tính nhà của khách, không tính các điểm giao hộ.
+- Điểm giao hộ: mã `{mã đại lý}__{băm tên + địa chỉ}` trong cùng `ViTriKhach` / `AnhNhaKhach` (`maDiemGiao`). Cùng tên + địa chỉ (không phân biệt dấu, hoa thường) ở đơn sau thì tự nhận lại; đổi tên hoặc địa chỉ = điểm mới.
+- Thẻ tài xế: mỗi điểm có nút 📍 / 📷 / Gọi / Đường riêng; đơn giao hộ bỏ nút Đường về nhà đại lý. Hồ sơ đại lý: "Xem N điểm" (gom từ các đơn).
