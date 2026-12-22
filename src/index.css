@@ -1946,14 +1946,22 @@ button.nk-anh { flex: none; width: 120px; height: 90px; min-height: 0; padding: 
 /* Tổng quan: khách đang nợ nhiều nhất (22/12/2026) */
 .tq-no { grid-column: 1 / -1; }
 .tq-no .top-thanh span { background: #94a3b8; }
-.tq-no .top-ten small { color: var(--chu-phu); }
-@media (max-width: 700px) { .tq-no .top-muoi li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; } .tq-no .top-thanh { grid-column: 1 / -1; grid-row: 2; height: 8px; } }
 
 /* Số ngày nợ + khách quá hạn (22/12/2026) */
 .tq-han { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between; font-size: 0.875rem; }
 .tq-han label { display: flex; align-items: center; gap: 8px; margin: 0; }
 .tq-han select { width: auto; }
-.tq-no .no-ngay { display: block; overflow: hidden; text-overflow: ellipsis; }
 .tq-no .qua-han .top-ten, .tq-no .qua-han .top-so, .tq-no .qua-han .no-ngay { color: var(--loi); font-weight: 700; }
 .tq-no .qua-han .top-thanh span { background: var(--loi); }
-@media (min-width: 701px) { .tq-no .top-so { min-width: 96px; } }
+/* Cột số ngày nợ đứng sau số tiền (22/12/2026). Điện thoại: tên + số tiền, dòng dưới thanh + số ngày. */
+.tq-no .top-muoi li { grid-template-columns: minmax(0, 34%) 1fr 96px 124px; }
+.tq-no .no-ngay { color: var(--chu-phu); text-align: right; }
+.tq-no .no-ngay small { display: block; font-weight: 400; }
+@media (max-width: 700px) {
+  .tq-no .top-muoi { gap: 12px; }
+  .tq-no .top-muoi li { grid-template-columns: minmax(0, 1fr) 128px; row-gap: 3px; }
+  .tq-no .top-ten { grid-area: 1 / 1; }
+  .tq-no .top-so { grid-area: 1 / 2; }
+  .tq-no .top-thanh { grid-area: 2 / 1; height: 8px; }
+  .tq-no .no-ngay { grid-area: 2 / 2; }
+}

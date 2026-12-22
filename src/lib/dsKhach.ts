@@ -87,7 +87,7 @@ export function tinhTrangNo(t: TuoiNo | undefined, han: number): { chu: string; 
   if (!t || t.soNgay == null) return { chu: '', qua: false }
   const qua = t.soNgay > han
   const ngay = t.soNgay <= 0 ? 'nợ hôm nay' : `${t.soNgay} ngày`
-  return { chu: ngay + (qua ? ' · quá hạn' : '') + (t.dauKy ? ' · có nợ đầu kỳ' : ''), qua }
+  return { chu: ngay + (qua ? ' · quá hạn' : ''), qua }
 }
 
 /** Khoảng số "Từ … Tới …" (ô trống = không giới hạn). */
