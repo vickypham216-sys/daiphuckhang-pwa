@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { chuanSoVAT, docBanKho, doiKhoKhiSua, lapBanKho, nopTienQuay, tinhHuyBanKho, type BanKhoVao } from "./banKhoLogic"
+import { chuanSoVAT, docCanVAT, docBanKho, doiKhoKhiSua, lapBanKho, nopTienQuay, tinhHuyBanKho, type BanKhoVao } from "./banKhoLogic"
 
 const sp = { b: { Ten: "Bình", DonVi: "Bình", CoVo: true, GiaBan: 50000 }, t: { Ten: "Thùng", DonVi: "Thùng", CoVo: false, GiaBan: 90000 } }
 const o = { sp, khachId: "k", dangNoVo: 0, giaCoc: 50000, duocTangGia: false }
@@ -42,4 +42,7 @@ const c1 = tinhHuyBanKho({ ...ck, CK: { TrangThai: "ChoXacNhan" } }, false), c2 
 assert.ok(typeof c1 !== "string" && typeof c2 !== "string"); assert.equal(c1.NoTien, 0); assert.equal(c2.NoTien, -200000)
 
 assert.equal(chuanSoVAT(" 1c26tdp 00000123 "), "1C26TDP 00000123"); assert.equal(chuanSoVAT(""), ""); assert.equal(chuanSoVAT("<b>"), null); assert.equal(chuanSoVAT(5), null)
+assert.deepEqual(docCanVAT(true, " CTY A "), { CanVAT: true, TTVat: "CTY A" }); assert.deepEqual(docCanVAT(true, "  "), { CanVAT: true, TTVat: null })
+assert.deepEqual(docCanVAT(false, "CTY A"), { CanVAT: false, TTVat: null }); assert.deepEqual(docCanVAT("x", 5), { CanVAT: false, TTVat: null })
+assert.equal(docCanVAT(true, "a".repeat(400)).TTVat?.length, 300)
 console.log("banKhoLogic: OK")

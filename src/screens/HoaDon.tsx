@@ -13,7 +13,7 @@ import { dinhDangSo } from '../lib/so'
 import { TEN_TRANG_THAI_DON, diemGiaoCua, hienNgay, ngayVN, type DonHang } from '../lib/donHang'
 import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
 import {
-  TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, maHoaDon, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, trangThaiHD,
+  TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, choVAT, maHoaDon, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, trangThaiHD,
   type HoaDon as HD, type LocThanhToan, type TrangThaiHD,
 } from '../lib/hoaDon'
 import { TEN_PTTT, type PTTT } from '../lib/dsDon'
@@ -48,7 +48,7 @@ const chuoi = (v: unknown) => (v == null ? '' : String(v))
 
 const COT_HD: DinhNghiaCot<DongHD>[] = [
   { ma: 'maHD', ten: 'Mã hoá đơn', nhom: 'Hoá đơn', macDinh: true, lay: ({ ma }) => ma },
-  { ma: 'soVat', ten: 'Hoá đơn VAT', nhom: 'Xuất hoá đơn', macDinh: true, themSau: true, lay: ({ h }) => h.HDVat?.So ?? '' },
+  { ma: 'soVat', ten: 'Hoá đơn VAT', nhom: 'Xuất hoá đơn', macDinh: true, themSau: true, lay: ({ h }) => h.HDVat?.So ?? (choVAT(h) ? 'Cần xuất' : '') },
   { ma: 'thoiGian', ten: 'Thời gian', nhom: 'Hoá đơn', macDinh: true, lay: ({ h }) => `${ngayVNso(h.Ngay)} ${gio(h.GioMay)}`.trim() },
   { ma: 'maDH', ten: 'Mã đặt hàng', nhom: 'Hoá đơn', lay: ({ h, don }) => (h.DonId ? don?.MaDon ?? maDH(h.DonId) : '') },
   { ma: 'maKH', ten: 'Mã KH', nhom: 'Khách hàng', lay: ({ kh }) => chuoi(kh?.MaKH) },
@@ -71,6 +71,7 @@ const COT_HD: DinhNghiaCot<DongHD>[] = [
   { ma: 'ttCK', ten: 'Trạng thái CK', nhom: 'Tiền', lay: ({ h }) => (h.CK ? TEN_CK[h.CK.TrangThai] ?? '' : '') },
   { ma: 'daTra', ten: 'Khách đã trả', nhom: 'Tiền', macDinh: true, lay: ({ tt }) => tt.daTra },
   { ma: 'conThu', ten: 'Còn cần thu', nhom: 'Tiền', macDinh: true, lay: ({ conThu }) => conThu },
+  { ma: 'ttVat', ten: 'Thông tin xuất VAT', nhom: 'Xuất hoá đơn', lay: ({ h, kh }) => [h.TTVat, kh ? tomTatXuatHD(kh as XuatHD) : null].filter(Boolean).join(' | ') },
   { ma: 'ngayVat', ten: 'Ngày HĐ VAT', nhom: 'Xuất hoá đơn', lay: ({ h }) => (h.HDVat ? ngayVNso(h.HDVat.Ngay) : '') },
   { ma: 'voThu', ten: 'Vỏ thu', nhom: 'Vỏ', lay: ({ h }) => tongVo(h, 'VoThu') },
   { ma: 'noVo', ten: 'Nợ vỏ', nhom: 'Vỏ', lay: ({ h }) => tongVo(h, 'NoVo') },
@@ -197,7 +198,11 @@ function KyNhanHD({ h, ma }: { h: CoId<HD>; ma: string }) {
 
 /** Số hoá đơn VAT (22/12/2026): kế toán xuất bên phần mềm HĐĐT rồi ghi số vào đây. */
 function KhoiVAT({ h, xuat }: { h: CoId<HD>; xuat: string | null }) {
-  const duocGhi = useQuyen().co('ketoan') && !h.KhongGiao
+  const { co } = useQuyen()
+  const duocGhi = co('ketoan') && !h.KhongGiao
+  const duocDau = !h.KhongGiao && !h.HDVat && (co('ketoan') || (h.TaiKho === true && co('xuatkho')))
+  const [suaTT, setSuaTT] = useState(false)
+  const [tt, setTT] = useState('')
   const [sua, setSua] = useState(false)
   const [so, setSo] = useState('')
   const [ngay, setNgay] = useState(ngayVN())
@@ -209,11 +214,26 @@ function KhoiVAT({ h, xuat }: { h: CoId<HD>; xuat: string | null }) {
     try { await goi('ghiHoaDonVAT', { PhieuId: h.id, So: soMoi, Ngay: ngay }); setSua(false) } catch (e) { setLoi(loiMayChu(e)) }
     setBan(false)
   }
+  async function dau(can: boolean, ttMoi: string | null) {
+    setLoi(null); setBan(true)
+    try { await goi('danhDauVAT', { PhieuId: h.id, CanVAT: can, TTVat: ttMoi }); setSuaTT(false) } catch (e) { setLoi(loiMayChu(e)) }
+    setBan(false)
+  }
   return (
     <div className="hd-khoi">
       <h3>Hoá đơn VAT</h3>
-      <p className={h.HDVat ? '' : 'ghi-chu'}>{h.HDVat ? <><b>{h.HDVat.So}</b> · {hienNgay(h.HDVat.Ngay)}{h.HDVat.TenNguoi ? ` · ${h.HDVat.TenNguoi} ghi` : ''}</> : 'Chưa xuất.'}</p>
-      {xuat && <p className="ghi-chu">Thông tin xuất: {xuat}</p>}
+      <p className={h.HDVat ? '' : 'ghi-chu'}>{h.HDVat ? <><b>{h.HDVat.So}</b> · {hienNgay(h.HDVat.Ngay)}{h.HDVat.TenNguoi ? ` · ${h.HDVat.TenNguoi} ghi` : ''}</> : choVAT(h) ? <b className="so-am">Khách cần VAT — chưa xuất.</b> : 'Chưa xuất.'}</p>
+      {xuat && <p className="ghi-chu">Thông tin xuất (hồ sơ khách): {xuat}</p>}
+      {h.TTVat && !suaTT && <p>Thông tin khách đưa: {h.TTVat}</p>}
+      {duocDau && <label className="o-tick"><input type="checkbox" checked={h.CanVAT === true} disabled={ban} onChange={(e) => {
+        if (!e.target.checked && h.TTVat && !confirm('Bỏ dấu cần VAT? Thông tin xuất đã ghi cũng bị xoá.')) return
+        dau(e.target.checked, null)
+      }} />Khách cần lấy hoá đơn VAT</label>}
+      {duocDau && h.CanVAT && !suaTT && <button className="nut-vien dh-nho" onClick={() => { setTT(h.TTVat ?? ''); setSuaTT(true) }}>{h.TTVat ? 'Sửa thông tin xuất' : '+ Thông tin xuất VAT'}</button>}
+      {duocDau && h.CanVAT && suaTT && <div className="form-dm">
+        <label>Thông tin xuất VAT<textarea rows={2} maxLength={300} value={tt} onChange={(e) => setTT(e.target.value)} placeholder="Tên công ty, mã số thuế, địa chỉ, email" /></label>
+        <div className="hang-nut"><button disabled={ban} onClick={() => dau(true, tt)}>Lưu thông tin</button><button className="nut-vien" disabled={ban} onClick={() => setSuaTT(false)}>Thôi</button></div>
+      </div>}
       {duocGhi && !sua && <div className="hang-nut">
         <button className="nut-vien dh-nho" onClick={() => { setSo(h.HDVat?.So ?? ''); setNgay(h.HDVat?.Ngay ?? ngayVN()); setSua(true) }}>{h.HDVat ? 'Sửa số VAT' : '+ Ghi số VAT'}</button>
         {h.HDVat && <button className="nut-vien dh-nho" disabled={ban} onClick={() => luu('')}>Xoá</button>}
@@ -364,7 +384,7 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?:
 export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }: { uid: string; tenToi: string; chiTaiKho?: boolean; moTao?: boolean }) {
   const duocBan = useQuyen().co('xuatkho')
   const [tao, setTao] = useState(moTao && duocBan)
-  const [locVat, setLocVat] = useState<'' | 'co' | 'chua'>('')
+  const [locVat, setLocVat] = useState<'' | 'can' | 'co' | 'chua'>('')
   const [ma, setMa] = useState<MaKy | 'tuy'>('thangnay')
   const [tuyChon, setTuyChon] = useState(() => kyBaoCao('7ngay'))
   const [ttChon, setTtChon] = useState<TrangThaiHD[]>(TT_HD)
@@ -452,7 +472,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
   const quaLocKhac = tatCa.filter(
     (x) =>
       khopThanhToan(x.h, x.conThu, locTT) &&
-      (!locVat || (locVat === 'co' ? !!x.h.HDVat : !x.h.HDVat && !x.h.KhongGiao)) &&
+      (!locVat || (locVat === 'can' ? choVAT(x.h) : locVat === 'co' ? !!x.h.HDVat : !x.h.HDVat && !x.h.KhongGiao)) &&
       (!xe || x.h.BienSo === xe) &&
       (!nguoiGiao || x.h.TenNguoiTao === nguoiGiao) &&
       (!nguoiLen || x.don?.TenNguoiTao === nguoiLen) &&
@@ -486,6 +506,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
   const soLocPhu = [locTT, locVat, xe, nguoiGiao, nguoiLen, khuVuc].filter(Boolean).length + (ttChon.length !== TT_HD.length ? 1 : 0)
   const dangMo = mo ? tatCa.find((x) => x.h.id === mo) : undefined
   const [tinHD, setTinHD] = useState<string | null>(null)
+  const soChoVat = tatCa.filter((x) => choVAT(x.h)).length
   const tongHang = hien.reduce((t, x) => t + x.s.tienHang, 0)
   const tongDaTra = hien.reduce((t, x) => t + x.tt.daTra, 0)
   const tongConThu = hien.reduce((t, x) => t + x.conThu, 0)
@@ -539,7 +560,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
             <label className="dh-loc-o">
               <span>Hoá đơn VAT</span>
               <select value={locVat} onChange={(e) => setLocVat(e.target.value as typeof locVat)}>
-                <option value="">Tất cả</option><option value="co">Đã xuất VAT</option><option value="chua">Chưa xuất VAT</option>
+                <option value="">Tất cả</option><option value="can">Khách cần, chưa xuất</option><option value="co">Đã xuất VAT</option><option value="chua">Chưa xuất VAT</option>
               </select>
             </label>
             {chon1('Xe giao', xe, setXe, dsXe)}
@@ -585,6 +606,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
               <span>
                 <b>{hien.length}</b> hoá đơn · {ky.tu === ky.den ? hienNgay(ky.tu) : `${hienNgay(ky.tu)} – ${hienNgay(ky.den)}`} · tiền hàng <b>{dinhDangSo(tongHang)}đ</b> · đã trả {dinhDangSo(tongDaTra)}đ · còn cần thu <b className={tongConThu > 0 ? 'so-am' : ''}>{dinhDangSo(tongConThu)}đ</b>
               </span>
+              {(soChoVat > 0 || locVat === 'can') && <button type="button" className={'chip' + (locVat === 'can' ? ' dang-chon' : '')} aria-pressed={locVat === 'can'} onClick={() => setLocVat(locVat === 'can' ? '' : 'can')}>🧾 {soChoVat} cần xuất VAT</button>}
             </div>
             {loi && <p className="loi">{loi}</p>}
             {!ds && !loi && <p>Đang tải…</p>}
@@ -607,7 +629,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
                         <small>{[x.ma, hienNgay(x.h.Ngay), ...phuThe(x)].join(' · ')}</small>
                         <span className={'nhan-tt ' + NHAN_TT[x.trangThai]}>{TEN_TT_HD[x.trangThai]}</span>
                       </span>
-                      {x.h.HDVat && cot.some((c) => c.ma === 'soVat') && <small className="hd-vat">🧾 VAT {x.h.HDVat.So}</small>}
+                      {cot.some((c) => c.ma === 'soVat') && (x.h.HDVat ? <small className="hd-vat">🧾 VAT {x.h.HDVat.So}</small> : choVAT(x.h) && <small className="hd-vat cho">🧾 Cần xuất VAT</small>)}
                     </span>
                   </button>
                 </li>

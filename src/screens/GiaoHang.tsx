@@ -34,6 +34,7 @@ import {
   type VoGiao,
 } from '../../functions/src/giaoLogic'
 import { TEN_VO, VO, soCoVo, tongVo, type TheoSp } from '../../functions/src/vo'
+import { tomTatXuatHD, type XuatHD } from '../lib/xuatHD'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 
 const so = (s: string | undefined) => {
@@ -66,6 +67,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
   const taiCho = !don
   const [idPhieu] = useState(() => doc(collection(db, 'PhieuGiao')).id)
   const [timSp, setTimSp] = useState('')
+  const [canVAT, setCanVAT] = useState(false)
+  const [ttVat, setTtVat] = useState('')
   const spTheoId = useMemo(() => new Map(sanPham.map((s) => [s.id, s])), [sanPham])
 
   // ── Khách (đơn tại chỗ) ────────────────────────────────────────────
@@ -142,6 +145,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     can < 0 ? (traLai === 'no' ? { TienMat: 0, ChuyenKhoan: 0, GhiNo: can } : { TienMat: can, ChuyenKhoan: 0, GhiNo: 0 })
     : { TienMat: hinhThuc === 'tm' ? daTra : 0, ChuyenKhoan: hinhThuc === 'ck' ? daTra : 0, GhiNo: can - daTra }
   const tenKhach = don?.TenKhach ?? kh?.Ten ?? ''
+  const khVat = kh?.id ? khach.find((k) => k.id === kh.id) : undefined
+  const hoSoVat = khVat ? tomTatXuatHD(khVat as XuatHD) : null
   const noiDungCK = noiDungChuyenKhoan(tenKhach, (don?.id ?? (banKho ? idPhieu : 'TC')).slice(0, 6))
 
   // ── Ký nhận (15/12/2026) ───────────────────────────────────────────
@@ -198,7 +203,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
         const kq = await goi<{ id: string; MaHD: string }>('banTaiKho', {
           PhieuId: idPhieu, KhachHangId: kh?.id ?? null, TenKhach: tenKhach, VoThu: voThuSo, KhachNoVo: khachNoVo, TT, ChoAm: choAm,
           Dong: dong.map((d) => ({ SanPhamId: d.SanPhamId, SoLuong: d.SoLuong, DonGia: d.DonGia })),
-          LyDoGiamGia: lyDoGiam, GhiChu: ghiChuGiao, ChuKy: chuKy, NoiDungCK: noiDungCK,
+          LyDoGiamGia: lyDoGiam, GhiChu: ghiChuGiao, CanVAT: canVAT, TTVat: ttVat, ChuKy: chuKy, NoiDungCK: noiDungCK,
         })
         xong(`Đã ra hoá đơn ${kq.MaHD} cho ${tenKhach}.`)
         banKho(kq.id, kq.MaHD)
@@ -250,7 +255,7 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
       {/* Ghi chú giao hàng để LÊN ĐẦU form (17/12/2026) — trước đây nằm cuối, tài xế không thấy. */}
       <label className="ghi-chu-giao">📝 {banKho ? 'Ghi chú' : 'Ghi chú giao hàng'}
         <textarea rows={1} maxLength={300} value={ghiChuGiao} onChange={(e) => setGhiChuGiao(e.target.value)}
-          placeholder={banKho ? 'VD: khách lấy hoá đơn VAT…' : 'VD: gửi bảo vệ, cổng sau…'} />
+          placeholder={banKho ? 'VD: khách quay lại lấy hàng chiều…' : 'VD: gửi bảo vệ, cổng sau…'} />
       </label>
 
 
@@ -390,6 +395,18 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
           )}
           {TT.ChuyenKhoan > 0 && <MaQR tk={tk} soTien={TT.ChuyenKhoan} noiDung={noiDungCK} />}
           {TT.ChuyenKhoan > 0 && <p className="ghi-chu">Kế toán sẽ đối chiếu sao kê và xác nhận khoản chuyển này.</p>}
+          </>}
+        </div>
+      )}
+
+      {banKho && (
+        <div className="khoi-vat">
+          <label className="o-tick"><input type="checkbox" checked={canVAT} onChange={(e) => setCanVAT(e.target.checked)} />Khách cần lấy hoá đơn VAT</label>
+          {canVAT && <>
+            {hoSoVat && <p className="ghi-chu">Theo hồ sơ khách: {hoSoVat}</p>}
+            <label>{hoSoVat ? 'Thông tin khác hồ sơ (nếu có)' : 'Thông tin xuất VAT'}
+              <textarea rows={2} maxLength={300} value={ttVat} onChange={(e) => setTtVat(e.target.value)} placeholder="Tên công ty, mã số thuế, địa chỉ, email" /></label>
+            {!hoSoVat && !ttVat.trim() && <p className="canh-bao">Chưa có thông tin xuất VAT — nên hỏi khách ngay, kẻo kế toán phải gọi lại.</p>}
           </>}
         </div>
       )}

@@ -1381,3 +1381,4 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Nhập – xuất – tồn có dòng "Bán tại kho" (`bienDongTu`, tham số `banKho`).
 - Thủ kho không có quyền `ketoan` thì màn Hóa đơn chỉ hiện hoá đơn bán tại kho.
 - **Hoá đơn VAT**: `PhieuGiao.HDVat {So, Ngay, Boi, TenNguoi, Luc}` do callable `ghiHoaDonVAT` ghi (quyền `ketoan`, có nhật ký). App chỉ ghi lại số, KHÔNG phát hành HĐĐT. Cột `soVat` dùng `themSau: true` → người đã tự chọn cột vẫn được bật một lần.
+- **Khách cần VAT** (22/12/2026): ô tích trong form bán tại kho + thông tin xuất gõ tay → `PhieuGiao.CanVAT`, `TTVat` (≤300 ký tự). Tích / bỏ sau khi bán: callable `danhDauVAT` (quyền `ketoan`; hoặc `xuatkho` nếu là hoá đơn bán tại kho), có nhật ký, khoá khi đã có `HDVat`. `choVAT(h)` = cần mà chưa xuất → chip "N cần xuất VAT" và bộ lọc ở màn Hóa đơn. Form giao của tài xế chưa có ô này; kế toán tích trong chi tiết hoá đơn.
