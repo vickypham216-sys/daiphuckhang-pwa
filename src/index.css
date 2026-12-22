@@ -1965,3 +1965,14 @@ button.nk-anh { flex: none; width: 120px; height: 90px; min-height: 0; padding: 
   .tq-no .top-thanh { grid-area: 2 / 1; height: 8px; }
   .tq-no .no-ngay { grid-area: 2 / 2; }
 }
+
+/* Dấu "Đã sửa" + lịch sử sửa đơn / hoá đơn (22/12/2026) */
+.nhan-sua { display: inline-block; padding: 1px 6px; border-radius: 6px; background: #fef0c7; color: #7a2e0e; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+td > .nhan-sua { display: table; margin-top: 2px; }
+.ls-don { margin: 8px 0; font-size: 0.9rem; font-weight: 400; }
+.ls-don.da-sua { padding: 8px 12px; border-left: 3px solid #f79009; border-radius: 0 6px 6px 0; background: #fffaeb; color: #4e2a04; }
+.ls-don p { margin: 0; }
+.ls-don ul { margin: 2px 0 0; padding-left: 18px; }
+.ls-don .nut-lien, .ls-don .nut-lien:hover { min-height: 36px; padding: 0; }
+.ls-ds { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
+.ls-ds > li { padding-top: 8px; border-top: 1px solid var(--vien); overflow-wrap: anywhere; }

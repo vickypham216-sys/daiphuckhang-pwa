@@ -14,6 +14,7 @@ import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from
 import type { BanGhi } from './DanhMuc'
 import { gomDiemGiao } from '../lib/viTri'
 import NhaKhach, { DsNhaDiemGiao, useViTriKhach } from '../components/NhaKhach'
+import LichSuDon, { NhanDaSua } from '../components/LichSuDon'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import type { HoaDon } from '../lib/hoaDon'
 import { useQuyen } from '../lib/quyen'
@@ -151,7 +152,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
               <tbody>
                 {dsDon.map((d) => (
                   <tr key={d.id} className={d.TrangThai === 'Huy' ? 'hh-ngung' : ''}>
-                    <td>{d.MaDon ?? '—'}</td>
+                    <td>{d.MaDon ?? '—'}<NhanDaSua d={d} /></td>
                     <td>{hienNgay(d.NgayGiao)}</td>
                     <td>{d.Dong.map((x) => `${x.Ten} × ${x.SoLuong}`).join(', ')}</td>
                     <td className="so">{dinhDangSo(tongTien(d.Dong))}</td>
@@ -173,7 +174,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
               <tbody>
                 {dsHd.map(({ h, s, tt, ma, trangThai }) => (
                   <tr key={h.id}>
-                    <td><button type="button" className="nut-chu ctk-ma" onClick={() => setXem('b' + h.id)}>{ma}</button></td>
+                    <td><button type="button" className="nut-chu ctk-ma" onClick={() => setXem('b' + h.id)}>{ma}</button><NhanDaSua d={h} /></td>
                     <td>{hienNgay(h.Ngay)}</td>
                     <td>{h.Dong.filter((d) => d.SoLuong > 0).map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ') || '—'}</td>
                     <td className="so">{dinhDangSo(s.tienHang)}</td>
@@ -385,6 +386,7 @@ function HopChungTu({ k, kh, dsHd, pb, dsPhieu, doi }: {
                 )}
                 <dl className="ct-tien"><dt><b>Còn nợ</b></dt><dd className={r.conNo > 0 ? 'so-am' : ''}><b>{dinhDangSo(r.conNo)}</b></dd><dt>Tình trạng</dt><dd><span className={'ctk-tt-hd tt-' + r.tinhTrang}>{TEN_TINH_TRANG[r.tinhTrang]}</span></dd></dl>
               </>}
+              <LichSuDon loai="PhieuGiao" id={h.id} d={h} />
               {h.GhiChuGiao && <p className="ghi-chu-don">🚚 {h.GhiChuGiao}</p>}
               {duocDat && <div className="hang-nut"><button onClick={() => moDonChep(donTuHoaDon(h as unknown as HoaDon, x.ma, kh))}>Sao chép thành đơn mới</button></div>}
               {!h.KhongGiao && <div className="hang-nut"><NutAnhHoaDon id={h.id} h={h as unknown as HoaDon} ma={x.ma} /></div>}

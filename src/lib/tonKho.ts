@@ -47,9 +47,9 @@ export function hangTrenXe(...a: Parameters<typeof hangTheoXe>): TheoSp {
 // ── SỐ TRÊN XE TỪ ĐÂU RA (22/12/2026, Vicky: "10 bình đó ở xe nào, đơn nào, ngày nào") ──
 type DongSL = { SanPhamId: string; SoLuong: number }
 export interface XuatXe { id: string; Ngay: string; SoChuyen: number; Dong: DongSL[]; DauChuyen?: { Hang?: TheoSp }; luc: number }
-export interface DonXe { id: string; ChuyenId?: string | null; TenKhach: string; MaDon?: string; TrangThai: string; LyDoHuy?: string | null; Dong: DongSL[]; suaLuc?: number }
+export interface DonXe { id: string; ChuyenId?: string | null; TenKhach: string; MaDon?: string; TrangThai: string; LyDoHuy?: string | null; Dong: DongSL[]; suaLuc?: number; DongBanDau?: DongSL[]; SoLanSua?: number; suaDonLuc?: number }
 export interface GiaoXe { id: string; ChuyenId: string; DonId?: string | null; TenKhach: string; KhongGiao?: boolean; Dong: DongSL[] }
-export interface DongNguon { ten: string; ma?: string; dat: number; giao: number; vi: string }
+export interface DongNguon { ten: string; ma?: string; dat: number; giao: number; vi: string; donId?: string }
 export interface ChuyenNguon { id: string; ngay: string; soChuyen: number; dau: number; xuat: number; giao: number; lech: number; ngoaiDon: number; don: DongNguon[] }
 
 const slCua = (dong: DongSL[], sp: string, bang: BangTon) => dong.reduce((n, d) => n + (idTon(bang, d.SanPhamId) === sp ? d.SoLuong : 0), 0)
@@ -84,7 +84,11 @@ export function nguonChuyen(x: XuatXe, don: DonXe[], giao: GiaoXe[], sp: string,
     else if (p.KhongGiao) vi = 'không giao được'
     else if (g < dat) vi = 'giao thiếu'
     else if (g > dat) vi = 'giao nhiều hơn đơn'
-    if (dat || g) dong.push({ ten: d.TenKhach, ma: d.MaDon, dat, giao: g, vi })
+    // Đơn sửa sau khi xe đi: kể cả khi đơn đã bỏ hẳn mặt hàng này (hàng vẫn nằm trên xe).
+    // Chỉ tính khi số của CHÍNH mặt hàng này khác lúc tạo đơn (đơn cũ không lưu bản đầu thì cứ báo).
+    const suaSau = !!d.SoLanSua && (d.suaDonLuc ?? 0) > x.luc && (!d.DongBanDau || slCua(d.DongBanDau, sp, bang) !== slCua(d.Dong, sp, bang))
+    if (suaSau) vi = [vi, 'đơn sửa sau khi xe đi'].filter(Boolean).join(', ')
+    if (dat || g || (suaSau && slCua(d.DongBanDau ?? [], sp, bang))) dong.push({ ten: d.TenKhach, ma: d.MaDon, dat, giao: g, vi, ...(d.SoLanSua ? { donId: d.id } : {}) })
   }
   const daKe = new Set(don.filter((k) => k.ChuyenId === x.id).map((k) => k.id))
   for (const p of pg) {

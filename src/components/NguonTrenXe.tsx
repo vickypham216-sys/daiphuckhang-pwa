@@ -9,6 +9,7 @@ import { dinhDangSo, docSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useQuyen } from '../lib/quyen'
+import LichSuDon, { type BiSua } from './LichSuDon'
 import { chuoiChuyen, nguonChuyen, type DonXe, type GiaoXe, type XuatXe } from '../lib/tonKho'
 import type { BangTon } from '../../functions/src/tonTheo'
 
@@ -40,7 +41,7 @@ function MotXe({ x, sp, ten, dvt, bang, xuat }: { x: XeCo; sp: string; ten: stri
   const chuoi = chuoiChuyen(xuat, sp, bang).slice(0, TOI_DA)
   const ids = chuoi.map((c) => c.id)
   const k = ids.join(',')
-  const { ds: don } = useNghe<Omit<DonXe, 'id' | 'suaLuc'> & { SuaLuc?: Timestamp }>(
+  const { ds: don } = useNghe<Omit<DonXe, 'id' | 'suaLuc' | 'suaDonLuc' | 'DongBanDau'> & BiSua & { SuaLuc?: Timestamp }>(
     () => query(collection(db, 'DonHang'), where('ChuyenId', 'in', ids.length ? ids : ['-'])), [k])
   const { ds: giao } = useNghe<Omit<GiaoXe, 'id'>>(
     () => query(collection(db, 'PhieuGiao'), where('ChuyenId', 'in', ids.length ? ids : ['-'])), [k])
@@ -49,7 +50,7 @@ function MotXe({ x, sp, ten, dvt, bang, xuat }: { x: XeCo; sp: string; ten: stri
   const [loi, setLoi] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
 
-  const cac = don && giao ? chuoi.map((c) => nguonChuyen(c, don.map((d) => ({ ...d, suaLuc: d.SuaLuc?.toMillis() })), giao, sp, bang)) : null
+  const cac = don && giao ? chuoi.map((c) => nguonChuyen(c, don.map((d) => ({ ...d, suaLuc: d.SuaLuc?.toMillis(), suaDonLuc: (d.SuaDonLuc as Timestamp | undefined)?.toMillis() })), giao, sp, bang)) : null
   // Chuyến đang chạy luôn hiện; chuyến cũ chỉ hiện khi làm lệch số trên xe.
   const hien = (cac ?? []).filter((c) => c.lech !== 0 || c.id === x.chay?.id)
   const khac = cac ? x.con - cac.reduce((n, c) => n + c.lech, 0) : 0
@@ -87,11 +88,12 @@ function MotXe({ x, sp, ten, dvt, bang, xuat }: { x: XeCo; sp: string; ten: stri
           <p><b>{hienNgay(c.ngay)} · chuyến {c.soChuyen}</b>: lên xe {so(c.xuat)}, đã giao {so(c.giao)} → <b className={c.lech < 0 ? 'chu-loi' : ''}>{dau(c.lech)}</b></p>
           <ul>
             {c.don.map((d, i) => (
-              <li key={i} className={d.dat !== d.giao ? 'lech' : ''}>{d.ten}{d.ma ? ` (${d.ma})` : ''}: đặt {so(d.dat)}, giao {so(d.giao)}{d.vi && ` · ${d.vi}`}</li>
+              <li key={i} className={d.dat !== d.giao ? 'lech' : ''}>{d.ten}{d.ma ? ` (${d.ma})` : ''}: đặt {so(d.dat)}, giao {so(d.giao)}{d.vi && ` · ${d.vi}`}
+                {d.donId && <LichSuDon loai="DonHang" id={d.donId} d={don!.find((k) => k.id === d.donId)!} />}</li>
             ))}
             {c.ngoaiDon !== 0 && <li className="lech">{c.ngoaiDon < 0
               ? `Đơn hiện nhiều hơn số lên xe ${so(-c.ngoaiDon)}: đơn được sửa tăng sau khi xe đi.`
-              : `Lên xe nhiều hơn đơn ${so(c.ngoaiDon)}: đơn được sửa giảm / chuyển xe khác sau khi xe đi, hoặc kho xuất dư.`}</li>}
+              : `Lên xe nhiều hơn đơn ${so(c.ngoaiDon)}: ${c.don.some((d) => d.vi.includes('đơn sửa sau khi xe đi')) ? 'xem đơn có dấu “Đã sửa” ở trên.' : 'đơn được chuyển xe khác sau khi xe đi, hoặc kho xuất dư.'}`}</li>}
           </ul>
         </div>
       ))}
