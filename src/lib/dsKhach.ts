@@ -36,9 +36,12 @@ export interface TuoiNo {
   tuNgay: string | null
   /** Số ngày từ hôm đó tới hôm nay (0 = nợ từ hôm nay). */
   soNgay: number | null
-  /** true = các hoá đơn đọc được chưa đủ số nợ (còn nợ đầu kỳ / cũ hơn) → "từ ít nhất". */
-  itNhat: boolean
+  /** true = còn nợ đầu kỳ chưa trả (các hoá đơn trong app chưa đủ số nợ). */
+  dauKy: boolean
 }
+
+/** Nợ đầu kỳ nhập từ sổ cũ không có ngày hoá đơn → coi như nợ từ ngày này (Vicky, 22/12/2026). */
+export const NGAY_NO_DAU_KY = '2026-11-01'
 
 /**
  * Tuổi nợ từng khách. `phieuNo` = phiếu có ghi nợ (mọi thời gian), `chuaChot` =
@@ -69,8 +72,10 @@ export function tuoiNoTheoKhach(
       tuNgay = p.Ngay
       if (cong >= no) break
     }
+    const dauKy = cong < no
+    if (dauKy && (!tuNgay || tuNgay > NGAY_NO_DAU_KY)) tuNgay = NGAY_NO_DAU_KY
     // soNgay tính cả hai đầu → trừ 1 (nợ hôm nay = 0 ngày).
-    kq.set(id, { tuNgay, soNgay: tuNgay ? soNgay(tuNgay, homNay) - 1 : null, itNhat: cong < no })
+    kq.set(id, { tuNgay, soNgay: tuNgay ? soNgay(tuNgay, homNay) - 1 : null, dauKy })
   }
   return kq
 }
@@ -79,11 +84,10 @@ export function tuoiNoTheoKhach(
 export const HAN_NO_MAC_DINH = 30
 /** Chữ hiện cạnh số nợ + có quá hạn không. Quá hạn = nợ cũ nhất đã HƠN `han` ngày. */
 export function tinhTrangNo(t: TuoiNo | undefined, han: number): { chu: string; qua: boolean } {
-  // Không có hoá đơn nợ nào trong app: nợ nhập đầu kỳ, không biết ngày → không tự kết luận quá hạn.
-  if (!t || t.soNgay == null) return { chu: 'nợ đầu kỳ, chưa rõ ngày', qua: false }
+  if (!t || t.soNgay == null) return { chu: '', qua: false }
   const qua = t.soNgay > han
-  const ngay = t.itNhat ? `hơn ${t.soNgay} ngày` : t.soNgay === 0 ? 'nợ hôm nay' : `${t.soNgay} ngày`
-  return { chu: ngay + (qua ? ' · quá hạn' : t.itNhat ? ' · có nợ đầu kỳ' : ''), qua }
+  const ngay = t.soNgay <= 0 ? 'nợ hôm nay' : `${t.soNgay} ngày`
+  return { chu: ngay + (qua ? ' · quá hạn' : '') + (t.dauKy ? ' · có nợ đầu kỳ' : ''), qua }
 }
 
 /** Khoảng số "Từ … Tới …" (ô trống = không giới hạn). */
