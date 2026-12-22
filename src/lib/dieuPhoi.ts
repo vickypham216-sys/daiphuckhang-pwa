@@ -143,6 +143,6 @@ export function chuyenCuaToi<C extends { id: string; Ngay: string; SoChuyen: num
   for (const c of [...chuaXong, ...theoNgay]) m.set(c.id, c)
   const xong = (c: C) => !(CHUYEN_CHUA_XONG as string[]).includes(c.TrangThai)
   return [...m.values()]
-    .filter((c) => c.TrangThai !== 'Huy' && (c.TaiXe?.uid === uid || (c.PhuXe ?? []).some((p) => p.uid === uid)))
+    .filter((c) => c.TrangThai !== 'Huy' && !c.id.startsWith('KHO_') && (c.TaiXe?.uid === uid || (c.PhuXe ?? []).some((p) => p.uid === uid)))
     .sort((a, b) => Number(xong(a)) - Number(xong(b)) || a.Ngay.localeCompare(b.Ngay) || a.SoChuyen - b.SoChuyen)
 }

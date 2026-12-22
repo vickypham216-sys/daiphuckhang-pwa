@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react'
 import { collection, query, where } from 'firebase/firestore'
 import { useQuyen } from '../lib/quyen'
+import { laQuayKho } from '../../functions/src/banKhoLogic'
 import { db } from '../lib/firebase'
 import { useNghe } from '../lib/nghe'
 import type { BanSua } from '../lib/hoaDonSua'
@@ -122,7 +123,7 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const donHomNay = (don ?? []).filter((d) => d.NgayGiao === homNay)
   const donMai = (don ?? []).filter((d) => d.NgayGiao === mai && d.TrangThai !== 'Huy')
   const chuaGan = donHomNay.filter((d) => d.TrangThai === 'Moi')
-  const dsChuyen = (chuyen ?? []).filter((c) => c.TrangThai !== 'Huy').sort((a, b) => a.BienSo.localeCompare(b.BienSo) || a.SoChuyen - b.SoChuyen)
+  const dsChuyen = (chuyen ?? []).filter((c) => c.TrangThai !== 'Huy' && !laQuayKho(c)).sort((a, b) => a.BienSo.localeCompare(b.BienSo) || a.SoChuyen - b.SoChuyen)
   const tienChoNop = (choNop ?? []).reduce((s, c) => s + (c.NopTien?.PhaiNop ?? 0), 0)
   const ckCho = (ckGiao ?? []).reduce((s, p) => s + p.TT.ChuyenKhoan, 0) + (ckThu ?? []).reduce((s, p) => s + p.ChuyenKhoan, 0)
   const soCk = (ckGiao ?? []).length + (ckThu ?? []).length
@@ -223,7 +224,7 @@ export default function TongQuan({ di }: { di: DiToi }) {
             {hoatDong.map(({ p, g }) => (
               <li key={p.id}>
                 <span className="tq-hd-cham" aria-hidden="true" />
-                <p><b>{p.TenNguoiTao ?? 'Tài xế'}</b> vừa {p.TaiCho ? 'bán tại chỗ' : 'giao'} cho <b>{p.TenKhach ?? 'khách lẻ'}</b> với giá trị <b>{dinhDangSo(p.Dong.reduce((x, d) => x + d.SoLuong * d.DonGia, 0))}</b>
+                <p><b>{p.TenNguoiTao ?? 'Tài xế'}</b> vừa {p.TaiKho ? 'bán tại kho' : p.TaiCho ? 'bán tại chỗ' : 'giao'} cho <b>{p.TenKhach ?? 'khách lẻ'}</b> với giá trị <b>{dinhDangSo(p.Dong.reduce((x, d) => x + d.SoLuong * d.DonGia, 0))}</b>
                   <small>{[luc(g, bayGio) || (p.Ngay === homNay ? 'hôm nay' : hienNgay(p.Ngay)), p.BienSo].filter(Boolean).join(' · ')}</small></p>
               </li>
             ))}

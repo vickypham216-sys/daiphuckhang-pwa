@@ -1372,3 +1372,12 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Số phải thu, cách trả, lỗi và nút Lưu dính đáy màn hình. Huỷ khi đã nhập thì hỏi lại. Vỏ có nút − / +.
 - Danh sách: khách chưa giao ở trên (giữ số thứ tự chuyến), khách đã ghi gom vào mục gập. Có nút Gọi, Đường (Google Maps, chỉ gửi địa chỉ), hàng mỗi món một dòng, tiền hàng của đơn.
 - Đầu thẻ chuyến: thanh tiến độ, "Tiền mặt đang giữ". Chọn ngày xem chuyến cũ chuyển xuống cuối trang.
+
+## 22/12/2026 — Bán tại kho + số hoá đơn VAT
+- **Bán tại kho**: menu Đơn hàng → Bán tại kho, hoặc Hóa đơn → "+ Tạo hoá đơn" (quyền `xuatkho`). Dùng lại `FormGiao` với `banKho`; ghi bằng callable `banTaiKho` (logic `functions/src/banKhoLogic.ts`), cần mạng. App tự sinh mã phiếu nên gửi lại không ra hoá đơn thứ hai.
+- Là `PhieuGiao` có `TaiKho: true, TaiCho: true, DonId: null, MaHD`. Số HD lấy chung bộ đếm `BoDem/DonHang`. Trừ `TonKho`, cộng vỏ, ghi `CongNoKhach` ngay trong một giao dịch. Sổ kho không đủ: hỏi lại, đồng ý thì tồn âm. Khách lẻ không nợ tiền / nợ vỏ.
+- **Quầy kho** = `Chuyen/KHO_{ngày}_{uid}_{số}` (XeId `KHO`, HoanThanh, ToXeUids rỗng): gom tiền mặt người bán cầm → kế toán nhận ở "Nhận tiền tài xế". Đã nộp mà bán tiếp thì mở số kế. Màn nào liệt kê chuyến theo ngày phải lọc `laQuayKho`.
+- Sửa: kho luôn theo số trên hoá đơn (thêm → trừ kho). Huỷ: hàng về kho, trả vỏ, đảo nợ; tiền mặt chưa nộp → trả khách, đã nộp → trừ nợ (khách lẻ: chặn).
+- Nhập – xuất – tồn có dòng "Bán tại kho" (`bienDongTu`, tham số `banKho`).
+- Thủ kho không có quyền `ketoan` thì màn Hóa đơn chỉ hiện hoá đơn bán tại kho.
+- **Hoá đơn VAT**: `PhieuGiao.HDVat {So, Ngay, Boi, TenNguoi, Luc}` do callable `ghiHoaDonVAT` ghi (quyền `ketoan`, có nhật ký). App chỉ ghi lại số, KHÔNG phát hành HĐĐT. Cột `soVat` dùng `themSau: true` → người đã tự chọn cột vẫn được bật một lần.

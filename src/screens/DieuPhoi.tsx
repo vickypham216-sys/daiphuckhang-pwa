@@ -12,6 +12,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore'
+import { laQuayKho } from '../../functions/src/banKhoLogic'
 import { db } from '../lib/firebase'
 import { ganDonVaoChuyen } from '../lib/ganDon'
 import { goi } from '../lib/goiMayChu'
@@ -280,7 +281,7 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     .map((n) => ({ ...n, uid: n.id }))
     .sort((a, b) => a.HoTen.localeCompare(b.HoTen, 'vi'))
   const chuyen = (chuyenRaw ?? [])
-    .filter((c) => c.TrangThai !== 'Huy')
+    .filter((c) => c.TrangThai !== 'Huy' && !laQuayKho(c))
     .sort((a, b) => a.BienSo.localeCompare(b.BienSo) || a.SoChuyen - b.SoChuyen)
   const donTheoId = useMemo(() => new Map((donRaw ?? []).map((d) => [d.id, d])), [donRaw])
   const donCho = (donRaw ?? [])
