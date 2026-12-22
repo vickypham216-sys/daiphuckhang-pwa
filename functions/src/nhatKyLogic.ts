@@ -42,6 +42,8 @@ export const TEN_BO_SUU_TAP: Record<string, string> = {
   ThuNCC: "NCC trả lại tiền",
   CongNoKhach: "Công nợ khách",
   VaiTro: "Quyền theo vai trò",
+  ViTriKhach: "Vị trí khách",
+  AnhNhaKhach: "Ảnh nhà khách",
 }
 
 export const NHAN_TRUONG: Record<string, string> = {

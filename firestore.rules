@@ -220,6 +220,47 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ── VỊ TRÍ + ẢNH NHÀ KHÁCH (22/12/2026) — id = mã khách. Nhân viên (tài xế)
+    // lưu LẦN ĐẦU hoặc khi văn phòng đã bỏ; đổi cái đang có: quyền suakhach /
+    // xuatkho, kèm nhật ký.
+    function nguoiLuuDung(d) {
+      return d.TaoBoi == request.auth.uid && d.TenNguoiTao is string && d.TenNguoiTao.size() <= 120 && d.Luc == request.time;
+    }
+    function viTriHopLe(d) {
+      return d.keys().hasOnly(['Lat', 'Lng', 'SaiSo', 'Nguon', 'DiaChi', 'TaoBoi', 'TenNguoiTao', 'Luc', 'NhatKyId'])
+        && nguoiLuuDung(d) && d.Nguon in ['gps', 'tay'] && d.DiaChi is string && d.DiaChi.size() <= 300
+        && d.Lat is number && d.Lat >= 8 && d.Lat <= 24 && d.Lng is number && d.Lng >= 102 && d.Lng <= 118
+        && (d.SaiSo == null || (d.SaiSo is number && d.SaiSo >= 0 && d.SaiSo <= 100));
+    }
+    function viTriBo(d) {
+      return d.keys().hasOnly(['Lat', 'Lng', 'SaiSo', 'Nguon', 'DiaChi', 'TaoBoi', 'TenNguoiTao', 'Luc', 'NhatKyId'])
+        && nguoiLuuDung(d) && d.Lat == null && d.Lng == null;
+    }
+    match /ViTriKhach/{id} {
+      allow read: if laNhanVien();
+      allow create: if laNhanVien() && viTriHopLe(request.resource.data)
+        && exists(/databases/$(database)/documents/KhachHang/$(id));
+      allow update: if (laNhanVien() && resource.data.Lat == null && viTriHopLe(request.resource.data))
+        || (coMotQuyen(['suakhach', 'xuatkho']) && coNhatKy('ViTriKhach', id)
+            && (viTriHopLe(request.resource.data) || viTriBo(request.resource.data)));
+      allow delete: if false;
+    }
+    function anhNhaHopLe(d) {
+      return d.keys().hasOnly(['Anh', 'TaoBoi', 'TenNguoiTao', 'Luc', 'NhatKyId']) && nguoiLuuDung(d)
+        && d.Anh is string && d.Anh.size() <= 200000 && d.Anh.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+    }
+    match /AnhNhaKhach/{id} {
+      allow read: if laNhanVien();
+      allow create: if laNhanVien() && anhNhaHopLe(request.resource.data)
+        && exists(/databases/$(database)/documents/KhachHang/$(id));
+      allow update: if (laNhanVien() && resource.data.Anh == null && anhNhaHopLe(request.resource.data))
+        || (coMotQuyen(['suakhach', 'xuatkho']) && coNhatKy('AnhNhaKhach', id)
+            && (anhNhaHopLe(request.resource.data)
+                || (request.resource.data.keys().hasOnly(['Anh', 'TaoBoi', 'TenNguoiTao', 'Luc', 'NhatKyId'])
+                    && nguoiLuuDung(request.resource.data) && request.resource.data.Anh == null)));
+      allow delete: if false;
+    }
+
     // ── ĐƠN HÀNG ────────────────────────────────────────────────────────
     // Sales nhận đơn; Admin, Điều phối cũng tạo/sửa được. Chỉ sửa / huỷ khi
     // đơn còn "Moi" (chưa gán xe). Gán xe (ChuyenId, DaGan) để dành cho màn

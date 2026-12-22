@@ -1909,3 +1909,21 @@ main .cx-nut a.nut-lienket { display: inline-flex; margin: 0; padding: 0 8px; al
 :root[data-giaodien] .bang-cot.theo-dong tbody.nhom-dong > tr > td { vertical-align: top; }
 :root[data-giaodien] .bang-cot.theo-dong tbody.nhom-dong > tr > td.c-khach { white-space: normal; min-width: 130px; max-width: 190px; }
 :root[data-giaodien] .bang-cot.theo-dong tbody.nhom-dong > tr > td.c-hang { white-space: normal; min-width: 170px; max-width: 230px; }
+
+/* Vị trí + ảnh nhà khách (22/12/2026) */
+.nha-khach { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.nha-khach p { margin: 0; }
+.nk-than { flex: 1 1 200px; min-width: 0; display: grid; gap: 8px; }
+.nk-than:empty { display: none; }
+.nk-than p small { display: block; color: var(--chu-phu); }
+button.nk-anh { flex: none; width: 120px; height: 90px; min-height: 0; padding: 0; border: 1px solid var(--vien); border-radius: 8px; overflow: hidden; background: var(--nhat); }
+.nk-anh img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nk-nut { display: flex; flex-wrap: wrap; gap: 8px; }
+.nk-nut > button { flex: 1 1 auto; width: auto; min-height: 44px; padding: 6px 10px; font-size: 0.9rem; white-space: nowrap; }
+.nk-dan { display: grid; gap: 8px; }
+.nk-to { display: block; width: 100%; max-height: 70dvh; object-fit: contain; border-radius: 8px; }
+.nha-khach.gon .nk-anh { width: 100%; height: 130px; }
+.nha-khach.gon .nk-than { flex-basis: 100%; }
+.nha-khach.gon .nk-nut { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.nha-khach.gon .nk-nut > button { white-space: normal; line-height: 1.2; font-size: 0.85rem; }
+.nha-khach:not(.gon) .nk-than { max-width: 480px; }
