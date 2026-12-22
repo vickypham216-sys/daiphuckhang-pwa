@@ -1416,3 +1416,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Danh sách khách: lọc "Vị trí trên bản đồ" (Tất cả / Chưa có / Đã có), cột chọn thêm "Vị trí bản đồ" (có trong Excel). Lọc tính nhà của khách, không tính các điểm giao hộ.
 - Điểm giao hộ: mã `{mã đại lý}__{băm tên + địa chỉ}` trong cùng `ViTriKhach` / `AnhNhaKhach` (`maDiemGiao`). Cùng tên + địa chỉ (không phân biệt dấu, hoa thường) ở đơn sau thì tự nhận lại; đổi tên hoặc địa chỉ = điểm mới.
 - Thẻ tài xế: mỗi điểm có nút 📍 / 📷 / Gọi / Đường riêng; đơn giao hộ bỏ nút Đường về nhà đại lý. Hồ sơ đại lý: "Xem N điểm" (gom từ các đơn).
+
+## 22/12/2026 — Chọn điểm giao hộ cũ khi lên đơn
+- Bật "Giao hộ nhiều điểm" trong form đơn → khối "Điểm đã giao trước đây" (`ChonDiemCu.tsx`): gom từ mọi đơn chưa huỷ của đại lý (`gomDiemGiao`), điểm gần đây trước, hiện 8, còn lại gõ tìm. Bấm = điền tên, SĐT, địa chỉ; ô "Hàng giao điểm này" để trống cho người lên đơn ghi.
+- Đơn lưu tạm (nháp) nay giữ cả các điểm giao hộ đang nhập.
+
+## 22/12/2026 — Tổng quan: Top 10 khách đang nợ nhiều nhất
+- `TopNoKhach.tsx`, người có quyền Báo cáo thấy. Nợ tiền hiện tại (`CongNoKhach.NoTien`), không theo kỳ chọn; kèm tổng nợ, số khách nợ, tỉ trọng của 10 khách (cộng trên máy chủ). "Xem tất cả" → Công nợ khách (hoặc báo cáo khách nếu không có quyền kế toán).

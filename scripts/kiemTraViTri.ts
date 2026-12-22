@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { coToaDo, docToaDo, doiDiaChi, linkDuongToaDo, maDiemGiao, type ViTriKhach } from '../src/lib/viTri'
+import { coToaDo, docToaDo, doiDiaChi, gomDiemGiao, linkDuongToaDo, maDiemGiao, type ViTriKhach } from '../src/lib/viTri'
 
 const d = { Lat: 10.9412, Lng: 107.2431 }
 for (const s of [
@@ -23,4 +23,12 @@ assert.equal(m1, maDiemGiao('k6', { Ten: 'QUÁN CÀ PHÊ MAI ', DiaChi: 'số 5 
 assert.notEqual(m1, maDiemGiao('k7', { Ten: 'Quán cà phê Mai', DiaChi: 'Số 5, Bắc Sơn' }))
 assert.notEqual(m1, maDiemGiao('k6', { Ten: 'Quán cà phê Mai', DiaChi: 'Số 6, Bắc Sơn' }))
 assert.equal(new Set(Array.from({ length: 20000 }, (_, i) => maDiemGiao('k', { Ten: 'Khách ' + i, DiaChi: 'Ấp ' + (i % 50) }))).size, 20000)
+const p = (Ten: string, DiaChi: string, SoDienThoai: string | null = null) => ({ Ten, DiaChi, SoDienThoai, Hang: '3 bình' })
+const g = gomDiemGiao('k6', [
+  { NgayGiao: '2026-12-01', TrangThai: 'DaGiao', DiemGiao: [p('quan mai', 'so 5 Bắc Sơn', '0901'), p('Cô Tư', 'Ấp 3')] },
+  { NgayGiao: '2026-12-10', TrangThai: 'DaGiao', DiemGiao: [p('Quán Mai', 'Số 5, Bắc Sơn')] },
+  { NgayGiao: '2026-12-20', TrangThai: 'Huy', DiemGiao: [p('Gõ nhầm', 'x')] },
+  { NgayGiao: '2026-12-05', TrangThai: 'DaGiao', GiaoHo: p('Bản cũ', 'Ấp 1') },
+])
+assert.deepEqual(g.map((x) => [x.Ten, x.soLan, x.lanCuoi, x.SoDienThoai]), [['Quán Mai', 2, '2026-12-10', '0901'], ['Bản cũ', 1, '2026-12-05', null], ['Cô Tư', 1, '2026-12-01', null]])
 console.log('kiemTraViTri: OK')

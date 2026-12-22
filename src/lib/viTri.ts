@@ -1,3 +1,5 @@
+import { diemGiaoCua, type DiemGiao, type DonHang } from './donHang'
+
 // VỊ TRÍ + ẢNH NHÀ KHÁCH (22/12/2026, Vicky). Phần tính thuần để test.
 // ViTriKhach/{mã khách}: { Lat, Lng, SaiSo, Nguon, DiaChi, TaoBoi, TenNguoiTao, Luc } — Lat null = đã bỏ.
 // Điểm giao hộ của đại lý: cùng hai chỗ lưu, mã = {mã đại lý}__{băm tên + địa chỉ điểm}.
@@ -68,4 +70,21 @@ export function maDiemGiao(khachId: string, x: { Ten: string; DiaChi: string }):
   }
   const h = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
   return `${khachId}__${h(a ^ (b >>> 13))}${h(b ^ (a >>> 16))}`
+}
+
+export interface DiemCu extends DiemGiao { ma: string; lanCuoi: string; soLan: number }
+/** Các điểm giao hộ từng có trong đơn của một đại lý (bỏ đơn huỷ): trùng tên + địa chỉ thì gộp,
+ *  lấy cách ghi của đơn mới nhất; điểm giao gần đây đứng trước. */
+export function gomDiemGiao(khachId: string, don: Pick<DonHang, 'NgayGiao' | 'TrangThai' | 'DiemGiao' | 'GiaoHo'>[]): DiemCu[] {
+  const m = new Map<string, DiemCu>()
+  for (const d of [...don].sort((a, b) => b.NgayGiao.localeCompare(a.NgayGiao))) {
+    if (d.TrangThai === 'Huy') continue
+    for (const x of diemGiaoCua(d)) {
+      const ma = maDiemGiao(khachId, x)
+      const cu = m.get(ma)
+      if (cu) { cu.soLan++; cu.SoDienThoai ||= x.SoDienThoai }
+      else m.set(ma, { ...x, ma, lanCuoi: d.NgayGiao, soLan: 1 })
+    }
+  }
+  return [...m.values()]
 }

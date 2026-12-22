@@ -12,8 +12,7 @@ import { MA_DAU_KY, TEN_TINH_TRANG } from '../lib/phanBoNo'
 import { inPhieu, ngayCuaPT, useNoKhach, type Phieu } from '../lib/noKhach'
 import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from '../lib/xuatHD'
 import type { BanGhi } from './DanhMuc'
-import { diemGiaoCua } from '../lib/donHang'
-import { maDiemGiao } from '../lib/viTri'
+import { gomDiemGiao } from '../lib/viTri'
 import NhaKhach, { DsNhaDiemGiao, useViTriKhach } from '../components/NhaKhach'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import type { HoaDon } from '../lib/hoaDon'
@@ -37,7 +36,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
   const { don, hd, pt, cn, daChot, dsHd, dsPt, pb, so, loi } = useNoKhach(id)
   const dsDon = useMemo(() => [...(don ?? [])].sort((a, b) => b.NgayGiao.localeCompare(a.NgayGiao) || (b.MaDon ?? '').localeCompare(a.MaDon ?? '')), [don])
   // Các điểm giao hộ từng có trong đơn của đại lý (đơn mới trước, trùng tên + địa chỉ thì gộp).
-  const dsDiem = useMemo(() => [...new Map([...dsDon].reverse().flatMap((d) => diemGiaoCua(d)).map((x) => [maDiemGiao(id, x), x])).values()].reverse(), [dsDon, id])
+  const dsDiem = useMemo(() => gomDiemGiao(id, dsDon), [dsDon, id])
   const [moDiem, setMoDiem] = useState(false)
   // Phiếu thu / chi: thu khi giao (TTHD…), thu nợ (PT-…), chi hoàn cọc (PC-…).
   const dsPhieu = useMemo(() => {

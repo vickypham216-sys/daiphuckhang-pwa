@@ -14,6 +14,7 @@ import { TEN_TRANG_THAI_CHUYEN, type Chuyen } from '../lib/dieuPhoi'
 import { kyBaoCao, phanTram, theoMoc, tienGon, tongHop, type Dong3, type PhieuBC } from '../lib/baoCao'
 import { chuyenChuaChot, cungGioHomQua, cungKyThangTruoc, gioPhieu, theoGio, theoThu, tienDo, truocGio } from '../lib/tongQuan'
 import BieuDoCot from '../components/BieuDoCot'
+import TopNoKhach from '../components/TopNoKhach'
 
 export type DiToi = (man: string, muc?: string) => void
 
@@ -267,6 +268,7 @@ export default function TongQuan({ di }: { di: DiToi }) {
               <p className="ghi-chu">{TEN_KY_BD[ky]} · theo doanh thu</p>
               <TopMuoi ds={thKy.theoKhach} giaTri={(d) => d.doanhThu} donVi="đ" />
             </section>
+            <TopNoKhach xemHet={co('ketoan') || co('thuno') || co('dauky') ? () => di('ketoan', 'no') : () => di('baocao', 'khach')} />
           </div>
         </div>
       )}

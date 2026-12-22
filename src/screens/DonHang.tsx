@@ -31,6 +31,7 @@ import { ganDonVaoChuyen } from '../lib/ganDon'
 import { Icon } from '../components/BieuTuong'
 import { useNghe, useNgheMot } from '../lib/nghe'
 import { soVoiHienTai, xemDonChep, xoaDonChep } from '../lib/chepDon'
+import ChonDiemCu from '../components/ChonDiemCu'
 import DsDiemGiao from '../components/DsDiemGiao'
 import { taiXlsx } from '../lib/xuatExcel'
 import { laLoiMatMang, taoCoMa } from '../lib/maSo'
@@ -261,17 +262,23 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
   // Giao nhiều điểm: một đơn tổng của đại lý + danh sách điểm giao (người nhận, địa chỉ, hàng).
   type ODiem = { Ten: string; SoDienThoai: string; DiaChi: string; Hang: string }
   const diemTrong: ODiem = { Ten: '', SoDienThoai: '', DiaChi: '', Hang: '' }
-  const [diem, setDiem] = useState<ODiem[]>(() => (dau ? diemGiaoCua(dau) : []).map((x) => ({ Ten: x.Ten, SoDienThoai: x.SoDienThoai ?? '', DiaChi: x.DiaChi, Hang: x.Hang ?? '' })))
+  const [diem, setDiem] = useState<ODiem[]>(() => !dau ? nhap?.diem ?? [] : diemGiaoCua(dau).map((x) => ({ Ten: x.Ten, SoDienThoai: x.SoDienThoai ?? '', DiaChi: x.DiaChi, Hang: x.Hang ?? '' })))
   const suaDiem = (i: number, o: Partial<ODiem>) => setDiem(diem.map((x, j) => (j === i ? { ...x, ...o } : x)))
+  /** Thêm điểm cũ: điền vào điểm còn trống đầu tiên, hết chỗ trống thì thêm điểm mới. Hàng để trống cho người lên đơn ghi. */
+  const themDiemCu = (x: { Ten: string; SoDienThoai: string | null; DiaChi: string }) => setDiem((ds) => {
+    const o = { Ten: x.Ten, SoDienThoai: x.SoDienThoai ?? '', DiaChi: x.DiaChi }
+    const i = ds.findIndex((y) => !y.Ten.trim() && !y.DiaChi.trim() && !y.SoDienThoai.trim())
+    return i >= 0 ? ds.map((y, j) => (j === i ? { ...y, ...o } : y)) : ds.length < DIEM_GIAO_TOI_DA ? [...ds, { ...o, Hang: '' }] : ds
+  })
   // Xe giao: '' = để điều phối xếp; 'c:<chuyến>' = vào thẳng chuyến; 'x:<xe>' = xe dự kiến.
   const [xeChon, setXeChon] = useState(dau?.XeDuKien && !saoChep ? `x:${dau.XeDuKien.XeId}` : nhap?.xeChon ?? '')
   // Tự lưu nháp mỗi lần đổi (chỉ đơn mới). Rỗng → xoá nháp.
   useEffect(() => {
     if (!coNhap) return
-    const d = { kh, ngay, sl, gia, daChon, ghiChu, pttt, xeChon, luc: Date.now() }
+    const d = { kh, ngay, sl, gia, daChon, ghiChu, pttt, xeChon, diem, luc: Date.now() }
     if (coNoiDung(d)) ghiNhap(uid, d)
     else xoaNhap(uid)
-  }, [coNhap, uid, kh, ngay, sl, gia, daChon, ghiChu, pttt, xeChon])
+  }, [coNhap, uid, kh, ngay, sl, gia, daChon, ghiChu, pttt, xeChon, diem])
   const coGiDo = coNoiDung({ kh, daChon })
   function huyNhap() {
     if (coNhap && coGiDo && !confirm('Bỏ đơn đang nhập? (Muốn giữ lại để làm tiếp thì bấm "Lưu tạm".)')) return
@@ -505,6 +512,8 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
                   <input type="checkbox" checked={diem.length > 0} onChange={(e) => setDiem(e.target.checked ? [{ ...diemTrong }, { ...diemTrong }] : [])} />
                   <span>🚚 Giao hộ nhiều điểm cho khách của {kh.Ten} <small>(một đơn tổng — tiền, vỏ thu ở các điểm đều tính công nợ cho {kh.Ten})</small></span>
                 </label>
+                {diem.length > 0 && <ChonDiemCu khachId={kh.id} daCo={diem} chon={themDiemCu}
+                  day={diem.length >= DIEM_GIAO_TOI_DA && diem.every((x) => x.Ten.trim() || x.DiaChi.trim() || x.SoDienThoai.trim())} />}
                 {diem.map((x, i) => (
                   <div key={i} className="fd-giaoho-o">
                     <div className="fd-diem-dau"><b>Điểm {i + 1}</b><button type="button" className="nhap-bo" aria-label={`Bỏ điểm ${i + 1}`} onClick={() => setDiem(diem.filter((_, j) => j !== i))}>✕</button></div>
