@@ -53,7 +53,6 @@ export default function NhatKyThayDoi() {
   return (
     <div className="man man-rong">
       <section className="the the-rong">
-        <h2>Nhật ký thay đổi</h2>
         <details className="hd-gon"><summary>ⓘ Nhật ký ghi những gì?</summary><p className="ghi-chu">Mọi lần sửa, ngưng, huỷ, xoá một thứ đã có — ai làm, lúc nào, đổi từ gì thành gì. Không ai sửa hay xoá được nhật ký, kể cả Admin. Chứng từ mới lập không nằm ở đây (đã mang tên người lập).</p></details>
         {nk.loi && <p className="loi">{nk.loi}</p>}
         <div className="nk-loc">

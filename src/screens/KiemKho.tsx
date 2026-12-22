@@ -59,9 +59,9 @@ export function FormKiemKho({ sanPham, tonDay, voKho, xong, huy }: {
 
   return (
     <section className="the the-rong kiem-kho">
-      <h2>📋 Phiếu kiểm kho</h2>
+      <h2>Phiếu kiểm kho</h2>
       <p className="ghi-chu">Nhập số <b>đếm thực tế</b> trong kho. Ô để trống = không đếm (giữ số sổ). Số sổ lấy lại lúc bấm Lưu — nên kiểm khi không xuất / nhập. Bản nháp tự lưu trên máy này.</p>
-      <input className="kk-tim" placeholder="Tìm mặt hàng…" value={tim} onChange={(e) => setTim(e.target.value)} />
+      <input type="search" className="kk-tim" aria-label="Tìm mặt hàng" placeholder="Tìm mặt hàng…" value={tim} onChange={(e) => setTim(e.target.value)} />
       <table className="bang-ton bang-kk">
         <thead><tr><th>Mặt hàng</th><th className="so">Sổ</th><th className="so">Thực tế</th><th className="so">Lệch</th></tr></thead>
         <tbody>
@@ -124,11 +124,10 @@ export function LichSuTon() {
 
   return (
     <section className="the the-rong">
-      <h2>Lịch sử kiểm / chỉnh tồn</h2>
-      <div className="hang-nut nho">
-        {[7, 30, 90, 365].map((n) => <button key={n} className={soNgay === n ? '' : 'nut-vien'} onClick={() => setSoNgay(n)}>{n === 365 ? '1 năm' : `${n} ngày`}</button>)}
+      <div className="hang-nut nho ls-ky">
+        {[7, 30, 90, 365].map((n) => <button key={n} aria-pressed={soNgay === n} className={soNgay === n ? '' : 'nut-vien'} onClick={() => setSoNgay(n)}>{n === 365 ? '1 năm' : `${n} ngày`}</button>)}
       </div>
-      <input className="kk-tim" placeholder="Tìm mã phiếu, mặt hàng, người, lý do…" value={tim} onChange={(e) => setTim(e.target.value)} />
+      <input type="search" className="kk-tim" aria-label="Tìm trong lịch sử" placeholder="Tìm mã phiếu, mặt hàng, người, lý do…" value={tim} onChange={(e) => setTim(e.target.value)} />
       {loi && <p className="loi">{loi}</p>}
       {(!phieu || !dc) && !loi && <p>Đang tải…</p>}
       {phieu && dc && muc.length === 0 && <p className="ghi-chu">Không có lần kiểm / chỉnh tồn nào trong khoảng này.</p>}

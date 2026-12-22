@@ -449,6 +449,9 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
   const voKho = (tonRaw ?? []).reduce((n, t) => n + (t.VoRong ?? 0), 0)
 
   const xong = (t: string) => { setTin(t); setMoNhap(false); setDatTon(null); setSuaPhieu(null); setHuyPhieu(null); setKiem(false) }
+  // Chưa tải xong thì KHÔNG hiện form (22/12/2026): trước đây form mở ra với tồn = 0.
+  const daTai = spRaw != null && tonRaw != null
+  const choTai = <p className="dang-tai" role="status">Đang tải số tồn…</p>
   const dangSua = (phieu ?? []).find((p) => p.id === suaPhieu)
 
   return (
@@ -463,24 +466,31 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
       {muc === 'lichsu' && <LichSuTon />}
       {tin && <p className="tin-tot" role="status">{tin}</p>}
 
-      {muc === 'xuat' && <XuatKho sanPham={sanPham} ton={ton} />}
-      {muc === 'huy' && (
+      {muc === 'xuat' && !daTai && choTai}
+      {muc === 'xuat' && daTai && <XuatKho sanPham={sanPham} ton={ton} />}
+      {muc === 'huy' && !daTai && choTai}
+      {muc === 'huy' && daTai && (
         <XuatHuy laAdmin={co('xuathuy')} voKho={voKho} tonDay={new Map([...ton].map(([k, t]) => [k, t.Day ?? 0]))}
           sanPham={spTon.map((s) => ({ id: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? ''), CoVo: s.CoVo === true }))} />
       )}
 
       {(muc === 'ton' || muc === 'nhap') && duocNhap && !moNhap && !(dangSua && muc === 'nhap') && (
-        <button onClick={() => { setMoNhap(true); setTin(null) }}>+ Nhập hàng</button>
+        <div className="hang-nut kho-nut">
+          <button onClick={() => { setMoNhap(true); setTin(null) }}>+ Nhập hàng</button>
+          {muc === 'ton' && co('datton') && !kiem && <button className="nut-vien" onClick={() => { setKiem(true); setTin(null) }}>Kiểm kho</button>}
+        </div>
       )}
-      {moNhap && <FormNhap laAdmin={traNcc} sanPham={spTon} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
+      {moNhap && !(daTai && nccRaw) && choTai}
+      {moNhap && daTai && nccRaw && <FormNhap laAdmin={traNcc} sanPham={spTon} ncc={ncc} ton={ton} voKho={voKho} phieuGan={phieu ?? []} xong={xong} huy={() => setMoNhap(false)} />}
 
-      {muc === 'ton' && !moNhap && co('datton') && !kiem && (
+      {muc === 'ton' && !moNhap && co('datton') && !kiem && (!duocNhap || !chiMuc) && (
         <div className="hang-nut nho">
-          <button className="nut-vien" onClick={() => { setKiem(true); setTin(null) }}>📋 Kiểm kho (đếm nhiều mặt hàng)</button>
+          {!duocNhap && <button className="nut-vien" onClick={() => { setKiem(true); setTin(null) }}>Kiểm kho</button>}
           {!chiMuc && <button className="nut-lien" onClick={() => setMuc('lichsu')}>Lịch sử kiểm / chỉnh tồn</button>}
         </div>
       )}
-      {muc === 'ton' && !moNhap && kiem && (
+      {muc === 'ton' && !moNhap && kiem && !daTai && choTai}
+      {muc === 'ton' && !moNhap && kiem && daTai && (
         <FormKiemKho sanPham={spTon.map((s) => ({ id: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? '') }))}
           tonDay={new Map([...ton].map(([k, t]) => [k, t.Day ?? 0]))} voKho={voKho} xong={xong} huy={() => setKiem(false)} />
       )}
@@ -488,7 +498,7 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
         <TonKhoHienTai
           goiY={co('datton') ? 'bấm dòng (hoặc ô Vỏ rỗng) để điều chỉnh tồn' : undefined}
           bam={co('datton') ? (id) => setDatTon(datTon === id ? null : id) : undefined}
-          moRong={(id) => datTon !== id ? null : id === VO
+          moRong={(id) => datTon !== id || !daTai ? null : id === VO
             ? <FormDatTon sp={{ id: VO, Ten: TEN_VO } as CoId<BanGhi>} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />
             : spTon.some((s) => s.id === id) && <FormDatTon sp={spTon.find((s) => s.id === id)!} ton={ton.get(id)} voKho={voKho} xong={xong} huy={() => setDatTon(null)} />}
         />
@@ -496,7 +506,7 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
 
       {muc === 'ton' && !moNhap && !kiem && laAdmin && <VeKhong xong={xong} />}
 
-      {dangSua && muc === 'nhap' && (
+      {dangSua && muc === 'nhap' && daTai && nccRaw && (
         <FormNhap laAdmin={traNcc} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={spTon} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
       )}
       {muc === 'nhap' && !moNhap && !dangSua && (
@@ -527,7 +537,7 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
                       ) : (
                         <div className="hang-nut nho">
                           <button className="nut-vien" onClick={() => { setSuaPhieu(p.id); setTin(null); window.scrollTo(0, 0) }}>✎ Sửa phiếu</button>
-                          <button className="nut-nguy" onClick={() => setHuyPhieu(p.id)}>Huỷ phiếu</button>
+                          <button className="nut-vien nut-nguy-vien" onClick={() => setHuyPhieu(p.id)}>Huỷ phiếu</button>
                         </div>
                       )
                     ) : <p className="ghi-chu">Phiếu quá 7 ngày — nhờ Admin sửa nếu sai.</p>)}

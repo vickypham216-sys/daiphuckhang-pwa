@@ -28,12 +28,12 @@ export default function XuatHuy({ laAdmin, sanPham, tonDay, voKho }: { laAdmin: 
         {ds && ds.length === 0 && <p className="ghi-chu">Chưa có phiếu huỷ.</p>}
         <ul className="ds-nv">
           {(ds ?? []).slice().sort((a, b) => (b.TaoLuc?.toMillis() ?? 0) - (a.TaoLuc?.toMillis() ?? 0)).map((p) => (
-            <li key={p.id} className="dong-nv"><div className="dong-nv-than">
+            <li key={p.id} className="dong-nv"><div className="dong-nv-than nen-trang xh-dong">
               <p><strong>{hienNgay(p.Ngay)} · {p.LyDo}</strong>{p.GhiChu && <span className="ghi-chu"> — {p.GhiChu}</span>}</p>
               <p className="ghi-chu">
                 {[...p.Dong.map((d) => `${d.Ten} × ${d.SoLuong}${d.GiuVo ? ' (giữ vỏ)' : ''}`), p.VoHong > 0 && `${p.VoHong} vỏ rỗng hỏng`].filter(Boolean).join(' · ')}
+{' · '}{p.TenNguoiTao}
               </p>
-              <p className="ghi-chu">Người ghi: {p.TenNguoiTao}</p>
             </div></li>
           ))}
         </ul>

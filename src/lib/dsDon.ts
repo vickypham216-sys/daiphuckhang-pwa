@@ -24,7 +24,8 @@ const bo = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ
 
 /**
  * `ky` = khoảng ngày giao; `giuChuaGiao` = đơn chưa giao ngoài khoảng vẫn hiện
- * (chế độ "gần đây"). Thứ tự: quá hạn trước, rồi ngày giao gần nhất, rồi tên.
+ * (chế độ "gần đây"). Thứ tự (22/12/2026): quá hạn → chưa giao, ngày giao gần nhất
+ * trước → đơn đã xong, ngày mới nhất trước. Trong cùng ngày xếp theo tên.
  */
 export function locDon<T extends DonLoc>(ds: T[], o: { tu: string; den: string; giuChuaGiao: boolean; trangThai: string[]; tim: string; nguoiTao: string }, homNay: string): T[] {
   const q = bo(o.tim.trim())
@@ -33,7 +34,8 @@ export function locDon<T extends DonLoc>(ds: T[], o: { tu: string; den: string; 
     .filter((d) => o.trangThai.includes(d.TrangThai))
     .filter((d) => !o.nguoiTao || d.TenNguoiTao === o.nguoiTao)
     .filter((d) => !q || bo(`${d.MaDon ?? ''} ${d.MaKH ?? ''} ${d.TenKhach} ${d.SoDienThoai ?? ''} ${d.DiaChi ?? ''}`).includes(q))
-    .sort((a, b) => Number(quaHan(b, homNay)) - Number(quaHan(a, homNay)) || a.NgayGiao.localeCompare(b.NgayGiao) || a.TenKhach.localeCompare(b.TenKhach, 'vi'))
+    .sort((a, b) => Number(quaHan(b, homNay)) - Number(quaHan(a, homNay)) || Number(chuaGiao(b.TrangThai)) - Number(chuaGiao(a.TrangThai))
+      || (chuaGiao(a.TrangThai) ? 1 : -1) * a.NgayGiao.localeCompare(b.NgayGiao) || a.TenKhach.localeCompare(b.TenKhach, 'vi'))
 }
 
 /** Khách đã trả theo đơn = tiền mặt + chuyển khoản trên phiếu giao của đơn. */

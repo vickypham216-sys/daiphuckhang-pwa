@@ -87,7 +87,7 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
       )}
 
       <section className="the the-rong">
-        <div className="tk-o sq-bon">
+        <div className="tk-o sq-bon tien-hai">
           <div className="o-so-mot"><span>Quỹ đầu kỳ</span><strong>{du ? tien(sk.dauKy) : '—'}</strong></div>
           <div className="o-so-mot"><span>Tổng thu</span><strong className="sq-thu">{du ? '+' + tien(sk.thu) : '—'}</strong></div>
           <div className="o-so-mot"><span>Tổng chi</span><strong className="sq-chi">{du ? (sk.chi ? '−' : '') + tien(sk.chi) : '—'}</strong></div>
