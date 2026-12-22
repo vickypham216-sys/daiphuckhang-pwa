@@ -69,4 +69,18 @@ assert.equal(khopThanhToan(tt1, 0, 'du'), true)
 assert.equal(khopThanhToan(tt1, 10, 'conno'), true)
 assert.equal(khopThanhToan({ ...tt1, CK: { TrangThai: 'KhongThay' } }, 500, 'ckkhongthay'), true)
 
+// Sao chép hoá đơn → đơn mới
+import { donTuHoaDon, soVoiHienTai } from '../src/lib/chepDon'
+import type { HoaDon } from '../src/lib/hoaDon'
+const hd = { Ngay: '2026-12-01', KhachHangId: 'k1', TenKhach: 'CŨ', DiaChi: 'cũ', KhongGiao: false, Dong: [d(8, 10, 63000, 66000), d(2, 2, 63000, 66000), { ...d(0, 5, 1, 1), SanPhamId: 'b' }] } as unknown as HoaDon
+let c = donTuHoaDon(hd, 'HD000001', { Ten: 'MỚI', DiaChi: 'mới' })
+assert.deepEqual(c.Dong.map((x) => [x.SanPhamId, x.SoLuong, x.DonGia]), [['a', 10, 63000]]) // gộp dòng trùng, bỏ dòng 0
+assert.equal(c.TenKhach, 'MỚI'); assert.equal(c.DiaChi, 'mới'); assert.equal(c.MaDon, 'HD000001'); assert.equal(c.ChuyenId, null)
+assert.equal(c.GhiChu, null); assert.equal(hd.Dong[0].SoLuong, 8)
+c = donTuHoaDon({ ...hd, KhongGiao: true, KhachHangId: null, Dong: [d(0, 10, 66000, 66000)] } as HoaDon, 'HD2')
+assert.equal(c.Dong[0].SoLuong, 10); assert.equal(c.KhachHangId, '')
+assert.equal(soVoiHienTai(c.Dong, [{ id: 'a', GiaBan: 70000 }]).lechGia[0].giaMoi, 70000)
+assert.equal(soVoiHienTai(c.Dong, [{ id: 'a', GiaBan: 66000 }]).lechGia.length, 0)
+assert.equal(soVoiHienTai(c.Dong, []).ngung.length, 1)
+
 console.log('kiemTraHoaDon: OK')

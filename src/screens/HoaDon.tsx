@@ -11,6 +11,7 @@ import { db } from '../lib/firebase'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
 import { TEN_TRANG_THAI_DON, diemGiaoCua, hienNgay, ngayVN, type DonHang } from '../lib/donHang'
+import { donTuHoaDon, moDonChep } from '../lib/chepDon'
 import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
 import {
   TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, choVAT, maHoaDon, soSanh, thanhToanHD, thayDoiDon, theoNguoiLenDon, trangThaiHD,
@@ -361,8 +362,9 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?:
       {h.TT.GhiNo < 0 && <p className="ghi-chu">Khách trả dư {dinhDangSo(-h.TT.GhiNo)}đ — đã trừ vào công nợ.</p>}
       {(h as { SoLanSua?: number }).SoLanSua ? <p className="ghi-chu">✎ Đã sửa {(h as { SoLanSua?: number }).SoLanSua} lần{(h as { TenNguoiSua?: string }).TenNguoiSua ? `, gần nhất bởi ${(h as { TenNguoiSua?: string }).TenNguoiSua}` : ''} (xem Nhật ký thay đổi).</p> : null}
 
-      {(co('suahd') || co('huyhd')) && !che && (
+      {(co('suahd') || co('huyhd') || co('donhang')) && !che && (
         <div className="hang-nut">
+          {co('donhang') && <button onClick={() => moDonChep(donTuHoaDon(h, maHoaDon(h.id, don?.MaDon, h.MaHD), kh))}>Sao chép thành đơn mới</button>}
           {co('suahd') && !h.KhongGiao && <button className="nut-vien" onClick={() => setChe('sua')}>Sửa hoá đơn</button>}
           {co('huyhd') && <button className="nut-vien nut-nguy-vien" onClick={() => setChe('huy')}>Huỷ hoá đơn</button>}
         </div>

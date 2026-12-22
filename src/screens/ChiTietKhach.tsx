@@ -14,6 +14,8 @@ import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from
 import type { BanGhi } from './DanhMuc'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import type { HoaDon } from '../lib/hoaDon'
+import { useQuyen } from '../lib/quyen'
+import { donTuHoaDon, moDonChep } from '../lib/chepDon'
 
 
 const TABS = ['Thông tin', 'Lịch sử đặt hàng', 'Lịch sử bán hàng', 'Nợ cần thu', 'Thanh toán theo hoá đơn', 'Phiếu thu/chi'] as const
@@ -318,6 +320,7 @@ type PB = ReturnType<typeof useNoKhach>['pb']
 function HopChungTu({ k, kh, dsHd, pb, dsPhieu, doi }: {
   k: string; kh: BanGhi & { id: string }; dsHd: DongHd[]; pb: PB; dsPhieu: Phieu[]; doi: (k: string | null) => void
 }) {
+  const duocDat = useQuyen().co('donhang')
   useEffect(() => {
     const f = (e: KeyboardEvent) => e.key === 'Escape' && doi(null)
     document.addEventListener('keydown', f)
@@ -370,6 +373,7 @@ function HopChungTu({ k, kh, dsHd, pb, dsPhieu, doi }: {
                 <dl className="ct-tien"><dt><b>Còn nợ</b></dt><dd className={r.conNo > 0 ? 'so-am' : ''}><b>{dinhDangSo(r.conNo)}</b></dd><dt>Tình trạng</dt><dd><span className={'ctk-tt-hd tt-' + r.tinhTrang}>{TEN_TINH_TRANG[r.tinhTrang]}</span></dd></dl>
               </>}
               {h.GhiChuGiao && <p className="ghi-chu-don">🚚 {h.GhiChuGiao}</p>}
+              {duocDat && <div className="hang-nut"><button onClick={() => moDonChep(donTuHoaDon(h as unknown as HoaDon, x.ma, kh))}>Sao chép thành đơn mới</button></div>}
               {!h.KhongGiao && <div className="hang-nut"><NutAnhHoaDon id={h.id} h={h as unknown as HoaDon} ma={x.ma} /></div>}
             </div>
           )
