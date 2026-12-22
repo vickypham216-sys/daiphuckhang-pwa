@@ -1976,3 +1976,20 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .ls-don .nut-lien, .ls-don .nut-lien:hover { min-height: 36px; padding: 0; }
 .ls-ds { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; }
 .ls-ds > li { padding-top: 8px; border-top: 1px solid var(--vien); overflow-wrap: anywhere; }
+
+/* Lịch sử nhập xuất một mặt hàng (22/12/2026) */
+.nut-the-kho { display: inline-flex; min-height: 32px; margin-top: 4px; padding: 2px 10px; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--chinh); background: var(--the); border: 1px solid var(--vien); border-radius: 8px; cursor: pointer; }
+.the-kho h2 { font-size: 1.1rem; }
+.tkh-loc { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 12px; }
+.tkh-loc label { margin: 0; flex: 1 1 120px; max-width: 200px; }
+.tkh-loc button { width: auto; min-height: 44px; }
+.the-kho .bang-bc { width: 100%; min-width: 0; margin: 0 0 12px; }
+.the-kho .bang-bc td, .the-kho .bang-bc th { padding: 8px 6px; vertical-align: top; }
+.tkh-bang td:first-child { white-space: normal; overflow-wrap: anywhere; }
+.tkh-bang td > * { display: block; }
+.tkh-bang td.so { white-space: nowrap; }
+.tkh-bang small { color: var(--chu-phu); font-weight: 400; }
+.tkh-bang em { font-style: normal; color: #7a2e0e; font-weight: 600; }
+.tkh-canh td { background: #fffaeb; }
+.tkh-tom td, .tkh-tom th { white-space: nowrap; }
+@media (max-width: 480px) { .the-kho .tkh-tom td, .the-kho .tkh-tom th { padding: 8px 3px; } }

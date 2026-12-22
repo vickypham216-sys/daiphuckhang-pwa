@@ -1440,3 +1440,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Đổi xe có dòng trong lịch sử nhưng không tăng `SoLanSua`.
 - Bấm "Lưu thay đổi" mà không đổi gì: không ghi, đơn không bị đánh dấu.
 - Trên xe: "đơn sửa sau khi xe đi" chỉ gắn khi số của chính mặt hàng đó khác lúc tạo đơn.
+
+## Lịch sử nhập xuất từng mặt hàng — thẻ kho (22/12/2026, Vicky)
+- Tồn kho → nút "Lịch sử nhập xuất" dưới tên hàng (quyền `kho`). `src/components/TheKho.tsx`, tính ở `src/lib/theKho.ts` (test `scripts/kiemTraTheKho.ts`).
+- Mỗi lần kho / xe đổi là một dòng, xếp theo giờ MÁY CHỦ ghi (`TaoLuc` / `Luc`), số còn tính lùi từ số hiện tại. Chứng từ mới đổi `TonKho` / `TrenXe` thì phải thêm vào `lapTheKho`.
+- Tô vàng: máy bù kho khi chốt (giao nhiều hơn xuất), sửa hoá đơn đã chốt mà hàng không về kho, đếm lệch, số lúc đặt tồn không khớp chứng từ.
+- "Đưa tồn về 0" cũng xoá số trên xe nhưng không để lại chứng từ đọc được → số TRÊN XE trước lần đó không dò được.
+- "Nhận về kho" cộng thêm vào tồn: kho đã đếm rồi thì phải đặt lại tồn sau khi nhận. Chưa có cách xoá số trên xe mà giữ nguyên kho (chờ Vicky quyết).
