@@ -16,6 +16,7 @@ import { laQuayKho } from '../../functions/src/banKhoLogic'
 import { db } from '../lib/firebase'
 import { ganDonVaoChuyen } from '../lib/ganDon'
 import { goi } from '../lib/goiMayChu'
+import { useQuyen } from '../lib/quyen'
 import { dinhDangSo } from '../lib/so'
 import { TEN_TRANG_THAI_DON, diemGiaoCua, hienNgay, ngayVN, tomTatDong, type DonHang as Don } from '../lib/donHang'
 import {
@@ -272,6 +273,9 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     () => query(collection(db, 'Chuyen'), where('Ngay', '>=', ngayVN(-7))),
     [],
   )
+  const { ds: dangGiao } = useTruyVan<Chuyen>(() => query(collection(db, 'Chuyen'), where('TrangThai', '==', 'DangGiao')), [])
+  const chuyenQuen = (dangGiao ?? []).filter((c) => c.Ngay < ngayVN()).sort((a, b) => a.Ngay.localeCompare(b.Ngay) || a.SoChuyen - b.SoChuyen)
+  const duocKetThuc = useQuyen().co('xuatkho')
   const { ds: xeRaw } = useTruyVan<Xe>(() => collection(db, 'Xe'), [])
   const { ds: nvRaw, loi: loiNv } = useTruyVan<NguoiDung>(() => collection(db, 'NguoiDung'), [])
 
@@ -378,6 +382,11 @@ export default function DieuPhoi({ uid }: { uid: string }) {
       </div>
     )
 
+  // Chuyến ngày cũ còn "Đang giao": chặn xe chạy chuyến mới nếu còn đơn chưa có phiếu (22/12/2026).
+  const ketThuc = (c: CoId<Chuyen>) => {
+    if (!confirm(`Kết thúc ${nhanChuyen(c)} ngày ${hienNgay(c.Ngay)} thay tài xế ${c.TaiXe.HoTen}?\n\nTiền mặt trên phiếu của chuyến sẽ chuyển sang "Nhận tiền tài xế".`)) return
+    return lam(() => goi('tuChotChuyen', { ChuyenId: c.id, KetThucThay: true }), `Đã kết thúc ${nhanChuyen(c)} ngày ${hienNgay(c.Ngay)}.`)
+  }
   const loiTai = loiChuyen || loiDon || loiNv
   // Bố cục (12/12/2026): máy tính 2 cột — đơn chờ gán (trái, dính khi cuộn) |
   // các chuyến (phải); chọn đơn bên trái rồi bấm "Gán" ở chuyến mà không cuộn.
@@ -397,6 +406,21 @@ export default function DieuPhoi({ uid }: { uid: string }) {
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       {loi && <p className="loi" role="alert">{loi}</p>}
       {loiTai && <p className="loi">{loiTai}</p>}
+      {chuyenQuen.length > 0 && (
+        <section className="the the-rong" aria-label="Chuyến ngày cũ chưa kết thúc">
+          <h2>Chuyến ngày cũ chưa kết thúc ({chuyenQuen.length})</h2>
+          <p className="ghi-chu">Tổ xe chưa bấm "Xong giao, về kho", nên tiền mặt chưa sang kế toán và xe có thể bị chặn chuyến mới.</p>
+          {chuyenQuen.map((c) => (
+            <div key={c.id} className="dong-soat">
+              <strong>{nhanChuyen(c)} · {hienNgay(c.Ngay)} · {c.TaiXe.HoTen}</strong>
+              <div className="hang-nut">
+                <button className="nut-vien" onClick={() => setNgay(c.Ngay)}>Xem chuyến</button>
+                {duocKetThuc && <button disabled={ban} onClick={() => ketThuc(c)}>Kết thúc chuyến</button>}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="dp-luoi">
       {/* Đơn chờ gán */}

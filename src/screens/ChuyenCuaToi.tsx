@@ -147,6 +147,8 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
     if (!dangGiao) {
       setBan(true)
       try {
+        // Phiếu còn trên máy phải lên trước: máy chủ có thể tự kết thúc chuyến cũ của xe.
+        if (navigator.onLine) await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, 8000))])
         const kq = await goi<{ canhBao?: string[] }>('batDauGiao', { ChuyenId: c.id })
         if (kq?.canhBao?.length) setTin(`Đã bắt đầu giao. Lưu ý sổ kho: ${kq.canhBao.join('; ')}`)
       } catch (e) {

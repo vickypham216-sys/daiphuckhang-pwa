@@ -756,13 +756,47 @@ async function docChuyenHang(tx: Transaction, khac: FirebaseFirestore.QueryDocum
   };
 }
 
+const ngayVNngan = (n: unknown) => String(n ?? "").split("-").reverse().slice(0, 2).join("/");
+/**
+ * Chuyến cũ của xe đã giao xong hết đơn mà quên bấm "Xong giao, về kho" (22/12/2026): tự kết
+ * thúc khi bắt đầu chuyến mới. Chỉ khi chuyến cũ là ngày trước, hoặc người bấm thuộc tổ xe
+ * chuyến cũ (máy họ đã gửi hết phiếu) — cùng ngày mà khác tổ thì máy kia có thể còn phiếu
+ * thu nợ chưa gửi, đóng chuyến là mất. Còn đơn chưa có phiếu → báo rõ đơn nào.
+ */
+async function ketThucChuyenQuen(cd: FirebaseFirestore.DocumentData, chuyenId: string, nguoi: { uid: string; HoTen: string }) {
+  const homNay = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  const mo = (await db().collection("Chuyen").where("XeId", "==", cd.XeId).where("TrangThai", "==", "DangGiao").get()).docs
+    .filter((x) => x.id !== chuyenId && x.data().HangDaChuyen !== true)
+    .sort((a, b) => String(a.data().Ngay).localeCompare(String(b.data().Ngay)) || a.data().SoChuyen - b.data().SoChuyen);
+  for (const x of mo) {
+    const k = x.data();
+    const to: string[] = k.ToXeUids ?? [k.TaiXe?.uid, ...((k.PhuXe ?? []) as { uid: string }[]).map((p) => p.uid)];
+    if (!(k.Ngay < homNay || to.includes(nguoi.uid))) continue;
+    const [don, phieu] = await Promise.all([
+      Promise.all(((k.DonIds ?? []) as string[]).map((id) => db().collection("DonHang").doc(id).get())),
+      db().collection("PhieuGiao").where("ChuyenId", "==", x.id).get(),
+    ]);
+    const coPhieu = new Set(phieu.docs.map((p) => p.data().DonId));
+    const thieu = don.filter((d) => !coPhieu.has(d.id) && d.data()?.TrangThai !== "Huy");
+    if (thieu.length) throw new HttpsError("failed-precondition",
+      `Xe ${cd.BienSo} còn chuyến ${k.SoChuyen} ngày ${ngayVNngan(k.Ngay)} (tài xế ${String(k.TaiXe?.HoTen ?? "?")}) chưa ghi giao ${thieu.length} đơn: ${thieu.slice(0, 5).map((d) => String(d.data()?.TenKhach ?? d.id)).join(", ")}${thieu.length > 5 ? "…" : ""}. Tổ xe đó mở app ghi phiếu, hoặc nhờ điều phối đổi xe / huỷ đơn.`);
+    try {
+      await chotChuyen(nguoi, { ChuyenId: x.id, GhiChu: `Tự kết thúc khi ${nguoi.HoTen} bắt đầu chuyến mới của xe (tổ xe quên bấm về kho, không đếm)` }, true, true);
+    } catch (e) {
+      // Người khác vừa kết thúc cùng lúc → coi như xong.
+      if ((await x.ref.get()).data()?.TrangThai !== "HoanThanh") throw e;
+    }
+  }
+}
+
 /** Chuyến khác của xe còn mở: VeKho chưa chuyển hàng → chuyển; còn đang chạy → chặn. */
 function chuyenConMo(dangChay: FirebaseFirestore.QuerySnapshot, chuyenId: string, bienSo: string) {
   const khac = dangChay.docs.filter((x) => x.id !== chuyenId && x.data().HangDaChuyen !== true);
   const chay = khac.find((x) => x.data().TrangThai !== "VeKho");
+  const nhan = chay ? `chuyến ${chay.data().SoChuyen} ngày ${ngayVNngan(chay.data().Ngay)} (tài xế ${String(chay.data().TaiXe?.HoTen ?? "?")})` : "";
   if (chay) throw new HttpsError("failed-precondition", chay.data().TrangThai === "DaXuatKho"
-    ? `Xe ${bienSo} còn chuyến ${chay.data().SoChuyen} đã xuất kho mà chưa nhận hàng. Huỷ phiếu xuất hoặc giao chuyến đó trước.`
-    : `Xe ${bienSo} còn chuyến ${chay.data().SoChuyen} đang giao. Bấm "Xong giao, về kho" ở chuyến đó trước.`);
+    ? `Xe ${bienSo} còn ${nhan} đã xuất kho mà chưa nhận hàng. Huỷ phiếu xuất hoặc giao chuyến đó trước.`
+    : `Xe ${bienSo} còn ${nhan} đang giao. Tổ xe đó bấm "Xong giao, về kho" trước, hoặc nhờ kho / điều phối kết thúc chuyến.`);
   return khac[0] ?? null;
 }
 
@@ -774,6 +808,11 @@ export const batDauGiao = onCall(async (req) => {
   const hs = (await db().collection("NguoiDung").doc(uid).get()).data();
   if (!hs || hs.TrangThai === "Inactive") throw new HttpsError("permission-denied", "Tài khoản không hoạt động.");
   const ten = String(hs.HoTen ?? "");
+  const truocKhi = (await db().collection("Chuyen").doc(chuyenId).get()).data();
+  if (truocKhi?.TrangThai === "LapKeHoach") {
+    const to = [truocKhi.TaiXe?.uid, ...((truocKhi.PhuXe ?? []) as { uid: string }[]).map((x) => x.uid)];
+    if (to.includes(uid) || ["Admin", "DieuPhoi"].includes(String(hs.VaiTro))) await ketThucChuyenQuen(truocKhi, chuyenId, { uid, HoTen: ten });
+  }
 
   return db().runTransaction(async (tx) => {
     const refC = db().collection("Chuyen").doc(chuyenId);
