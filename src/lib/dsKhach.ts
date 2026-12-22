@@ -75,6 +75,17 @@ export function tuoiNoTheoKhach(
   return kq
 }
 
+/** Số ngày cho nợ khi văn phòng chưa đặt (CaiDat/HanNo.SoNgay). */
+export const HAN_NO_MAC_DINH = 30
+/** Chữ hiện cạnh số nợ + có quá hạn không. Quá hạn = nợ cũ nhất đã HƠN `han` ngày. */
+export function tinhTrangNo(t: TuoiNo | undefined, han: number): { chu: string; qua: boolean } {
+  // Không có hoá đơn nợ nào trong app: nợ nhập đầu kỳ, không biết ngày → không tự kết luận quá hạn.
+  if (!t || t.soNgay == null) return { chu: 'nợ đầu kỳ, chưa rõ ngày', qua: false }
+  const qua = t.soNgay > han
+  const ngay = t.itNhat ? `hơn ${t.soNgay} ngày` : t.soNgay === 0 ? 'nợ hôm nay' : `${t.soNgay} ngày`
+  return { chu: ngay + (qua ? ' · quá hạn' : t.itNhat ? ' · có nợ đầu kỳ' : ''), qua }
+}
+
 /** Khoảng số "Từ … Tới …" (ô trống = không giới hạn). */
 export const trongKhoang = (v: number | null | undefined, tu: number | null, toi: number | null) =>
   (tu == null || (v ?? 0) >= tu) && (toi == null || (v ?? 0) <= toi)

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { noCuaPhieu, sinhNhatSap, tongBanTheoKhach, trongKhoang, tuoiNoTheoKhach } from '../src/lib/dsKhach'
+import { noCuaPhieu, sinhNhatSap, tongBanTheoKhach, tinhTrangNo, trongKhoang, tuoiNoTheoKhach } from '../src/lib/dsKhach'
 
 const tt = (GhiNo: number, ChuyenKhoan = 0) => ({ TienMat: 0, ChuyenKhoan, GhiNo })
 const pg = [
@@ -24,6 +24,13 @@ assert.deepEqual(tn.get('b'), { tuNgay: '2026-12-12', soNgay: 3, itNhat: false }
 assert.equal(tn.has('c'), false)
 assert.deepEqual(tn.get('d'), { tuNgay: null, soNgay: null, itNhat: true }) // nợ đầu kỳ, không có hoá đơn
 assert.deepEqual(tuoiNoTheoKhach(new Map([['a', 9999]]), pg, new Set(), '2026-12-15').get('a'), { tuNgay: '2026-12-01', soNgay: 14, itNhat: true })
+
+assert.deepEqual(tinhTrangNo(tn.get('a'), 10), { chu: '10 ngày', qua: false }) // đúng hạn chưa phải quá
+assert.deepEqual(tinhTrangNo(tn.get('a'), 9), { chu: '10 ngày · quá hạn', qua: true })
+assert.deepEqual(tinhTrangNo(tn.get('d'), 1), { chu: 'nợ đầu kỳ, chưa rõ ngày', qua: false })
+assert.deepEqual(tinhTrangNo({ tuNgay: '2026-12-01', soNgay: 14, itNhat: true }, 30), { chu: 'hơn 14 ngày · có nợ đầu kỳ', qua: false })
+assert.deepEqual(tinhTrangNo({ tuNgay: '2026-12-01', soNgay: 14, itNhat: true }, 7), { chu: 'hơn 14 ngày · quá hạn', qua: true })
+assert.equal(tinhTrangNo({ tuNgay: '2026-12-15', soNgay: 0, itNhat: false }, 30).chu, 'nợ hôm nay')
 
 assert.equal(trongKhoang(5, null, null), true)
 assert.equal(trongKhoang(5, 6, null), false)
