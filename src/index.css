@@ -1945,6 +1945,14 @@ button.nk-anh { flex: none; width: 120px; height: 90px; min-height: 0; padding: 
 
 /* Tổng quan: khách đang nợ nhiều nhất (22/12/2026) */
 .tq-no { grid-column: 1 / -1; }
-.tq-no .top-thanh span { background: #b45309; }
+.tq-no .top-thanh span { background: #94a3b8; }
 .tq-no .top-ten small { color: var(--chu-phu); }
 @media (max-width: 700px) { .tq-no .top-muoi li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; } .tq-no .top-thanh { grid-column: 1 / -1; grid-row: 2; height: 8px; } }
+
+/* Số ngày nợ + khách quá hạn (22/12/2026) */
+.tq-han { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between; font-size: 0.875rem; }
+.tq-han label { display: flex; align-items: center; gap: 8px; margin: 0; }
+.tq-han select { width: auto; }
+.tq-no .no-ngay { display: block; overflow: hidden; text-overflow: ellipsis; }
+.tq-no .qua-han .top-ten, .tq-no .qua-han .top-so, .tq-no .qua-han .no-ngay { color: var(--loi); font-weight: 700; }
+.tq-no .qua-han .top-thanh span { background: var(--loi); }

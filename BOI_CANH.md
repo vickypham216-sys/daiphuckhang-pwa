@@ -1423,3 +1423,7 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 
 ## 22/12/2026 — Tổng quan: Top 10 khách đang nợ nhiều nhất
 - `TopNoKhach.tsx`, người có quyền Báo cáo thấy. Nợ tiền hiện tại (`CongNoKhach.NoTien`), không theo kỳ chọn; kèm tổng nợ, số khách nợ, tỉ trọng của 10 khách (cộng trên máy chủ). "Xem tất cả" → Công nợ khách (hoặc báo cáo khách nếu không có quyền kế toán).
+
+## 22/12/2026 — Top khách nợ: số ngày nợ + tô đỏ quá hạn
+- Mỗi khách ghi số ngày của khoản nợ cũ nhất chưa trả (`tuoiNoTheoKhach`, trả nợ cũ trước). Nợ chỉ có từ đầu kỳ: ghi "chưa rõ ngày", không tô đỏ; có cả đầu kỳ lẫn hoá đơn: "hơn N ngày".
+- Hạn nợ chung `CaiDat/HanNo.SoNgay`, mặc định 30 (CHỜ Vicky xác nhận), Quản trị đổi ngay trong khối, có nhật ký. Chỉ để tô đỏ, không chặn bán.
