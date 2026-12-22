@@ -7,9 +7,10 @@ import { useNghe } from '../lib/nghe'
 import { dinhDangSo } from '../lib/so'
 import { ngayVN } from '../lib/donHang'
 import { taiXlsx } from '../lib/xuatExcel'
-import { dongTon, hangDonCho, hangTrenXe, khopTinhTrang, tomTheoDonVi, type TheoSp, type TinhTrang } from '../lib/tonKho'
+import { dongTon, hangDonCho, hangTheoXe, hangTrenXe, khopTinhTrang, tomTheoDonVi, type TheoSp, type TinhTrang } from '../lib/tonKho'
 import { VO } from '../../functions/src/vo'
 import { lapBangTon } from '../../functions/src/tonTheo'
+import NguonTrenXe, { type XeCo } from '../components/NguonTrenXe'
 import { useQuyen } from '../lib/quyen'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 
@@ -32,19 +33,30 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
 
   const { ds: spRaw } = useNghe<SP>(() => collection(db, 'SanPham'), [])
   const { ds: ton, loi } = useNghe<{ Day?: number; VoRong?: number }>(() => collection(db, 'TonKho'), [])
-  const { ds: trenXe } = useNghe<{ Hang?: TheoSp }>(() => collection(db, 'TrenXe'), [])
+  const { ds: trenXe } = useNghe<{ BienSo?: string; Hang?: TheoSp }>(() => collection(db, 'TrenXe'), [])
   const { ds: noVo } = useNghe<{ NCCId: string; TenNCC: string; SoVo: number }>(() => collection(db, 'NoVoNCC'), [])
-  const { ds: chuyen } = useNghe<{ XeId: string; TrangThai: string }>(
+  const { ds: chuyen } = useNghe<{ XeId: string; TrangThai: string; HangDaChuyen?: boolean; Ngay: string; SoChuyen: number; TaiXe?: { HoTen: string } }>(
     () => query(collection(db, 'Chuyen'), where('TrangThai', 'in', ['LapKeHoach', 'DaXuatKho', 'DangGiao', 'VeKho'])), [])
   const { ds: don } = useNghe<{ TrangThai: string; ChuyenId?: string | null; Dong: { SanPhamId: string; SoLuong: number }[] }>(
     () => query(collection(db, 'DonHang'), where('TrangThai', 'in', ['Moi', 'DaGan'])), [])
-  const [tu] = useState(() => ngayVN(-7))
+  // Phiếu giao theo CHUYẾN đang chạy, không theo ngày: chuyến mở quá 7 ngày trước đây không
+  // được trừ hàng đã giao nên treo "trên xe" (22/12/2026).
+  const dangChay = (chuyen ?? []).filter((c) => c.TrangThai !== 'LapKeHoach' && !c.HangDaChuyen)
+  const idChay = dangChay.map((c) => c.id).sort().slice(0, 30)
   const { ds: giao } = useNghe<{ ChuyenId: string; Dong: { SanPhamId: string; SoLuong: number }[] }>(
-    () => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tu)), [tu])
+    () => query(collection(db, 'PhieuGiao'), where('ChuyenId', 'in', idChay.length ? idChay : ['-'])), [idChay.join(',')])
+  const [moXe, setMoXe] = useState<string | null>(null)
 
   // Hàng KM tồn chung (tonTheo.ts): không có dòng riêng, số nằm ở dòng sản phẩm gốc.
   const bang = useMemo(() => lapBangTon(spRaw ?? []), [spRaw])
   const xe = useMemo(() => hangTrenXe(trenXe ?? [], chuyen ?? [], giao ?? [], bang), [trenXe, chuyen, giao, bang])
+  const theoXe = useMemo(() => hangTheoXe(trenXe ?? [], chuyen ?? [], giao ?? [], bang), [trenXe, chuyen, giao, bang])
+  const xeCo = (id: string): XeCo[] => Object.entries(theoXe).filter(([, h]) => h[id]).map(([xid, h]) => ({
+    id: xid, con: h[id], bienSo: trenXe?.find((t) => t.id === xid)?.BienSo ?? xid, chay: dangChay.find((c) => c.XeId === xid) ?? null }))
+  const coXe = (id: string) => Object.values(theoXe).some((h) => h[id])
+  const nutXe = (id: string, chu: string) => (
+    <button type="button" className="nut-tren-xe" aria-expanded={moXe === id} onClick={(e) => { e.stopPropagation(); setMoXe(moXe === id ? null : id) }}>{chu} <span aria-hidden="true">{moXe === id ? '▴' : '▾'}</span></button>
+  )
   const cho = useMemo(() => hangDonCho(don ?? [], chuyen ?? [], bang), [don, chuyen, bang])
   const daTai = !!spRaw && !!ton
   const xeDaTai = !!trenXe && !!chuyen && !!giao
@@ -148,7 +160,7 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
 
         <section className="the the-rong">
           <h2>Hàng trong kho</h2>
-          <p className="ghi-chu">Có thể bán = trong kho trừ hàng của đơn đang chờ xuất kho.</p>
+          <p className="ghi-chu">Có thể bán = trong kho trừ hàng của đơn đang chờ xuất kho. Bấm số <b>Trên xe</b> để xem xe nào, ngày nào, đơn nào.</p>
           {loi && <p className="loi">{loi}</p>}
           {!daTai ? <p>Đang tải…</p> : (
             <table className="bang-ton tk-bang">
@@ -162,16 +174,17 @@ export default function TonKhoHienTai({ bam, moRong, goiY }: { bam?: (id: string
                     <td>
                       <strong>{d.sp.Ten}</strong>
                       <small className="ghi-chu tk-phu">{[d.sp.DonVi, d.sp.CoVo && 'có vỏ', d.sp.TrangThai === 'Inactive' && 'ngưng bán', kmCua(d.id).length > 0 && `tồn chung: ${kmCua(d.id).join(', ')}`].filter(Boolean).join(' · ')}</small>
-                      {(d.xe !== 0 || d.cho !== 0) && (
-                        <small className="ghi-chu tk-chi-hep">{[d.xe && `trên xe ${so(d.xe)}`, d.cho && `đơn chờ ${so(d.cho)}`].filter(Boolean).join(' · ')}</small>
+                      {(coXe(d.id) || d.cho !== 0) && (
+                        <small className="ghi-chu tk-chi-hep">{xeDaTai && coXe(d.id) && nutXe(d.id, `trên xe ${so(d.xe)}`)}{d.cho !== 0 && ` đơn chờ ${so(d.cho)}`}</small>
                       )}
                     </td>
                     <td><strong className={d.ton < 0 ? 'chu-loi' : d.ton === 0 ? 'ghi-chu' : ''}>{so(d.ton)}</strong></td>
-                    <td className="tk-an-hep">{!xeDaTai ? '…' : d.xe ? <>{so(d.xe)}<small className="ghi-chu tk-phu">cả xe {so(d.ton + d.xe)}</small></> : <span className="ghi-chu">—</span>}</td>
+                    <td className="tk-an-hep">{!xeDaTai ? '…' : coXe(d.id) ? <>{nutXe(d.id, so(d.xe))}<small className="ghi-chu tk-phu">cả xe {so(d.ton + d.xe)}</small></> : <span className="ghi-chu">—</span>}</td>
                     <td className="tk-an-hep">{d.cho ? so(d.cho) : <span className="ghi-chu">—</span>}</td>
                     <td className={d.coTheBan < 0 ? 'chu-loi' : ''}>{so(d.coTheBan)}</td>
                     <td className="tk-an-hep tk-dvt">{dvt(d)}</td>
                   </tr>,
+                  moXe === d.id && coXe(d.id) && <tr key={d.id + '-xe'}><td colSpan={6}><NguonTrenXe sp={d.id} ten={d.sp.Ten} dvt={dvt(d)} xe={xeCo(d.id)} bang={bang} /></td></tr>,
                   moRong?.(d.id) && <tr key={d.id + '-mo'}><td colSpan={6}>{moRong(d.id)}</td></tr>,
                 ])}
               </tbody>

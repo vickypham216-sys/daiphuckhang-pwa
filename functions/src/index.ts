@@ -28,7 +28,7 @@ import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
 import { coGiamGia, coGiaoThieu, coTangGia, kiemTraPhieuGiao, tienCoc, tienHang, type DongGiao, type VoGiao } from "./giaoLogic";
-import { batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
+import { buXeAm, tinhDoHangXe, batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
 
 initializeApp();
 /** Bảng tồn chung (tonTheo.ts): đọc cả danh mục sản phẩm (ít dòng) trong transaction. */
@@ -911,6 +911,9 @@ export const tuChotChuyen = onCall(async (req) => {
   const c = (await db().collection("Chuyen").doc(chuyenId).get()).data();
   if (!c) throw new HttpsError("not-found", "Không tìm thấy chuyến.");
   if (c.TrangThai === "HoanThanh") return { DaChot: true };
+  // Tài xế quên bấm "Xong giao, về kho": kho / Admin kết thúc thay khi mọi đơn đã có phiếu (22/12/2026).
+  const thay = req.data?.KetThucThay === true && c.TrangThai === "DangGiao";
+  if (thay) await batBuocQuyen(req, "xuatkho");
   const to: string[] = c.ToXeUids ?? [c.TaiXe?.uid, ...((c.PhuXe ?? []) as { uid: string }[]).map((x) => x.uid)].filter(Boolean);
   let nguoi: { uid: string; HoTen: string };
   if (to.includes(uid)) {
@@ -919,7 +922,7 @@ export const tuChotChuyen = onCall(async (req) => {
     nguoi = { uid, HoTen: String(hs.HoTen ?? "") };
   } else nguoi = await batBuocQuyen(req, "xuatkho");
   try {
-    return await chotChuyen(nguoi, { ChuyenId: chuyenId, DeLai: true, GhiChu: "Tự chốt khi tài xế bấm xong giao (không đếm)" }, true);
+    return await chotChuyen(nguoi, { ChuyenId: chuyenId, DeLai: true, GhiChu: thay ? `${nguoi.HoTen} kết thúc chuyến thay tài xế (không đếm)` : "Tự chốt khi tài xế bấm xong giao (không đếm)" }, true, thay);
   } catch (e) {
     // Kho vừa chốt tay cùng lúc → coi như xong.
     if ((await db().collection("Chuyen").doc(chuyenId).get()).data()?.TrangThai === "HoanThanh") return { DaChot: true };
@@ -928,7 +931,7 @@ export const tuChotChuyen = onCall(async (req) => {
 });
 
 /** Chốt chuyến. `khongDem` = không đếm, để lại hàng trên xe (tuChotChuyen). */
-async function chotChuyen(nguoi: { uid: string; HoTen: string }, data: Record<string, unknown> | undefined, khongDem: boolean) {
+async function chotChuyen(nguoi: { uid: string; HoTen: string }, data: Record<string, unknown> | undefined, khongDem: boolean, thay = false) {
   const req = { data };
   const chuyenId = req.data?.ChuyenId;
   if (typeof chuyenId !== "string" || !chuyenId) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
@@ -952,7 +955,7 @@ async function chotChuyen(nguoi: { uid: string; HoTen: string }, data: Record<st
     const c = await tx.get(refC);
     if (!c.exists) throw new HttpsError("not-found", "Không tìm thấy chuyến.");
     const cd = c.data()!;
-    if (cd.TrangThai !== "VeKho") throw new HttpsError("failed-precondition", "Tài xế chưa bấm \"Xong giao, về kho\".");
+    if (cd.TrangThai !== "VeKho" && !(thay && cd.TrangThai === "DangGiao")) throw new HttpsError("failed-precondition", "Tài xế chưa bấm \"Xong giao, về kho\".");
     const toNay: string[] = cd.ToXeUids ?? [];
 
     // Chuyến kế tiếp của xe trong ngày (nếu đã có) — để biết có bắt buộc đếm không.
@@ -1039,7 +1042,9 @@ async function chotChuyen(nguoi: { uid: string; HoTen: string }, data: Record<st
     const refPx = db().collection("PhieuXuat").doc(chuyenId);
     const px = await tx.get(refPx);
     const tuDong = px.data()?.TuDong === true && !!demDayTon;
-    const chinh: TheoSp = tuDong ? Object.fromEntries(Object.entries(chenhLech(pc.Day, dDay)).filter(([, n]) => n)) : {};
+    const chinh: TheoSp = tuDong ? Object.fromEntries(Object.entries(chenhLech(pc.Day, dDay)).filter(([, n]) => n))
+      : khongDem && px.exists ? buXeAm(pc.Day) : {}; // không đếm mà xe âm → trừ bù ở kho (22/12/2026)
+    const coChinh = tuDong || Object.keys(chinh).length > 0;
     for (const [k, n] of Object.entries(chinh)) pc.Day[k] = (pc.Day[k] ?? 0) + n;
     const clDay = chenhLech(pc.Day, dDay), clVo = chenhLech(pc.VoRong, dVo);
 
@@ -1053,7 +1058,7 @@ async function chotChuyen(nguoi: { uid: string; HoTen: string }, data: Record<st
     const refTon = spIds.map((id) => db().collection("TonKho").doc(id));
     const snapTon = await Promise.all(refTon.map((r) => tx.get(r)));
     const tenSp: Record<string, { Ten: string; DonVi: string; CoVo: boolean }> = {};
-    if (tuDong) {
+    if (coChinh) {
       const can = Object.keys(chinh).filter((k) => !(px.data()!.Dong as DongXuat[]).some((d) => d.SanPhamId === k));
       const snapSp = await Promise.all(can.map((id) => tx.get(db().collection("SanPham").doc(id))));
       can.forEach((id, i) => (tenSp[id] = { Ten: String(snapSp[i].data()?.Ten ?? id), DonVi: String(snapSp[i].data()?.DonVi ?? ""), CoVo: snapSp[i].data()?.CoVo === true }));
@@ -1074,13 +1079,13 @@ async function chotChuyen(nguoi: { uid: string; HoTen: string }, data: Record<st
       const t = snapTon[i].data() ?? {};
       tx.set(refTon[i], { Day: (t.Day ?? 0) + (deLai ? 0 : Math.max(0, dDay[id] ?? 0)) - (chinh[id] ?? 0), CapNhat: FieldValue.serverTimestamp() }, { merge: true });
     });
-    if (tuDong && Object.keys(chinh).length)
+    if (Object.keys(chinh).length)
       tx.update(refPx, { Dong: apChinhXuat(px.data()!.Dong as DongXuat[], chinh, (id) => tenSp[id]), ChinhKhiChot: chinh });
     ghiCongNoChuyen(tx, cn, refCn, snapCn, phieuThu);
     const doiSoat = {
       ChuyenId: chuyenId, Ngay: cd.Ngay, BienSo: cd.BienSo, SoChuyen: cd.SoChuyen, TaiXe: cd.TaiXe, PhuXe: cd.PhuXe ?? [],
       PhaiCo: { Day: pc.Day, VoRong: pc.VoRong }, Dem: phaiDem || demDay ? { Day: dDay, VoRong: dVo } : null,
-      ChenhLech: { Day: clDay, VoRong: clVo }, DeLai: deLai, CoDem: !!demDay, ChinhXuatTuDong: tuDong ? chinh : null,
+      ChenhLech: { Day: clDay, VoRong: clVo }, DeLai: deLai, CoDem: !!demDay, ChinhXuatTuDong: coChinh ? chinh : null,
       TienMatPhaiNop: pc.TienMat, GhiChu: ghiChu || null,
       Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp(),
     };
@@ -1094,6 +1099,41 @@ async function chotChuyen(nguoi: { uid: string; HoTen: string }, data: Record<st
   });
   return kq;
 }
+
+// ── NHẬN HÀNG TRÊN XE VỀ KHO (22/12/2026) ───────────────────────────────
+// Từ khi tự chốt (không đếm), hàng không giao được / khách bớt nằm lại trên xe, mà chuyến
+// sau lại xuất đủ theo đơn → số trên xe treo mãi. Kho nhận về (hoặc trừ bù khi xe âm).
+// Tổng kho + xe không đổi. Ghi DieuChinhTon nên báo cáo Xuất nhập tồn vẫn khớp.
+export const nhanHangTuXe = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "xuatkho");
+  const { XeId: xeId, SanPhamId: spId, SoLuong: soLuong, DangCo: thay } = (req.data ?? {}) as Record<string, unknown>;
+  if (typeof xeId !== "string" || !xeId || typeof spId !== "string" || !spId || spId === VO) throw new HttpsError("invalid-argument", "Thiếu xe hoặc sản phẩm.");
+  return db().runTransaction(async (tx) => {
+    const refXe = db().collection("TrenXe").doc(xeId);
+    const refTon = db().collection("TonKho").doc(spId);
+    const [xe, ton, sp, chay] = await Promise.all([tx.get(refXe), tx.get(refTon), tx.get(db().collection("SanPham").doc(spId)),
+      tx.get(db().collection("Chuyen").where("XeId", "==", xeId).where("TrangThai", "in", ["DaXuatKho", "DangGiao", "VeKho"]))]);
+    const bang = await docBangTon(tx);
+    if (!xe.exists || !sp.exists) throw new HttpsError("not-found", "Không tìm thấy xe hoặc sản phẩm.");
+    const bienSo = String(xe.data()!.BienSo ?? xeId), ten = String(sp.data()!.Ten ?? "");
+    const mo = chay.docs.find((d) => d.data().HangDaChuyen !== true);
+    if (mo) throw new HttpsError("failed-precondition", `Xe ${bienSo} còn chuyến ${mo.data().SoChuyen} chưa xong — kết thúc chuyến đó trước rồi mới nhận hàng về kho.`);
+    const hang = gopTheoTon(xe.data()!.Hang ?? {}, bang);
+    const dangCo = hang[spId] ?? 0;
+    if (dangCo !== thay) throw new HttpsError("failed-precondition", `Số trên xe vừa đổi (${dangCo}) — xem lại rồi bấm lần nữa.`);
+    const n = tinhDoHangXe(dangCo, soLuong);
+    if (typeof n === "string") throw new HttpsError("invalid-argument", n);
+    const day = Number(ton.data()?.Day ?? 0), luc = FieldValue.serverTimestamp();
+    const lyDo = n > 0 ? `Nhận hàng còn trên xe ${bienSo} về kho` : `Trừ bù kho cho xe ${bienSo} (giao nhiều hơn số đã xuất)`;
+    tx.set(refXe, { Hang: { ...hang, [spId]: dangCo - n }, CapNhat: luc }, { mergeFields: ["Hang", "CapNhat"] });
+    tx.set(refTon, { SanPhamId: spId, Ten: ten, Day: day + n, CapNhat: luc }, { merge: true });
+    tx.set(db().collection("DieuChinhTon").doc(), { SanPhamId: spId, Ten: ten, Truoc: { Day: day, VoRong: 0 }, Sau: { Day: day + n, VoRong: 0 },
+      LyDo: lyDo, XeId: xeId, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "TonKho", MaDoiTuong: spId, TenDoiTuong: ten, MoTa: lyDo,
+      ThayDoi: [...soSanh({ Day: day }, { Day: day + n }), { Truong: `Trên xe ${bienSo}`, Cu: String(dangCo), Moi: String(dangCo - n) }], LyDo: lyDo });
+    return { SoLuong: n, ConTrenXe: dangCo - n };
+  });
+});
 
 // ── CÔNG NỢ ĐẦU KỲ ───────────────────────────────────────────────────────
 // Admin dán bảng từ Excel (app đã đọc thành dòng). Mỗi dòng: tìm khách (SĐT,

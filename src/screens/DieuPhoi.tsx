@@ -88,9 +88,10 @@ function FormChuyen({
   const [ban, setBan] = useState(false)
   const [daDienSan, setDaDienSan] = useState<string | null>(null)
 
-  const dsTaiXe = nhanVien.filter((n) => n.VaiTro === 'TaiXe' || n.uid === taiXe)
+  // Thủ kho cũng đi giao được (22/12/2026, Vicky).
+  const dsTaiXe = nhanVien.filter((n) => n.VaiTro === 'TaiXe' || n.VaiTro === 'ThuKho' || n.uid === taiXe)
   // Tài xế cũng có thể đi phụ xe cho người khác.
-  const dsPhuXe = nhanVien.filter((n) => (n.VaiTro === 'PhuXe' || n.VaiTro === 'TaiXe') && n.uid !== taiXe)
+  const dsPhuXe = nhanVien.filter((n) => ['PhuXe', 'TaiXe', 'ThuKho'].includes(n.VaiTro) && n.uid !== taiXe)
   const ten = (u: string) => nhanVien.find((n) => n.uid === u)?.HoTen ?? '(không rõ)'
 
   function chonXe(id: string) {
@@ -201,7 +202,7 @@ function FormChuyen({
           <option value="">— Chọn tài xế —</option>
           {dsTaiXe.map((n) => (
             <option key={n.uid} value={n.uid}>
-              {n.HoTen}
+              {n.HoTen}{n.VaiTro === 'ThuKho' ? ' (thủ kho)' : ''}
             </option>
           ))}
         </select>
@@ -221,7 +222,7 @@ function FormChuyen({
               onChange={(e) => setPhuXe(e.target.checked ? [...phuXe, n.uid] : phuXe.filter((p) => p !== n.uid))}
             />
             {n.HoTen}
-            {n.VaiTro === 'TaiXe' && <small> (tài xế)</small>}
+            {n.VaiTro !== 'PhuXe' && <small> ({n.VaiTro === 'ThuKho' ? 'thủ kho' : 'tài xế'})</small>}
           </label>
         ))}
       </fieldset>

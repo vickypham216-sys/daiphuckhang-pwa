@@ -18,22 +18,84 @@ export const CHUYEN_DANG_CHAY = ['DaXuatKho', 'DangGiao', 'VeKho'] as const
 
 const cong = (m: TheoSp, k: string, n: number) => { m[k] = (m[k] ?? 0) + n }
 
-/** Hàng còn trên xe (chưa giao) theo sản phẩm. */
-export function hangTrenXe(
+/** Hàng còn trên TỪNG xe (chưa giao) theo sản phẩm: { xeId: { sp: số } }. */
+export function hangTheoXe(
   trenXe: { id: string; Hang?: TheoSp }[],
   chuyen: { id: string; XeId: string; TrangThai: string; HangDaChuyen?: boolean }[],
   phieuGiao: { ChuyenId: string; Dong: { SanPhamId: string; SoLuong: number }[] }[],
   bang: BangTon = {},
-): TheoSp {
+): Record<string, TheoSp> {
   // Chuyến đã chuyển hàng sang chuyến sau: phiếu giao của nó đã trừ sẵn trong TrenXe.
   const dangChay = new Map(chuyen.filter((c) => (CHUYEN_DANG_CHAY as readonly string[]).includes(c.TrangThai) && !c.HangDaChuyen).map((c) => [c.id, c.XeId]))
-  const kq: TheoSp = {}
-  for (const x of trenXe) for (const [sp, n] of Object.entries(x.Hang ?? {})) cong(kq, idTon(bang, sp), n)
+  const kq: Record<string, TheoSp> = {}
+  for (const x of trenXe) for (const [sp, n] of Object.entries(x.Hang ?? {})) cong((kq[x.id] ??= {}), idTon(bang, sp), n)
   for (const p of phieuGiao) {
-    if (!dangChay.has(p.ChuyenId)) continue
-    for (const d of p.Dong) cong(kq, idTon(bang, d.SanPhamId), -d.SoLuong)
+    const xe = dangChay.get(p.ChuyenId)
+    if (!xe) continue
+    for (const d of p.Dong) cong((kq[xe] ??= {}), idTon(bang, d.SanPhamId), -d.SoLuong)
   }
   return kq
+}
+
+/** Hàng còn trên xe (chưa giao) theo sản phẩm, cộng mọi xe. */
+export function hangTrenXe(...a: Parameters<typeof hangTheoXe>): TheoSp {
+  const kq: TheoSp = {}
+  for (const h of Object.values(hangTheoXe(...a))) for (const [sp, n] of Object.entries(h)) cong(kq, sp, n)
+  return kq
+}
+
+// ── SỐ TRÊN XE TỪ ĐÂU RA (22/12/2026, Vicky: "10 bình đó ở xe nào, đơn nào, ngày nào") ──
+type DongSL = { SanPhamId: string; SoLuong: number }
+export interface XuatXe { id: string; Ngay: string; SoChuyen: number; Dong: DongSL[]; DauChuyen?: { Hang?: TheoSp }; luc: number }
+export interface DonXe { id: string; ChuyenId?: string | null; TenKhach: string; MaDon?: string; TrangThai: string; LyDoHuy?: string | null; Dong: DongSL[]; suaLuc?: number }
+export interface GiaoXe { id: string; ChuyenId: string; DonId?: string | null; TenKhach: string; KhongGiao?: boolean; Dong: DongSL[] }
+export interface DongNguon { ten: string; ma?: string; dat: number; giao: number; vi: string }
+export interface ChuyenNguon { id: string; ngay: string; soChuyen: number; dau: number; xuat: number; giao: number; lech: number; ngoaiDon: number; don: DongNguon[] }
+
+const slCua = (dong: DongSL[], sp: string, bang: BangTon) => dong.reduce((n, d) => n + (idTon(bang, d.SanPhamId) === sp ? d.SoLuong : 0), 0)
+const dauCua = (x: XuatXe, sp: string, bang: BangTon) => Object.entries(x.DauChuyen?.Hang ?? {}).reduce((n, [k, v]) => n + (idTon(bang, k) === sp ? v : 0), 0)
+
+/** Các chuyến (mới → cũ) làm nên số đang có: lùi tới chuyến lên đường khi xe còn 0 bình loại này. */
+export function chuoiChuyen(xuat: XuatXe[], sp: string, bang: BangTon = {}): XuatXe[] {
+  const kq: XuatXe[] = []
+  for (const x of [...xuat].sort((a, b) => b.luc - a.luc)) {
+    kq.push(x)
+    if (dauCua(x, sp, bang) === 0) break
+  }
+  return kq
+}
+
+/** Một chuyến: đầu chuyến + xuất − giao, và từng đơn có mặt hàng này. */
+export function nguonChuyen(x: XuatXe, don: DonXe[], giao: GiaoXe[], sp: string, bang: BangTon = {}): ChuyenNguon {
+  const pg = giao.filter((p) => p.ChuyenId === x.id)
+  const theoDon = new Map(pg.filter((p) => p.DonId).map((p) => [p.DonId!, p]))
+  const dong: DongNguon[] = []
+  for (const d of don.filter((k) => k.ChuyenId === x.id)) {
+    const dat = slCua(d.Dong, sp, bang)
+    const p = theoDon.get(d.id)
+    if (p) theoDon.delete(d.id)
+    let g = p && !p.KhongGiao ? slCua(p.Dong, sp, bang) : 0
+    let vi = ''
+    if (d.TrangThai === 'Huy' && !p) {
+      if ((d.LyDoHuy ?? '').startsWith('Huỷ hoá đơn')) { g = dat; vi = 'đã giao, sau đó khách trả hàng (hàng đã về kho)' }
+      else if ((d.suaLuc ?? 0) < x.luc) continue // huỷ trước khi xe đi: hàng chưa lên xe
+      else vi = 'đơn huỷ sau khi xe đi'
+    } else if (!p) vi = 'chưa giao'
+    else if (p.KhongGiao) vi = 'không giao được'
+    else if (g < dat) vi = 'giao thiếu'
+    else if (g > dat) vi = 'giao nhiều hơn đơn'
+    if (dat || g) dong.push({ ten: d.TenKhach, ma: d.MaDon, dat, giao: g, vi })
+  }
+  const daKe = new Set(don.filter((k) => k.ChuyenId === x.id).map((k) => k.id))
+  for (const p of pg) {
+    if (p.DonId && daKe.has(p.DonId)) continue
+    const g = p.KhongGiao ? 0 : slCua(p.Dong, sp, bang)
+    if (g) dong.push({ ten: p.TenKhach, dat: 0, giao: g, vi: 'bán tại chỗ, không có đơn' })
+  }
+  const xuat = slCua(x.Dong, sp, bang)
+  const tongGiao = dong.reduce((n, d) => n + d.giao, 0)
+  return { id: x.id, ngay: x.Ngay, soChuyen: x.SoChuyen, dau: dauCua(x, sp, bang), xuat, giao: tongGiao, lech: xuat - tongGiao,
+    ngoaiDon: xuat - dong.reduce((n, d) => n + d.dat, 0), don: dong }
 }
 
 /** Hàng đơn đang chờ xuất kho theo sản phẩm. */

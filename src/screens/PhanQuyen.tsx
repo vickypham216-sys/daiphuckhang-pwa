@@ -134,7 +134,7 @@ export default function PhanQuyen() {
           ))}
         </div>
         <p className="ghi-chu">{TEN_VAI_TRO[vt]}: {soNguoi(vt).length} người{coRieng(vt) ? ` (${coRieng(vt)} người có quyền riêng)` : ''} · đang dùng {Array.isArray(mauCua(vt)) ? 'mẫu đã chỉnh' : 'quyền mặc định'}.
-          {(vt === 'TaiXe' || vt === 'PhuXe') && ' Việc trên đường (nhận hàng, giao, thu tiền, giảm giá) đi theo chuyến được gán. Cho tăng giá khi giao: Hàng hoá → Thiết lập giá → "Tăng giá khi giao" (không phải Sửa đơn).'}</p>
+          {(vt === 'TaiXe' || vt === 'PhuXe' || vt === 'ThuKho') && ' Việc trên đường (nhận hàng, giao, thu tiền, giảm giá) đi theo chuyến được gán. Cho tăng giá khi giao: Hàng hoá → Thiết lập giá → "Tăng giá khi giao" (không phải Sửa đơn).'}</p>
         {mau.ds && <BangTick tien="vt-" ds={dangVt} dat={setDsVt} khoa={ban} />}
         <div className="hang-nut">
           <button disabled={ban || !dsVt} onClick={() => luuVt(chuanQuyen(dangVt))}>Lưu cho {TEN_VAI_TRO[vt]}</button>

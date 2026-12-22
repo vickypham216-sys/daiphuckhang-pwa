@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh } from "./ketThucLogic"
+import { buXeAm, tinhDoHangXe, batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh } from "./ketThucLogic"
 
 const p = (x: Partial<PhieuTinh>): PhieuTinh => ({ KhachHangId: "k1", TenKhach: "A", Dong: [], Vo: [], TT: { TienMat: 0, ChuyenKhoan: 0, GhiNo: 0 }, ...x })
 const ds = [
@@ -42,3 +42,11 @@ assert.equal(batBuocDem(true, ["a", "b"], ["b", "a"]), false)
 assert.equal(batBuocDem(true, ["a", "b"], ["a", "c"]), true)
 assert.equal(batBuocDem(true, ["a"], null), true)
 console.log("ketThucLogic: OK")
+
+// Tự chốt không đếm: xe âm → trừ bù kho; hàng dư giữ nguyên trên xe.
+assert.deepEqual(buXeAm({ a: -10, b: 1, c: 0 }), { a: 10 })
+assert.equal(tinhDoHangXe(3, 2), 2)
+assert.equal(tinhDoHangXe(-10, 1), -10)
+assert.equal(typeof tinhDoHangXe(3, 4), "string")
+assert.equal(typeof tinhDoHangXe(3, 0), "string")
+assert.equal(typeof tinhDoHangXe(0, 1), "string")

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { canhBaoLenDon, conChoDon, dongTon, hangDonCho, hangTrenXe, khopTinhTrang, tomTheoDonVi } from '../src/lib/tonKho'
+import { canhBaoLenDon, conChoDon, dongTon, hangDonCho, hangTheoXe, hangTrenXe, chuoiChuyen, nguonChuyen, khopTinhTrang, tomTheoDonVi } from '../src/lib/tonKho'
 
 const chuyen = [
   { id: 'c1', XeId: 'x1', TrangThai: 'DangGiao' },
@@ -23,6 +23,26 @@ assert.deepEqual(
     { TrangThai: 'DaGiao', ChuyenId: 'c1', Dong: [{ SanPhamId: 'b', SoLuong: 99 }] },
   ], chuyen),
   { b: 13, t: 1 })
+
+// Từng xe: x1 +5, x2 −5 → tổng 0 nhưng vẫn thấy hai xe lệch.
+assert.deepEqual(hangTheoXe([{ id: 'x1', Hang: { b: 5 } }, { id: 'x2', Hang: { km: -5 } }], [], [], { km: 'b' }), { x1: { b: 5 }, x2: { b: -5 } })
+
+// Nguồn số trên xe: lùi tới chuyến khởi hành lúc xe còn 0.
+const X = (id: string, luc: number, sl: number, dau: number) => ({ id, luc, Ngay: '2026-12-20', SoChuyen: 1, Dong: [{ SanPhamId: 'b', SoLuong: sl }], DauChuyen: { Hang: { b: dau } } })
+assert.deepEqual(chuoiChuyen([X('a', 1, 5, 3), X('b', 2, 20, 0), X('c', 3, 8, -10)], 'b').map((x) => x.id), ['c', 'b'])
+// Xuất 20 theo đơn; sau khi xe đi đơn A sửa 10 → 20 và giao đủ 20: âm 10, lý do "đơn sửa tăng".
+const am10 = nguonChuyen(X('b', 2, 20, 0), [
+  { id: 'A', ChuyenId: 'b', TenKhach: 'A', TrangThai: 'DaGiao', Dong: [{ SanPhamId: 'b', SoLuong: 20 }] },
+  { id: 'B', ChuyenId: 'b', TenKhach: 'B', TrangThai: 'DaGiao', Dong: [{ SanPhamId: 'b', SoLuong: 10 }] },
+  { id: 'H', ChuyenId: 'b', TenKhach: 'H', TrangThai: 'Huy', suaLuc: 1, Dong: [{ SanPhamId: 'b', SoLuong: 7 }] },
+], [{ id: 'A', ChuyenId: 'b', DonId: 'A', TenKhach: 'A', Dong: [{ SanPhamId: 'b', SoLuong: 20 }] }, { id: 'B', ChuyenId: 'b', DonId: 'B', TenKhach: 'B', Dong: [{ SanPhamId: 'b', SoLuong: 10 }] }], 'b')
+assert.equal(am10.lech, -10); assert.equal(am10.ngoaiDon, -10); assert.equal(am10.don.length, 2)
+// Giao thiếu 1, một đơn huỷ sau khi xe đi: hàng nằm lại xe.
+const du = nguonChuyen(X('b', 2, 15, 0), [
+  { id: 'A', ChuyenId: 'b', TenKhach: 'A', TrangThai: 'DaGiao', Dong: [{ SanPhamId: 'b', SoLuong: 10 }] },
+  { id: 'H', ChuyenId: 'b', TenKhach: 'H', TrangThai: 'Huy', suaLuc: 5, Dong: [{ SanPhamId: 'b', SoLuong: 5 }] },
+], [{ id: 'A', ChuyenId: 'b', DonId: 'A', TenKhach: 'A', Dong: [{ SanPhamId: 'b', SoLuong: 9 }] }], 'b')
+assert.equal(du.lech, 6); assert.equal(du.ngoaiDon, 0); assert.deepEqual(du.don.map((x) => x.vi), ['giao thiếu', 'đơn huỷ sau khi xe đi'])
 
 const d = dongTon('b', 10, { b: 6 }, { b: 13 })
 assert.deepEqual(d, { id: 'b', ton: 10, xe: 6, cho: 13, coTheBan: -3 })

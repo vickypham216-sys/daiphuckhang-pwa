@@ -31,18 +31,22 @@ export default function HangHoa() {
   const { ds: spRaw, loi } = useNghe<SP>(() => collection(db, 'SanPham'), [])
   const { ds: ton } = useNghe<{ Day?: number }>(() => collection(db, 'TonKho'), [])
   const { ds: trenXe } = useNghe<{ Hang?: TheoSp }>(() => collection(db, 'TrenXe'), [])
-  const { ds: chuyen } = useNghe<{ XeId: string; TrangThai: string }>(
+  const { ds: chuyen } = useNghe<{ XeId: string; TrangThai: string; HangDaChuyen?: boolean }>(
     () => query(collection(db, 'Chuyen'), where('TrangThai', 'in', ['LapKeHoach', 'DaXuatKho', 'DangGiao', 'VeKho'])), [])
   const { ds: don } = useNghe<{ TrangThai: string; ChuyenId?: string | null; Dong: { SanPhamId: string; SoLuong: number }[] }>(
     () => query(collection(db, 'DonHang'), where('TrangThai', 'in', ['Moi', 'DaGan'])), [])
   const { ds: giao } = useNghe<PhieuGiaoSL & { ChuyenId: string }>(() => query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tu)), [tu])
+  // Hàng đã giao của chuyến đang chạy: lấy theo chuyến (chuyến mở lâu hơn số ngày trên vẫn trừ đủ).
+  const idChay = (chuyen ?? []).filter((c) => c.TrangThai !== 'LapKeHoach' && !c.HangDaChuyen).map((c) => c.id).sort().slice(0, 30)
+  const { ds: giaoChay } = useNghe<PhieuGiaoSL & { ChuyenId: string }>(
+    () => query(collection(db, 'PhieuGiao'), where('ChuyenId', 'in', idChay.length ? idChay : ['-'])), [idChay.join(',')])
   // PhieuNhap chỉ người có quyền Kho đọc được — người khác không mở truy vấn (khỏi lỗi quyền).
   const { ds: nhap } = useNghe<PhieuNhapGV>(
     () => query(collection(db, xemGiaVon ? 'PhieuNhap' : 'SanPham'), ...(xemGiaVon ? [orderBy('Ngay', 'desc'), limit(300)] : [limit(1)])), [xemGiaVon])
 
   // Hàng KM tồn chung (tonTheo.ts): không có dòng riêng, số (cả bán TB/ngày) nằm ở dòng gốc.
   const bang = useMemo(() => lapBangTon(spRaw ?? []), [spRaw])
-  const xe = useMemo(() => hangTrenXe(trenXe ?? [], chuyen ?? [], giao ?? [], bang), [trenXe, chuyen, giao, bang])
+  const xe = useMemo(() => hangTrenXe(trenXe ?? [], chuyen ?? [], giaoChay ?? [], bang), [trenXe, chuyen, giaoChay, bang])
   const cho = useMemo(() => hangDonCho(don ?? [], chuyen ?? [], bang), [don, chuyen, bang])
   const gv = useMemo(() => (xemGiaVon ? giaNhapGanNhat(nhap ?? []) : {}), [nhap, xemGiaVon])
   const tb = useMemo(() => gopTheoTon(banTrungBinh((giao ?? []).filter((p) => p.Ngay < homNay), SO_NGAY_TB), bang), [giao, homNay, bang])
