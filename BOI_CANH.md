@@ -1393,3 +1393,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - `batDauGiao` gọi `ketThucChuyenQuen`: chuyến `DangGiao` khác của xe, MỌI đơn đã có phiếu (hoặc đã huỷ) → tự chốt như "Kết thúc thay". Chỉ khi chuyến cũ là ngày trước, hoặc người bấm thuộc tổ xe chuyến cũ. Cùng ngày khác tổ: vẫn chặn (máy kia có thể còn phiếu thu nợ chưa gửi).
 - Còn đơn chưa có phiếu: báo tên khách, ngày, tài xế của chuyến cũ.
 - Điều phối: thẻ "Chuyến ngày cũ chưa kết thúc" + nút Kết thúc chuyến (quyền `xuatkho`).
+
+## 22/12/2026 — Form giao hàng: lại dùng ô nhập "Số tiền thu" (Vicky yêu cầu)
+- Bỏ 4 nút (Tiền mặt / Chuyển khoản / Nợ hết / Trả một phần). Nay: ô **Số tiền thu** + nút **Đủ** + chọn **Tiền mặt / Chuyển khoản**. Phần thiếu tự ghi nợ.
+- `traGo`: '' = chưa nhập (lưu sẽ hỏi "Ghi khách NỢ HẾT …?"), null = đã bấm Đủ (bám số phải thu khi sửa vỏ), chuỗi số = nhập tay.
+- Có tiền thu mà chưa chọn TM/CK: không cho lưu (không mặc định tiền mặt, tránh sai số tiền tài xế phải nộp).
+- Dùng chung cho Bán tại kho.
