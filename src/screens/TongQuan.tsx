@@ -73,7 +73,7 @@ function Viec({ so, nhan, phu, di, gap, chan }: { so: number; nhan: string; phu?
 
 export default function TongQuan({ di }: { di: DiToi }) {
   const homNay = ngayVN(), homQua = ngayVN(-1), mai = ngayVN(1)
-  const { co } = useQuyen()
+  const { co, laAdmin } = useQuyen()
   const xemTien = co('ketoan')
   const xemDieuPhoi = co('dieuphoi')
   const xemKho = co('nhaphang') || co('xuatkho')
@@ -144,7 +144,7 @@ export default function TongQuan({ di }: { di: DiToi }) {
     xemDieuPhoi && <Viec key="gan" so={chuaGan.length} nhan="đơn hôm nay chưa gán xe" di={() => di('dieuphoi')} gap />,
     // Bỏ việc "chuyến chưa xuất kho" (10/12/2026): tài xế bấm Giao là tự xuất theo đơn.
     xemKho && <Viec key="ve" so={chot.homNay.length} nhan="xe đã về hôm nay, chờ đếm & chốt (chốt trong ngày)" phu={chot.homNay.map((c) => `${c.BienSo} C${c.SoChuyen}`).join(', ')} di={() => di('kho', 'xuat')} gap />,
-    xemTien && <Viec key="nop" so={(choNop ?? []).length} nhan="chuyến chờ nộp tiền mặt" phu={`${dinhDangSo(tienChoNop)}đ`} di={() => di('ketoan', 'tien')} />,
+    xemTien && <Viec key="nop" so={(choNop ?? []).length} nhan="chuyến chờ nộp tiền mặt" phu={co('nhantien') && !laAdmin ? 'đếm tiền rồi nhập' : `${dinhDangSo(tienChoNop)}đ`} di={() => di('ketoan', 'tien')} />,
     xemTien && <Viec key="ck" so={soCk} nhan="khoản chuyển khoản chờ xác nhận" phu={`${dinhDangSo(ckCho)}đ`} di={() => di('ketoan', 'ck')} />,
     xemTien && <Viec key="giam" so={giam.length} nhan="phiếu đổi giá (giảm / tăng) hôm nay cần soát" di={() => di('ketoan', 'soat')} />,
     xemSua && xemTien && <Viec key="suahd" so={suaSauChot.length} gap nhan="hoá đơn sửa / huỷ SAU chốt chưa soát — soát công nợ"

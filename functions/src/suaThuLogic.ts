@@ -97,7 +97,7 @@ export function tinhSuaThu(cu: ThuCu, moi: ThuMoi, quyen: { xacNhanCK: boolean; 
         if (soNhan < 0) return "Số kế toán đã nhận không thể âm."
       }
       nopTien = { ...nt, PhaiNop: phaiNop, SoNhan: soNhan, ChenhLech: soNhan - phaiNop }
-    } else nopTien = { TrangThai: phaiNop > 0 ? "ChoNop" : "KhongCo", PhaiNop: phaiNop }
+    } else nopTien = { ...nt, TrangThai: phaiNop > 0 ? "ChoNop" : "KhongCo", PhaiNop: phaiNop }
   }
   return { GhiNo: ghiNo, ck, NoTienThem: noTienThem || 0, nopTien, PhanBo: phanBoLai(cu.PhanBo, tongCu, tongMoi) }
 }
