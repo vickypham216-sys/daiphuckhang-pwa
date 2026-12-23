@@ -2006,3 +2006,12 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .nt-phieu li > .sua-thu { grid-column: 1 / -1; }
 .nhan-tien > .hang-nut input { flex: 1 1 170px; }
 .nhan-tien > .hang-nut input ~ button { flex: 0 0 auto; }
+.tx-thieu-dau { display: flex; justify-content: space-between; gap: 12px; max-width: 560px; }
+.tx-thieu-ds { list-style: none; margin: 0; padding: 0; max-width: 560px; }
+.tx-thieu-ds li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--vien-nhat); }
+.tx-thieu-ds small { display: block; }
+.nhan-tien > details > summary { cursor: pointer; min-height: 40px; padding: 8px 0; color: var(--chu-phu); }
+.nhan-tien > .bang-chia { max-width: 560px; }
+.nt-phieu li.da-huy > span, .nt-phieu li.da-huy > b { opacity: .6; }
+.nt-phieu li.da-huy > b { text-decoration: line-through; }
+.tx-huy { grid-column: 1 / -1; display: grid; gap: 8px; }

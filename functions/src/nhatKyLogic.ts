@@ -40,6 +40,7 @@ export const TEN_BO_SUU_TAP: Record<string, string> = {
   TrenXe: "Hàng trên xe",
   NoVoNCC: "Nợ vỏ nhà cung cấp",
   ThuNCC: "NCC trả lại tiền",
+  NopBu: "Tài xế nộp bù",
   CongNoKhach: "Công nợ khách",
   VaiTro: "Quyền theo vai trò",
   ViTriKhach: "Vị trí khách",

@@ -76,7 +76,7 @@ export default function SuaTienThu({ loai, id, dong }: { loai: 'PhieuGiao' | 'Ph
           {khId && (daGhiSo || kq.NoTienThem !== 0) && <li>Khách nợ tổng: {dinhDangSo(noCu)} → <b>{dinhDangSo(noMoi)}đ</b></li>}
           {!daGhiSo && <li>Chuyến chưa chốt: lúc chốt sẽ tính theo số mới.</li>}
           {nt && <li>Tài xế phải nộp cả chuyến: {dinhDangSo(nopTien!.PhaiNop)} → <b>{dinhDangSo(nt.PhaiNop)}đ</b></li>}
-          {nt && daNop && <li className={nt.ChenhLech ? 'canh-bao-chu' : ''}>Kế toán đã nhận {dinhDangSo(nt.SoNhan)}đ → {nt.ChenhLech ? <b>{nt.ChenhLech < 0 ? 'thiếu' : 'dư'} {dinhDangSo(Math.abs(nt.ChenhLech))}đ</b> : <b>khớp</b>}</li>}
+          {nt && daNop && <li className={nt.ChenhLech ? 'canh-bao-chu' : ''}>Kế toán đã nhận {dinhDangSo(nt.SoNhan)}đ{Number(nt.DaBu) > 0 && ` (+ nộp bù ${dinhDangSo(Number(nt.DaBu))}đ)`} → {nt.ChenhLech ? <b>{nt.ChenhLech < 0 ? 'thiếu' : 'dư'} {dinhDangSo(Math.abs(nt.ChenhLech))}đ</b> : <b>khớp</b>}</li>}
           {kq.ck === 'cho' && <li>Chuyển khoản {dinhDangSo(moi.ChuyenKhoan)}đ chờ kế toán xác nhận{p.CK?.TrangThai === 'DaXacNhan' ? ' lại' : ''}.</li>}
         </ul>
       ))}

@@ -1464,3 +1464,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Khi lệch: liệt kê tiền mặt từng phiếu, đẩy phiếu nghi gõ sai lên đầu, sửa ngay tại chỗ (`SuaTienThu`); số đếm giữ nguyên.
 - Rules SIẾT: app không còn ghi thẳng `NopTien`, chỉ máy chủ.
 - Giấu số phải nộp với người có quyền `nhantien` (trừ Quản trị) ở Tổng quan và kết quả chốt chuyến. Quầy bán thêm hàng sau khi đếm → phải đếm lại.
+
+## Tài xế còn thiếu tiền + nộp bù (23/12/2026, Vicky)
+- Mục "Tài xế còn thiếu tiền" ở màn Nhận tiền tài xế (`src/screens/TaiXeThieu.tsx`), quy tắc `functions/src/nopBuLogic.ts` (có test), máy chủ `nopBuTaiXe` / `huyNopBu` (quyền `nhantien`).
+- Thiếu của chuyến = `NopTien.PhaiNop − SoNhan − DaBu`. Sửa phiếu thu gõ sai thì số thiếu tự đổi. Nộp bù trừ chuyến cũ nhất trước, không nộp quá số thiếu.
+- Mỗi lần nộp là một phiếu `NopBu` (chỉ máy chủ ghi). Vào sổ quỹ tiền mặt NGÀY NỘP BÙ; số đã nhận của chuyến không đổi. Huỷ cần lý do, phiếu huỷ vẫn còn trong danh sách.
+- Tiền dư chuyến này KHÔNG tự bù thiếu chuyến kia, chỉ có lời nhắc. Chưa có xoá nợ / trừ lương (chờ Vicky quyết).
+- Tài xế thấy số còn thiếu ở chuyến của mình; Tổng quan nhắc người có quyền nhận tiền.

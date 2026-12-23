@@ -531,6 +531,11 @@ service cloud.firestore {
       allow read: if coQuyen('ketoan') || coQuyen('trancc');
       allow write: if false;
     }
+    // Tài xế nộp bù tiền thiếu (23/12/2026): chỉ máy chủ ghi (nopBuTaiXe / huyNopBu).
+    match /NopBu/{id} {
+      allow read: if coQuyen('ketoan') || coQuyen('nhantien') || coQuyen('kiemquy');
+      allow write: if false;
+    }
     match /TraNCC/{id} {
       allow read: if coQuyen('ketoan') || coQuyen('trancc');
       allow create: if coQuyen('trancc')

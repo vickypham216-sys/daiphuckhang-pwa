@@ -3,6 +3,7 @@
 // việc đang treo — không nạp lịch sử.
 import { useMemo, useState } from 'react'
 import { collection, query, where } from 'firebase/firestore'
+import { conThieu, dsThieu } from '../../functions/src/nopBuLogic'
 import { useQuyen } from '../lib/quyen'
 import { laQuayKho } from '../../functions/src/banKhoLogic'
 import { db } from '../lib/firebase'
@@ -86,6 +87,8 @@ export default function TongQuan({ di }: { di: DiToi }) {
   const { ds: chuyen } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('Ngay', '==', homNay)), [homNay])
   const { ds: veKho } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('TrangThai', '==', 'VeKho')), [])
   const { ds: choNop } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('NopTien.TrangThai', '==', 'ChoNop')), [])
+  const { ds: lechTien } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('NopTien.ChenhLech', '<', 0)), [])
+  const thieuTien = dsThieu(lechTien ?? [])
   const { ds: ckGiao } = useNghe<{ TT: { ChuyenKhoan: number } }>(() => query(collection(db, 'PhieuGiao'), where('CK.TrangThai', '==', 'ChoXacNhan')), [])
   const { ds: ckThu } = useNghe<{ ChuyenKhoan: number }>(() => query(collection(db, 'PhieuThu'), where('CK.TrangThai', '==', 'ChoXacNhan')), [])
   // DoiSoatChuyen: Sales không được đọc — đọc thử sẽ lỗi quyền, nên trỏ vào truy vấn rỗng.
@@ -145,13 +148,15 @@ export default function TongQuan({ di }: { di: DiToi }) {
     // Bỏ việc "chuyến chưa xuất kho" (10/12/2026): tài xế bấm Giao là tự xuất theo đơn.
     xemKho && <Viec key="ve" so={chot.homNay.length} nhan="xe đã về hôm nay, chờ đếm & chốt (chốt trong ngày)" phu={chot.homNay.map((c) => `${c.BienSo} C${c.SoChuyen}`).join(', ')} di={() => di('kho', 'xuat')} gap />,
     xemTien && <Viec key="nop" so={(choNop ?? []).length} nhan="chuyến chờ nộp tiền mặt" phu={co('nhantien') && !laAdmin ? 'đếm tiền rồi nhập' : `${dinhDangSo(tienChoNop)}đ`} di={() => di('ketoan', 'tien')} />,
+    co('nhantien') && <Viec key="thieu" so={new Set(thieuTien.map((c) => c.TaiXe.uid)).size} gap nhan="tài xế còn thiếu tiền nộp"
+      phu={`${dinhDangSo(thieuTien.reduce((t, c) => t + conThieu(c.NopTien), 0))}đ`} di={() => di('ketoan', 'tien')} />,
     xemTien && <Viec key="ck" so={soCk} nhan="khoản chuyển khoản chờ xác nhận" phu={`${dinhDangSo(ckCho)}đ`} di={() => di('ketoan', 'ck')} />,
     xemTien && <Viec key="giam" so={giam.length} nhan="phiếu đổi giá (giảm / tăng) hôm nay cần soát" di={() => di('ketoan', 'soat')} />,
     xemSua && xemTien && <Viec key="suahd" so={suaSauChot.length} gap nhan="hoá đơn sửa / huỷ SAU chốt chưa soát — soát công nợ"
       phu={[...new Set(suaSauChot.map((b) => b.TenNguoi))].join(', ')} di={() => di('ketoan', 'soat')} />,
     co('kho') && <Viec key="lech" so={lech.length} nhan="chuyến chốt bị lệch hàng/vỏ" di={() => di('baocao', 'kho')} />,
   ].filter(Boolean)
-  const coViec = [chuaGan.length && xemDieuPhoi, (veKho ?? []).length && xemChot, (choNop ?? []).length && xemTien, soCk && xemTien, giam.length && xemTien, suaSauChot.length && xemSua && xemTien, lech.length && docDoiSoat].some(Boolean)
+  const coViec = [chuaGan.length && xemDieuPhoi, (veKho ?? []).length && xemChot, (choNop ?? []).length && xemTien, thieuTien.length && co('nhantien'), soCk && xemTien, giam.length && xemTien, suaSauChot.length && xemSua && xemTien, lech.length && docDoiSoat].some(Boolean)
 
   return (
     <div className="man man-rong tq">

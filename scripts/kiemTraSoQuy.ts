@@ -38,6 +38,8 @@ assert.deepEqual(tom, [
   'k1:TM:-20@2026-12-06', 'p1:TM:-120@2026-12-06', 'p2:CK:-30@2026-12-06',
   't1:CK:100@2026-12-06', 't2:TM:-50@2026-12-06', 't2:TM:200@2026-12-06', 't3:TM:10@2026-12-04',
 ])
+const bu = { id: 'b1', Ngay: '2026-12-07', HoTen: 'Khôi', SoTien: 60 }
+assert.deepEqual(dungSoQuy({ ...n, nopBu: [bu, { ...bu, id: 'b2', Huy: true }] }).filter((x) => x.Loai === 'NopBu').map((x) => [x.Ma, x.Quy, x.SoTien, x.Ngay]), [['b1', 'TienMat', 60, '2026-12-07']])
 assert.equal(d.find((x) => x.Ma === 'p1')!.DienGiai, 'Xăng · 51C')
 
 // Đầu kỳ từ 05/12: TM 1000, CK 2000. Phiếu t3 (04/12) trước mốc → không tính.

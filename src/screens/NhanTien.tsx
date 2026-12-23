@@ -9,24 +9,30 @@ import { dinhDangSo, docSo, hoiTienLa } from '../lib/so'
 import { hienNgay } from '../lib/donHang'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import type { Chuyen } from '../lib/dieuPhoi'
+import TaiXeThieu from './TaiXeThieu'
+import { conThieu, dsThieu } from '../../functions/src/nopBuLogic'
 import SuaTienThu from '../components/SuaTienThu'
 
 export default function NhanTien() {
   const { ds, loi } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('NopTien.TrangThai', '==', 'ChoNop')), [])
+  const { ds: lech, loi: loiThieu } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('NopTien.ChenhLech', '<', 0)), [])
+  const thieu = lech && dsThieu(lech)
+  const thieuCua = (uid: string) => (thieu ?? []).filter((x) => x.TaiXe.uid === uid).reduce((t, x) => t + conThieu(x.NopTien), 0)
   const [tin, setTin] = useState<string | null>(null)
-  return (
+  return (<>
     <section className="the the-rong">
       <h2>Tiền mặt chờ nộp ({(ds ?? []).length})</h2>
       <p className="ghi-chu">Đếm tiền tài xế đưa rồi nhập vào. App hiện số phải nộp sau khi bạn nhập.</p>
       {loi && <p className="loi">{loi}</p>}
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       {ds && ds.length === 0 && <p className="ghi-chu">Không có chuyến nào chờ nộp tiền.</p>}
-      {(ds ?? []).map((c) => <MotChuyen key={c.id} c={c} xong={setTin} />)}
+      {(ds ?? []).map((c) => <MotChuyen key={c.id} c={c} thieuCu={thieuCua(c.TaiXe.uid)} xong={setTin} />)}
     </section>
-  )
+    <TaiXeThieu ds={thieu} loi={loiThieu} />
+  </>)
 }
 
-function MotChuyen({ c, xong }: { c: CoId<Chuyen>; xong: (t: string | null) => void }) {
+function MotChuyen({ c, thieuCu, xong }: { c: CoId<Chuyen>; thieuCu: number; xong: (t: string | null) => void }) {
   const [so, setSo] = useState('')
   const [demLai, setDemLai] = useState(false)
   const [lyDo, setLyDo] = useState('')
@@ -70,6 +76,7 @@ function MotChuyen({ c, xong }: { c: CoId<Chuyen>; xong: (t: string | null) => v
             <dt>Phải nộp</dt><dd>{dinhDangSo(nt.PhaiNop)}</dd>
             <dt><b>{lech ? (lech < 0 ? 'Thiếu' : 'Dư') : 'Khớp'}</b></dt><dd className={lech ? 'so-am' : ''}><b>{lech ? dinhDangSo(Math.abs(lech)) : '✓'}</b></dd>
           </dl>
+          {lech > 0 && thieuCu > 0 && <p className="canh-bao">Tài xế này còn thiếu {dinhDangSo(thieuCu)}đ từ chuyến trước. Nếu đưa chung tiền bù: bấm Đếm lại, chỉ nhập tiền chuyến này, rồi ghi nộp bù ở mục bên dưới.</p>}
           {lech !== 0 && <PhieuCuaChuyen id={c.id} lech={lech} />}
           {lech !== 0 && <label>Lý do lệch *<input value={lyDo} maxLength={300} onChange={(e) => { setLoi(null); setLyDo(e.target.value) }} placeholder="Tài xế đưa thiếu, mai nộp bù…" /></label>}
           <div className="hang-nut">

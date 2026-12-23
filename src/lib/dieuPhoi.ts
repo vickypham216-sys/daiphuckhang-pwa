@@ -40,7 +40,7 @@ export interface Chuyen {
   GhiChu: string | null
   TaoBoi: string
   /** Có sau khi kết thúc chuyến: tiền mặt tài xế phải nộp kế toán. */
-  NopTien?: { TrangThai: 'ChoNop' | 'DaNop' | 'KhongCo'; PhaiNop: number; SoNhan?: number; ChenhLech?: number; TenNguoi?: string; Dem?: { LanDau: number; Gan: number; SoLan: number } }
+  NopTien?: { TrangThai: 'ChoNop' | 'DaNop' | 'KhongCo'; PhaiNop: number; SoNhan?: number; ChenhLech?: number; TenNguoi?: string; DaBu?: number; LyDoLech?: string | null; Dem?: { LanDau: number; Gan: number; SoLan: number } }
   /** 17/12/2026: chuyến sau của xe bắt đầu khi chuyến này chưa chốt → máy chủ chuyển hàng còn lại sang chuyến sau. */
   HangDaChuyen?: boolean
   ChuyenSau?: string

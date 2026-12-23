@@ -22,13 +22,14 @@
 //                  quỹ một dòng riêng (hai quỹ có thể lệch ngược chiều).
 //   CHI  trả NCC  PhieuNhap.TraTienMat / TraChuyenKhoan (trả ngay lúc nhập, ngày
 //                  = ngày nhập) + TraNCC (trả sau). Từ 07/12/2026.
+//   THU  NopBu — tài xế nộp bù tiền thiếu (tiền mặt, ngày nộp). Từ 23/12/2026.
 //   THU  ThuNCC — NCC trả lại tiền (trả dư vỏ / trả dư tiền). Từ 08/12/2026.
 
 export type Quy = 'TienMat' | 'ChuyenKhoan'
-export type LoaiCT = 'NopTien' | 'GiaoCK' | 'ThuNo' | 'HoanCoc' | 'ChiPhi' | 'TraNCC' | 'ThuNCC' | 'KiemQuy'
+export type LoaiCT = 'NopTien' | 'NopBu' | 'GiaoCK' | 'ThuNo' | 'HoanCoc' | 'ChiPhi' | 'TraNCC' | 'ThuNCC' | 'KiemQuy'
 
 export const TEN_LOAI: Record<LoaiCT, string> = {
-  NopTien: 'Tài xế nộp tiền', GiaoCK: 'Khách chuyển khoản', ThuNo: 'Thu nợ', HoanCoc: 'Hoàn cọc vỏ', ChiPhi: 'Chi phí', TraNCC: 'Trả nhà cung cấp', ThuNCC: 'NCC trả lại tiền', KiemQuy: 'Kiểm quỹ',
+  NopTien: 'Tài xế nộp tiền', NopBu: 'Tài xế nộp bù', GiaoCK: 'Khách chuyển khoản', ThuNo: 'Thu nợ', HoanCoc: 'Hoàn cọc vỏ', ChiPhi: 'Chi phí', TraNCC: 'Trả nhà cung cấp', ThuNCC: 'NCC trả lại tiền', KiemQuy: 'Kiểm quỹ',
 }
 export const TEN_QUY: Record<Quy, string> = { TienMat: 'Tiền mặt', ChuyenKhoan: 'Chuyển khoản' }
 
@@ -60,6 +61,7 @@ export interface NguonSoQuy {
   nhap?: { id: string; Ngay: string; TenNCC?: string; TraTienMat?: number; TraChuyenKhoan?: number; TaoLuc?: Ms }[]
   traNCC?: { id: string; Ngay: string; TenNCC?: string; TienMat: number; ChuyenKhoan: number; GhiChu?: string | null; TaoLuc?: Ms }[]
   thuNCC?: { id: string; Ngay: string; TenNCC?: string; TienMat: number; ChuyenKhoan: number; GhiChu?: string | null; TaoLuc?: Ms }[]
+  nopBu?: { id: string; Ngay: string; HoTen?: string; SoTien: number; GhiChu?: string | null; Huy?: boolean; TaoLuc?: Ms }[]
   tenNhom: (ma: string) => string
 }
 
@@ -76,6 +78,9 @@ export function dungSoQuy(n: NguonSoQuy): DongSoQuy[] {
     const ngay = luc ? ngayCuaMs(luc) : c.Ngay ?? ''
     them({ Ma: c.id, Loai: 'NopTien', Ngay: ngay, Luc: luc, Quy: 'TienMat', DienGiai: `${c.BienSo ?? ''} C${c.SoChuyen ?? ''} nộp tiền mặt${nt.TenNguoi ? ` — ${nt.TenNguoi} nhận` : ''}` }, nt.SoNhan ?? 0)
   }
+  // Nộp bù khoản thiếu của chuyến cũ: vào két NGÀY NỘP BÙ (không sửa số đã nhận của chuyến).
+  for (const b of n.nopBu ?? [])
+    if (!b.Huy) them({ Ma: b.id, Loai: 'NopBu', Ngay: b.Ngay, Luc: ms(b.TaoLuc), Quy: 'TienMat', DienGiai: `${b.HoTen ?? ''} nộp bù tiền thiếu${b.GhiChu ? ` · ${b.GhiChu}` : ''}` }, b.SoTien)
   for (const p of n.giao) {
     if (p.CK?.TrangThai !== 'DaXacNhan') continue
     them({ Ma: p.id, Loai: 'GiaoCK', Ngay: p.Ngay, Luc: ms(p.TaoLuc), Quy: 'ChuyenKhoan', DienGiai: `${p.TenKhach ?? ''} — giao hàng${p.BienSo ? ` (${p.BienSo})` : ''}` }, p.TT?.ChuyenKhoan ?? 0)
