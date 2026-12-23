@@ -14,6 +14,7 @@ import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from
 import type { BanGhi } from './DanhMuc'
 import { gomDiemGiao } from '../lib/viTri'
 import NhaKhach, { DsNhaDiemGiao, useViTriKhach } from '../components/NhaKhach'
+import BoCocVo from '../components/BoCocVo'
 import FormThuNo from './ThuNo'
 import SuaTienThu from '../components/SuaTienThu'
 import LichSuDon, { NhanDaSua } from '../components/LichSuDon'
@@ -104,6 +105,8 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
       </div>
       {loi && <p className="loi">{loi}</p>}
 
+      {kh.KhongCocVo === true && <BoCocVo khId={id} ds={dsHd} xong={setTinThu} />}
+      {tinThu && <p className="tin-tot" role="status">{tinThu}</p>}
       {tab === 'Thông tin' && (dangSua && sua ? (
         <div>
           {sua}
@@ -122,7 +125,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
           </div>
           <div className="ctk-so">
             <div><small>Nợ hiện tại</small><b className={noTien > 0 ? 'so-am' : ''}>{cn === undefined ? '…' : `${dinhDangSo(noTien)}đ`}</b></div>
-            <div><small>Nợ vỏ</small><b>{cn === undefined ? '…' : dinhDangSo(noVo)}</b></div>
+            <div><small>{noVo < 0 ? 'Vỏ đang giữ dư của khách' : 'Nợ vỏ'}</small><b>{cn === undefined ? '…' : dinhDangSo(Math.abs(noVo)) || '0'}</b></div>
             <div><small>Tổng bán</small><b>{hd ? `${dinhDangSo(tongBan)}đ` : '…'}</b></div>
             <div><small>Số lần giao</small><b>{hd ? daGiao.length : '…'}</b></div>
             <div><small>Mua gần nhất</small><b>{daGiao[0] ? hienNgay(daGiao[0].h.Ngay) : '—'}</b></div>
@@ -142,6 +145,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
                 {moDiem && <DsNhaDiemGiao khachId={id} ds={dsDiem} tenToi={tenToi} />}
               </dd></div>
             )}
+            {kh.KhongCocVo === true && <div className="ctk-rong"><dt>Vỏ</dt><dd>Theo dõi vỏ, không tính cọc (công ty liên kết)</dd></div>}
             <div className="ctk-rong"><dt>Xuất hoá đơn</dt><dd>{xuat ? <>{kh.LoaiNguoiMua ? `${TEN_LOAI_NGUOI_MUA[kh.LoaiNguoiMua as LoaiNguoiMua]}: ` : ''}{xuat}</> : <i>Chưa khai{sua ? ' — bấm Chỉnh sửa → tab Thông tin xuất hoá đơn' : ''}</i>}</dd></div>
             {kh.GhiChu ? <div className="ctk-rong"><dt>Ghi chú cho tài xế</dt><dd>📝 {String(kh.GhiChu)}</dd></div> : null}
           </dl>
@@ -202,7 +206,6 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
         )
       )}
 
-      {tinThu && <p className="tin-tot" role="status">{tinThu}</p>}
       {thuNo && <FormThuNo uid="" tenToi={tenToi} khach={[kh]} sanPham={[]} khachId={id} huy={() => setThuNo(false)} xong={(t) => { setThuNo(false); setTinThu(t) }} />}
 
       {!thuNo && tab === 'Nợ cần thu' && (
@@ -210,7 +213,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
           <div>
             <div className="ctk-so">
               <div><small>Nợ hiện tại</small><b className={noTien > 0 ? 'so-am' : ''}>{dinhDangSo(noTien)}đ</b></div>
-              <div><small>Nợ vỏ</small><b>{dinhDangSo(noVo)}</b></div>
+              <div><small>{noVo < 0 ? 'Vỏ đang giữ dư của khách' : 'Nợ vỏ'}</small><b>{dinhDangSo(Math.abs(noVo)) || '0'}</b></div>
               <div><small>Nợ đầu kỳ</small><b>{dinhDangSo(cn?.DauKy?.NoTien ?? 0)}đ</b></div>
               {so.choChot.length > 0 && <div><small>Chờ chốt chuyến</small><b>{so.tongCho > 0 ? '+' : ''}{dinhDangSo(so.tongCho)}đ</b></div>}
             </div>
@@ -370,7 +373,7 @@ function HopChungTu({ k, kh, dsHd, dsPt, pb, dsPhieu, doi }: {
         {!x && !p && !tin && <p className="ghi-chu">Không tìm thấy chứng từ (có thể đã huỷ hoặc chưa tải xong).</p>}
         {x && (() => {
           const { h, s, tt, trangThai } = x
-          const vo = (h.Vo ?? []).map((v) => [v.VoThu && `thu ${v.VoThu}`, v.NoVo && `nợ ${v.NoVo}`, v.CocVo && `cọc ${v.CocVo}`].filter(Boolean).join(', ')).filter(Boolean).join(' · ')
+          const vo = (h.Vo ?? []).map((v) => [v.VoThu && `thu ${v.VoThu}`, v.NoVo && `nợ ${v.NoVo}`, v.CocVo && `cọc ${v.CocVo}`, v.TraNoVo && `trả dư ${v.TraNoVo}`].filter(Boolean).join(', ')).filter(Boolean).join(' · ')
           return (
             <div className="ct-ct">
               <dl className="ct-tt">

@@ -184,7 +184,7 @@ export function FormBanGhi({
     setBan(true)
     try {
       await luu(kq.du)
-      setD(dau)
+      setD(dau.id ? { ...dau, ...kq.du } : dau) // sửa: giữ số vừa lưu (trước đây về số cũ, bấm Lưu lần nữa là ghi đè ngược)
     } catch (e) {
       setLoi((e as { code?: string }).code === 'permission-denied' ? 'Tài khoản này không được sửa danh mục này.' : String(e))
     } finally {

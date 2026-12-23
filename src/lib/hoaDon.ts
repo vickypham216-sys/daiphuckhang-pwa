@@ -3,7 +3,7 @@
 // khác giá đặt, không giao được → "lệch".
 
 export interface DongHD { SanPhamId: string; Ten: string; DonVi: string; SoLuongDon: number; SoLuong: number; GiaDon: number; DonGia: number }
-export interface VoHD { SanPhamId: string; Ten: string; VoThu: number; NoVo: number; CocVo: number; GiaCocVo: number }
+export interface VoHD { SanPhamId: string; Ten: string; VoThu: number; NoVo: number; CocVo: number; GiaCocVo: number; TraNoVo?: number; HoanCocVo?: number }
 export interface HoaDon {
   /** Sửa hoá đơn (máy chủ ghi). */
   SoLanSua?: number
