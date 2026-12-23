@@ -42,7 +42,7 @@ export function cauThayDoi({ Truong: t, Cu: cu, Moi: moi }: DongThayDoi, tenNguo
     const a = docJson(cu), b = docJson(moi)
     if (!a || !b) return [`${t === 'TT' ? 'Thanh toán' : 'Vỏ'}: có thay đổi`]
     const tong = (ds: Record<string, unknown>[], k: string) => ds.reduce((n, x) => n + (Number(x[k]) || 0), 0)
-    const ten = t === 'TT' ? TEN_TT : { VoThu: 'Vỏ thu về', NoVo: 'Vỏ nợ', CocVo: 'Vỏ cọc' }
+    const ten = t === 'TT' ? TEN_TT : { VoThu: 'Vỏ thu về', NoVo: 'Vỏ nợ', CocVo: 'Vỏ cọc', TraNoVo: 'Vỏ trả dư', HoanCocVo: 'Vỏ hoàn cọc' }
     return Object.entries(ten).filter(([k]) => tong(a, k) !== tong(b, k)).map(([k, n]) => `${n}: ${dinhDangSo(tong(a, k))} → ${dinhDangSo(tong(b, k))}`)
   }
   const chu = (s: string): string => {

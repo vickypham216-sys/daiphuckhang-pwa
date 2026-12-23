@@ -17,7 +17,7 @@ export async function veCanvasHoaDon(h: HoaDon, ma: string, chuKy: string | null
   const tt = thanhToanHD(h, s.tienHang)
   const W = 720, L = 32, R = W - 32
   const dong = s.dong.filter((d) => d.SoLuong > 0)
-  const vo = (h.Vo ?? []).map((v) => [v.VoThu && `thu ${v.VoThu}`, v.NoVo && `nợ ${v.NoVo}`, v.CocVo && `cọc ${v.CocVo}`].filter(Boolean).join(', ')).filter(Boolean).join(' · ')
+  const vo = (h.Vo ?? []).map((v) => [v.VoThu && `thu ${v.VoThu}`, v.NoVo && `nợ ${v.NoVo}`, v.CocVo && `cọc ${v.CocVo}`, v.TraNoVo && `trả dư ${v.TraNoVo}`].filter(Boolean).join(', ')).filter(Boolean).join(' · ')
   const tien: [string, number, boolean?][] = [['Tổng tiền hàng', s.tienHang]]
   if ((h.TienCoc ?? 0) !== 0) tien.push([h.TienCoc! > 0 ? 'Tiền cọc vỏ' : 'Hoàn cọc vỏ', h.TienCoc!])
   tien.push(['Khách cần trả', tt.canTra, true])

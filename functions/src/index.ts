@@ -28,6 +28,7 @@ import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
 import { ghiDem, nhanTien } from "./nhanTienLogic";
+import { boCoc, chenhCongNo, coTinhCoc } from "./boCocVoLogic";
 import { chiaNopBu, type ChuyenThieu, type PhanBu } from "./nopBuLogic";
 import { tinhSuaThu, type NopTien, type PhanBoThu } from "./suaThuLogic";
 import { TEN_TAI_KHO, XE_KHO, chuanSoVAT, docBanKho, docCanVAT, doiKhoKhiSua, idQuay, lapBanKho, nopTienQuay, tinhHuyBanKho, type SpBan } from "./banKhoLogic";
@@ -1428,7 +1429,7 @@ export const banTaiKho = onCall(async (req) => {
     const tenKhach = kh ? String(kh.data()?.Ten ?? "") : tenLe;
     const refCn = khId ? db().collection("CongNoKhach").doc(khId) : null;
     const snapCn = refCn ? await tx.get(refCn) : null;
-    const giaCoc = Number((await tx.get(db().collection("CaiDat").doc("Vo"))).data()?.GiaCocVo ?? GIA_COC_MAC_DINH);
+    const giaCoc = kh?.data()?.KhongCocVo === true ? 0 : Number((await tx.get(db().collection("CaiDat").doc("Vo"))).data()?.GiaCocVo ?? GIA_COC_MAC_DINH);
     const p = lapBanKho(v, { sp, khachId: khId, dangNoVo: tongVo(snapCn?.data()?.NoVo), giaCoc, duocTangGia: nguoi.coQuyen("doigia") });
     if (typeof p === "string") throw new HttpsError("invalid-argument", p);
 
@@ -1663,6 +1664,56 @@ export const nhanTienNop = onCall(async (req) => {
         MoTa: `Nhận tiền tài xế${kq.ChenhLech ? (kq.ChenhLech < 0 ? " — THIẾU" : " — DƯ") : " — khớp sau khi đếm lại"}`,
         ThayDoi: soSanh({}, { "Phải nộp": nt!.PhaiNop, "Đếm lần đầu": dem.LanDau, "Đã nhận": kq.SoNhan, "Chênh lệch": kq.ChenhLech }), LyDo: lyDo });
     return { ChenhLech: kq.ChenhLech };
+  });
+});
+
+/** Hoá đơn cũ của khách "theo dõi vỏ, không tính cọc": bỏ tiền cọc, chuyển sang sổ vỏ (23/12/2026) — boCocVoLogic.ts. */
+export const boCocVoHoaDon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "suahd");
+  const khId = req.data?.KhachHangId;
+  const ids = req.data?.PhieuIds;
+  if (typeof khId !== "string" || !khId) throw new HttpsError("invalid-argument", "Thiếu khách.");
+  if (!Array.isArray(ids) || !ids.length || ids.length > 50 || ids.some((x) => typeof x !== "string" || !x) || new Set(ids).size !== ids.length)
+    throw new HttpsError("invalid-argument", "Chọn từ 1 đến 50 hoá đơn.");
+  return db().runTransaction(async (tx) => {
+    const kh = (await tx.get(db().collection("KhachHang").doc(khId))).data();
+    if (kh?.KhongCocVo !== true) throw new HttpsError("failed-precondition", "Khách này chưa tick \"Theo dõi vỏ, không tính cọc\".");
+    const phieu = await Promise.all((ids as string[]).map((x) => tx.get(db().collection("PhieuGiao").doc(x))));
+    const chuyen = new Map<string, string>();
+    for (const s of phieu) {
+      const d = s.data();
+      if (!d || d.KhachHangId !== khId) throw new HttpsError("not-found", "Có hoá đơn không còn, hoặc không phải của khách này.");
+      if (!coTinhCoc(d)) throw new HttpsError("failed-precondition", "Có hoá đơn đã chuyển rồi — tải lại trang.");
+      chuyen.set(String(d.ChuyenId), "");
+    }
+    for (const s of await Promise.all([...chuyen.keys()].map((x) => tx.get(db().collection("Chuyen").doc(x))))) {
+      const tt = String(s.data()?.TrangThai ?? "");
+      if (tt !== "HoanThanh" && !CHUA_CHOT.includes(tt)) throw new HttpsError("failed-precondition", "Có hoá đơn thuộc chuyến không sửa được.");
+      chuyen.set(s.id, tt);
+    }
+    const refCn = db().collection("CongNoKhach").doc(khId);
+    const cn = (await tx.get(refCn)).data() ?? {};
+    const tong = { NoTien: 0, NoVo: 0, CocVo: 0, TienCoc: 0 };
+    const luc = FieldValue.serverTimestamp();
+    const lyDo = "Khách theo dõi vỏ, không tính cọc";
+    for (const s of phieu) {
+      const cu = s.data()!;
+      const daChot = chuyen.get(String(cu.ChuyenId)) === "HoanThanh";
+      const sau = boCoc({ Vo: cu.Vo as VoGiao[], TT: cu.TT, TienHang: tienHang(cu.Dong as DongGiao[]) });
+      if (daChot) {
+        const c = chenhCongNo(cu as unknown as PhieuTinh, { ...cu, ...sau } as unknown as PhieuTinh);
+        for (const k of Object.keys(tong) as (keyof typeof tong)[]) tong[k] += c[k];
+      }
+      tx.update(s.ref, { ...sau, ...(daChot ? { DaSuaSauChot: true } : {}), SuaLuc: luc, SuaBoi: nguoi.uid, TenNguoiSua: nguoi.HoTen, SoLanSua: FieldValue.increment(1) });
+      tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: s.id, Loai: "Sua", DaChot: daChot, ChoSoat: daChot, TraVeKho: false,
+        Truoc: cu, Sau: { ...sau, Dong: cu.Dong }, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "PhieuGiao", MaDoiTuong: s.id, TenDoiTuong: `${String(cu.TenKhach ?? "")} · ${String(cu.Ngay ?? "")}`,
+        MoTa: "Bỏ tiền cọc vỏ, chuyển sang sổ vỏ", ThayDoi: soSanh({ TT: cu.TT, Vo: cu.Vo }, { TT: sau.TT, Vo: sau.Vo }), LyDo: lyDo });
+    }
+    if (Object.values(tong).some((n) => n !== 0))
+      tx.set(refCn, { ...cn, KhachHangId: khId, TenKhach: cn.TenKhach ?? kh.Ten ?? "", NoTien: (cn.NoTien ?? 0) + tong.NoTien, NoVo: voMap(tongVo(cn.NoVo) + tong.NoVo),
+        CocVo: voMap(tongVo(cn.CocVo) + tong.CocVo), TienCoc: (cn.TienCoc ?? 0) + tong.TienCoc, CapNhat: luc });
+    return { so: phieu.length, noTien: tong.NoTien, noVo: tong.NoVo };
   });
 });
 

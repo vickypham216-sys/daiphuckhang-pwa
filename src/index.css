@@ -2023,3 +2023,8 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 }
 @keyframes ngan-len { from { transform: translateY(32px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ngan-cot { animation: none; } }
+.bo-coc { display: grid; gap: 8px; max-width: 560px; margin: 8px 0 12px; padding: 12px; border: 1px solid var(--vien); border-radius: var(--bo-o); }
+.bo-coc ul { list-style: none; margin: 0; padding: 0; }
+.bo-coc label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; border-bottom: 1px solid var(--vien-nhat); }
+.bo-coc label input { width: 20px; height: 20px; min-height: 0; margin: 0; }
+.bo-coc label small { display: block; color: var(--chu-phu); }

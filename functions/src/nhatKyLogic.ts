@@ -57,6 +57,7 @@ export const NHAN_TRUONG: Record<string, string> = {
   SoTaiKhoan: "Số tài khoản", TenChuTaiKhoan: "Chủ tài khoản", Dong: "Hàng", LyDoHuy: "Lý do huỷ",
   TenKhach: "Khách", KhachHangId: "Mã khách", NCCId: "Nhà cung cấp", TraTienMat: "Trả NCC tiền mặt",
   TraChuyenKhoan: "Trả NCC chuyển khoản", Day: "Hàng đầy", VoRong: "Vỏ rỗng", SoVo: "Số vỏ", MatKhau: "Mật khẩu",
+  KhongCocVo: "Theo dõi vỏ, không tính cọc",
 }
 
 const TRUONG_TIEN = new Set(["GiaBan", "GiaCocVo", "SoTien", "TienMat", "ChuyenKhoan", "NoDauKy", "TraTienMat", "TraChuyenKhoan"])

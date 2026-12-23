@@ -1482,3 +1482,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Tick đơn → tiền tự cộng; gõ số tiền → chia vào đơn đã tick, cũ trước; sửa từng dòng để thu một phần. Phần dư trừ đơn cũ nhất. Đơn của chuyến chưa chốt không tick được. Hình thức: tiền mặt / chuyển khoản / cả hai.
 - Số ngày nợ (`tuoiNoTheoKhach`) đọc `PhieuThu.PhanBo`: trả đơn mới, bỏ đơn cũ thì vẫn tính ngày từ đơn cũ.
 - Màn Hoá đơn: "Còn cần thu" vẫn tính LÚC GIAO, chưa trừ tiền thu nợ về sau.
+
+## Khách theo dõi vỏ, không tính cọc (23/12/2026, Vicky — công ty liên kết, đại lý Đại Phúc)
+- Ô tick `KhachHang.KhongCocVo` trong hồ sơ khách. Tick → giá cọc coi như 0 cho khách đó (tài xế giao + bán tại kho): thiếu vỏ ghi nợ vỏ, dư vỏ trừ sổ vỏ (âm = công ty giữ dư vỏ của khách), không thu / hoàn tiền.
+- Hoá đơn cũ đã tính cọc: khung "hoá đơn cũ còn tính tiền cọc vỏ" ở hồ sơ khách → `boCocVoHoaDon` (quyền suahd), quy tắc `functions/src/boCocVoLogic.ts`. Đảo cả nợ tiền, nợ vỏ, cọc vỏ, tiền cọc; ghi lịch sử sửa + nhật ký.
+- Sửa lỗi form danh mục: lưu xong ô nhập về giá trị CŨ, bấm Lưu lần nữa là ghi đè ngược.
