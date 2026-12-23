@@ -1447,3 +1447,13 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Tô vàng: máy bù kho khi chốt (giao nhiều hơn xuất), sửa hoá đơn đã chốt mà hàng không về kho, đếm lệch, số lúc đặt tồn không khớp chứng từ.
 - "Đưa tồn về 0" cũng xoá số trên xe nhưng không để lại chứng từ đọc được → số TRÊN XE trước lần đó không dò được.
 - "Nhận về kho" cộng thêm vào tồn: kho đã đếm rồi thì phải đặt lại tồn sau khi nhận. Chưa có cách xoá số trên xe mà giữ nguyên kho (chờ Vicky quyết).
+
+## Sửa tiền đã thu gõ sai (23/12/2026, Vicky)
+- Nút "Sửa số tiền" trong phiếu thu (Khách hàng → Phiếu thu/chi), "Sửa tiền thu" trong hoá đơn. `src/components/SuaTienThu.tsx`, máy chủ `suaTienThu`, quy tắc `functions/src/suaThuLogic.ts` (có test). KHÔNG nới rules.
+- Quyền: TTHD… (tiền thu khi giao) cần `suahd`; PT-… (phiếu thu nợ) cần `thuno`. Bắt buộc lý do, có lịch sử sửa.
+- Một lần sửa làm khớp: phiếu, nợ khách, `Chuyen.NopTien.PhaiNop`. Kế toán đã nhận tiền: số đã nhận giữ nguyên, chênh lệch tính lại; tick "Tiền thật kế toán đã nhận đúng theo số mới" (quyền `nhantien`) thì đổi cả số đã nhận → sổ quỹ đổi theo.
+- CK đã xác nhận: chỉ người có `thuno` đổi, và phải xác nhận lại. "Không thấy" rồi sửa CK: gỡ phần đã cộng vào nợ.
+- Đã vào sổ thì lần sửa nằm trong "chưa soát" ở Kế toán (`PhieuGiaoSua`, `LaTienThu`, `LaPhieuThu`). Phiếu ghi trùng: sửa về 0, phiếu vẫn còn trong danh sách.
+- Khách lẻ: chỉ đổi giữa tiền mặt và CK, tổng phải đúng hoá đơn. `DoiSoatChuyen.TienMatPhaiNop` giữ số lúc chốt.
+- Phòng ngừa: form giao hàng và thu nợ hỏi lại khi tiền dưới 1.000đ hoặc lẻ dưới 500đ (`hoiTienLa`, `src/lib/so.ts`), trừ khi đúng bằng số phải thu.
+- Sửa kèm: phiếu thu / sổ nợ của hoá đơn trả đủ, chuyến đã chốt, không còn ghi nhầm "chờ chốt chuyến" (`useNoKhach`).

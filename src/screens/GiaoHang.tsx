@@ -9,7 +9,7 @@ import { useNgheMot } from '../lib/nghe'
 import { useQuyen } from '../lib/quyen'
 import { idTon, lapBangTon } from '../../functions/src/tonTheo'
 import { db } from '../lib/firebase'
-import { dinhDangSo, docSo } from '../lib/so'
+import { dinhDangSo, docSo, hoiTienLa } from '../lib/so'
 import { diemGiaoCua, type DonHang } from '../lib/donHang'
 import { TEN_PTTT } from '../lib/dsDon'
 import DsDiemGiao from '../components/DsDiemGiao'
@@ -189,6 +189,8 @@ export default function FormGiao({ c, uid, tenToi, don, sanPham, khach, conTrenX
     if (lk) return setLoi(lk)
 
     if (!khongGiao && can > 0 && traGo === '' && !confirm(`Chưa nhập số tiền thu.\nGhi khách NỢ HẾT ${dinhDangSo(can)}đ?`)) return
+    const la = can > 0 && !khongGiao ? hoiTienLa(daTra, can) : null
+    if (la && !confirm(la)) return
     if (banKho && !kh?.id && giaCoc > 0 && vo.some((v) => v.NoVo > 0)) return setLoi('Khách lẻ không nợ vỏ được — thu cọc vỏ, hoặc chọn khách có trong danh sách.')
 
     if (banKho) {

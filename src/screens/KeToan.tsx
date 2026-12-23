@@ -259,6 +259,8 @@ function SoatNgay({ uid, tenToi }: { uid: string; tenToi: string }) {
   )
 }
 
+const tongThu = (t?: { TienMat?: number; ChuyenKhoan?: number }) => (t?.TienMat ?? 0) + (t?.ChuyenKhoan ?? 0)
+
 /** Hoá đơn sửa / huỷ SAU khi chuyến đã chốt (17/12/2026): tiền tài xế đã nộp giữ
  *  nguyên, chênh lệch vào công nợ khách — dễ thành đường "xoá nợ", nên soát.
  *  "Chưa soát" lấy MỌI ngày (ChoSoat == true) — không trôi mất khi qua ngày;
@@ -297,9 +299,9 @@ function SuaSauChot({ ngay, uid, tenToi }: { ngay: string; uid: string; tenToi: 
     const tuMinh = b.Boi === uid && !laAdmin
     return (
       <div key={b.id} className="dong-soat">
-        <strong>{b.Truoc.TenKhach ?? '—'}</strong> · {b.Loai === 'Huy' ? 'HUỶ (khách trả hàng)' : 'sửa'} bởi {b.TenNguoi}{b.Luc ? ` · ${lucNgan(b.Luc)}` : ''}
-        <small>HĐ ngày {b.Truoc.Ngay ? hienNgay(b.Truoc.Ngay) : '?'} · {b.Truoc.BienSo} C{b.Truoc.SoChuyen}
-          {b.Sau ? ` · phải thu ${dinhDangSo(b.Truoc.PhaiThu ?? 0)} → ${dinhDangSo(b.Sau.PhaiThu ?? 0)}đ` : ''}</small>
+        <strong>{b.Truoc.TenKhach ?? '—'}</strong> · {b.Loai === 'Huy' ? 'HUỶ (khách trả hàng)' : b.LaTienThu ? (b.LaPhieuThu ? 'sửa phiếu thu nợ' : 'sửa tiền thu') : 'sửa'} bởi {b.TenNguoi}{b.Luc ? ` · ${lucNgan(b.Luc)}` : ''}
+        <small>{b.LaPhieuThu ? 'Phiếu thu' : 'HĐ'} ngày {b.Truoc.Ngay ? hienNgay(b.Truoc.Ngay) : '?'} · {b.Truoc.BienSo ? `${b.Truoc.BienSo} C${b.Truoc.SoChuyen}` : 'văn phòng'}
+          {b.LaTienThu ? ` · đã thu ${dinhDangSo(tongThu(b.Truoc.TT))} → ${dinhDangSo(tongThu(b.Sau?.TT))}đ` : b.Sau ? ` · phải thu ${dinhDangSo(b.Truoc.PhaiThu ?? 0)} → ${dinhDangSo(b.Sau.PhaiThu ?? 0)}đ` : ''}</small>
         <small>Công nợ khách {n >= 0 ? '+' : '−'}{dinhDangSo(Math.abs(n))}đ{b.Loai === 'Huy' ? (b.TraKho ? ` · ${b.TraKho} hàng về kho` : '') : b.TraVeKho ? ' · có tick hàng về kho' : ''}</small>
         <small>Lý do: {b.LyDo}</small>
         {b.DaSoat && <small>✓ Đã soát bởi {b.TenNguoiSoat}{b.SoatLuc ? ` · ${lucNgan(b.SoatLuc)}` : ''}{b.GhiChuSoat ? ` — ${b.GhiChuSoat}` : ''}</small>}

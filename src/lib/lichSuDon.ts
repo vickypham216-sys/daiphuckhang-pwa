@@ -63,7 +63,7 @@ export function mucTuBanSua(b: BanSua & { id: string }): MucLichSu {
   const lay = (x: object | null) => { const y = (x ?? {}) as Record<string, unknown>; return { Dong: y.Dong, TT: y.TT, Vo: y.Vo } }
   return {
     id: b.id, luc: b.Luc?.toMillis() ?? null, nguoi: b.TenNguoi, lyDo: b.LyDo,
-    viec: b.Loai === 'Huy' ? 'Huỷ hoá đơn' : b.DaChot ? 'Sửa hoá đơn (sau khi chốt chuyến)' : 'Sửa hoá đơn',
+    viec: b.LaTienThu ? (b.LaPhieuThu ? 'Sửa phiếu thu nợ' : 'Sửa tiền thu khi giao hàng') : b.Loai === 'Huy' ? 'Huỷ hoá đơn' : b.DaChot ? 'Sửa hoá đơn (sau khi chốt chuyến)' : 'Sửa hoá đơn',
     cau: b.Loai === 'Huy' ? [] : soSanh(lay(b.Truoc), lay(b.Sau)).flatMap((x) => cauThayDoi(x)),
   }
 }

@@ -16,6 +16,7 @@ export interface PhieuThuKH {
   KhachHangId: string; Ngay?: string | null; GioMay?: number; TienMat: number; ChuyenKhoan: number
   TraVo?: Record<string, number>; TienHoanCoc?: number; DaGhiSo?: boolean; Nguon?: 'TaiXe' | 'VanPhong'
   CK?: { TrangThai: string } | null; GhiChu?: string | null; PhanBo?: { HoaDonId: string; Ma?: string; SoTien: number }[] | null; TenNguoiTao?: string; TaoLuc?: Timestamp | null
+  SoLanSua?: number; TenNguoiSua?: string; SuaLuc?: Timestamp | null
 }
 export interface CongNoKH { NoTien?: number; NoVo?: Record<string, number>; DauKy?: { NoTien?: number } | null }
 
@@ -26,7 +27,7 @@ export const ckThat = (ck: number, t?: { TrangThai: string } | null) => (t?.Tran
 export interface Phieu {
   key: string; ma: string; loai: 'thu' | 'chi'; nguon: 'giao' | 'thuno'; ngay: string; thuTu: number
   tm: number; ck: number; ckTT?: string; lyDo: string; vao: { ma: string; soTien: number; tu?: boolean }[]
-  nguoi: string; ghiChu: string; choChot: boolean
+  nguoi: string; ghiChu: string; choChot: boolean; soLanSua?: number
 }
 
 const thoat = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -63,9 +64,9 @@ export function useNoKhach(id: string) {
   const cn = useNgheMot<CongNoKH>(() => doc(db, 'CongNoKhach', id), [id])
 
 
-  // Chuyến của các hoá đơn ghi nợ: đã chốt (HoanThanh) thì ghi nợ mới vào sổ.
+  // Chuyến đã chốt (HoanThanh) thì ghi nợ mới vào sổ. Lấy cả hoá đơn trả đủ, không thì phiếu thu ghi nhầm "chờ chốt chuyến".
   const [daChot, setDaChot] = useState<Set<string> | null>(null)
-  const canChuyen = useMemo(() => [...new Set((hd ?? []).filter((h) => h.TT.GhiNo > 0).map((h) => h.ChuyenId))].sort().join(','), [hd])
+  const canChuyen = useMemo(() => [...new Set((hd ?? []).map((h) => h.ChuyenId))].sort().join(','), [hd])
   useEffect(() => {
     if (!hd) return
     const ids = canChuyen ? canChuyen.split(',') : []

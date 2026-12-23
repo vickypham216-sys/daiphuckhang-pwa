@@ -107,9 +107,9 @@ export function FormSuaHD({ h, dong: dongDong }: { h: CoId<HD>; dong: (tin: stri
     <div className="form-dm sua-hd">
       <h3>Sửa hoá đơn</h3>
       <p className="ghi-chu">{h.TaiKho
-        ? 'Bán tại kho: tiền đã thu giữ nguyên, chênh lệch vào công nợ khách; bớt hàng thì cộng lại kho, thêm hàng thì trừ kho. Khách lẻ mà sai tiền: huỷ rồi ra hoá đơn mới.'
+        ? 'Bán tại kho: tiền đã thu giữ nguyên, chênh lệch vào công nợ khách; bớt hàng thì cộng lại kho, thêm hàng thì trừ kho. Gõ sai tiền thu: bấm "Sửa tiền thu".'
         : chot === 'chot'
-        ? 'Chuyến đã chốt: tiền mặt / chuyển khoản tài xế đã thu giữ nguyên — phần chênh lệch cộng / trừ vào công nợ khách. Số bình có vỏ đổi → nợ vỏ đổi theo.'
+        ? 'Chuyến đã chốt: tiền mặt / chuyển khoản tài xế đã thu giữ nguyên — phần chênh lệch cộng / trừ vào công nợ khách. Gõ sai tiền thu: bấm "Sửa tiền thu". Số bình có vỏ đổi → nợ vỏ đổi theo.'
         : 'Chuyến chưa chốt: sửa tự do — kho chốt chuyến sẽ tính theo số mới.'}</p>
       {daChuyen && <p className="canh-bao">Xe đã chạy chuyến sau, hàng chuyến này đã chuyển sang đó — chưa chốt thì chỉ sửa được giá và tiền. Muốn đổi số lượng / vỏ: nhờ thủ kho chốt chuyến trước.</p>}
       <div className="bang-giao">

@@ -13,6 +13,13 @@ export function docSo(s: string): number | null {
   return /^\d+$/.test(t) ? Number(t) : NaN
 }
 
+/** Tiền thu nhỏ bất thường (gõ 540 thay vì 540.000 — 23/12/2026) → câu hỏi lại, hoặc null. `can` = số phải thu. */
+export function hoiTienLa(n: number, can?: number): string | null {
+  if (n <= 0 || n === can || (n >= 1000 && n % 500 === 0)) return null
+  const goiY = n < 100_000 && (can === undefined || n * 1000 <= can) ? `\nHay là ${dinhDangSo(n * 1000)}đ (thiếu 3 số 0)?` : ''
+  return `Số tiền thu là ${dinhDangSo(n)}đ?${goiY}\nBấm OK nếu đúng ${dinhDangSo(n)}đ, bấm Huỷ để gõ lại.`
+}
+
 const CHU = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín']
 function baSo(n: number, day: boolean): string {
   const tr = Math.floor(n / 100), ch = Math.floor((n % 100) / 10), dv = n % 10

@@ -9,7 +9,7 @@ import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore
 import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNgheMot, type CoId } from '../lib/nghe'
-import { dinhDangSo, docSo } from '../lib/so'
+import { dinhDangSo, docSo, hoiTienLa } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import { inPhieu, useNoKhach } from '../lib/noKhach'
 import { maPhieuThu } from '../lib/soNoKhach'
@@ -88,6 +88,8 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
     if (l) return setLoi(l)
     for (const h of conNo) if (phanBoHD && dongTien(h.id) > h.conNo) return setLoi(`${h.ma} chỉ còn nợ ${dinhDangSo(h.conNo)}đ.`)
     if (chuaPhanBo < 0) return setLoi(`Tiền phân bổ vào hoá đơn (${dinhDangSo(daPhanBo)}đ) nhiều hơn tiền thu (${dinhDangSo(tongThu)}đ).`)
+    const la = hoiTienLa(p.TienMat, no?.NoTien) ?? hoiTienLa(p.ChuyenKhoan, no?.NoTien)
+    if (la && !confirm(la)) return
     const PhanBo = phanBoHD ? conNo.filter((h) => dongTien(h.id) > 0).map((h) => ({ HoaDonId: h.id, Ma: h.ma, SoTien: dongTien(h.id) })) : []
     const inRa = (id: string, ngay: string) => inPhieu({
       key: id, ma: maPhieuThu(id), loai: 'thu', nguon: 'thuno', ngay, thuTu: 0, tm: p.TienMat, ck: p.ChuyenKhoan,
