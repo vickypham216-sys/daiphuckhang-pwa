@@ -28,6 +28,7 @@ import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
 import { ghiDem, nhanTien } from "./nhanTienLogic";
+import { chiaNopBu, type ChuyenThieu, type PhanBu } from "./nopBuLogic";
 import { tinhSuaThu, type NopTien, type PhanBoThu } from "./suaThuLogic";
 import { TEN_TAI_KHO, XE_KHO, chuanSoVAT, docBanKho, docCanVAT, doiKhoKhiSua, idQuay, lapBanKho, nopTienQuay, tinhHuyBanKho, type SpBan } from "./banKhoLogic";
 import { GIA_COC_MAC_DINH, coGiamGia, coGiaoThieu, coTangGia, kiemTraPhieuGiao, tienCoc, tienHang, type DongGiao, type VoGiao } from "./giaoLogic";
@@ -1663,6 +1664,48 @@ export const nhanTienNop = onCall(async (req) => {
         ThayDoi: soSanh({}, { "Phải nộp": nt!.PhaiNop, "Đếm lần đầu": dem.LanDau, "Đã nhận": kq.SoNhan, "Chênh lệch": kq.ChenhLech }), LyDo: lyDo });
     return { ChenhLech: kq.ChenhLech };
   });
+});
+
+/** Tài xế nộp bù tiền còn thiếu (23/12/2026, Vicky) — xem nopBuLogic.ts. Tiền vào sổ quỹ ngày nộp. */
+export const nopBuTaiXe = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "nhantien");
+  const uid = req.data?.TaiXeUid;
+  if (typeof uid !== "string" || !uid) throw new HttpsError("invalid-argument", "Thiếu tài xế.");
+  const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
+  const ref = db().collection("NopBu").doc();
+  await db().runTransaction(async (tx) => {
+    const snap = await tx.get(db().collection("Chuyen").where("NopTien.ChenhLech", "<", 0));
+    const cua = snap.docs.filter((x) => x.data().TaiXe?.uid === uid);
+    const phan = chiaNopBu(cua.map((x) => ({ ...(x.data() as Omit<ChuyenThieu, "id">), id: x.id })), req.data?.SoTien, req.data?.ThayThieu);
+    if (typeof phan === "string") throw new HttpsError("failed-precondition", phan);
+    for (const p of phan) tx.update(db().collection("Chuyen").doc(p.ChuyenId), { "NopTien.DaBu": FieldValue.increment(p.SoTien) });
+    const hoTen = String(cua[0].data().TaiXe.HoTen ?? "");
+    tx.set(ref, { TaiXeUid: uid, HoTen: hoTen, SoTien: req.data.SoTien, PhanBo: phan, GhiChu: ghiChu || null,
+      Ngay: new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10), TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp() });
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "NopBu", MaDoiTuong: ref.id, TenDoiTuong: hoTen, MoTa: "Tài xế nộp bù tiền thiếu",
+      ThayDoi: soSanh({}, { SoTien: req.data.SoTien }), LyDo: ghiChu });
+  });
+  return { id: ref.id };
+});
+
+/** Huỷ phiếu nộp bù ghi nhầm: khoản thiếu hiện lại, sổ quỹ bỏ dòng thu. */
+export const huyNopBu = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "nhantien");
+  const id = req.data?.Id;
+  if (typeof id !== "string" || !id) throw new HttpsError("invalid-argument", "Thiếu phiếu.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do huỷ.");
+  await db().runTransaction(async (tx) => {
+    const ref = db().collection("NopBu").doc(id);
+    const p = (await tx.get(ref)).data();
+    if (!p) throw new HttpsError("not-found", "Không tìm thấy phiếu.");
+    if (p.Huy === true) throw new HttpsError("failed-precondition", "Phiếu này đã huỷ rồi.");
+    for (const x of p.PhanBo as PhanBu[]) tx.update(db().collection("Chuyen").doc(x.ChuyenId), { "NopTien.DaBu": FieldValue.increment(-x.SoTien) });
+    tx.update(ref, { Huy: true, LyDoHuy: lyDo, HuyBoi: nguoi.uid, TenNguoiHuy: nguoi.HoTen, HuyLuc: FieldValue.serverTimestamp() });
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "huy", BoSuuTap: "NopBu", MaDoiTuong: id, TenDoiTuong: String(p.HoTen ?? ""), MoTa: "Huỷ phiếu nộp bù",
+      ThayDoi: soSanh({ SoTien: p.SoTien }, {}), LyDo: lyDo });
+  });
+  return { ok: true };
 });
 
 /**

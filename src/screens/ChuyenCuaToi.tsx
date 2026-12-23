@@ -19,6 +19,7 @@ import type { TaiKhoanNhan } from '../lib/vietQR'
 import type { BanGhi } from './DanhMuc'
 import FormGiao from './GiaoHang'
 import FormThuNo from './ThuNo'
+import { conThieu } from '../../functions/src/nopBuLogic'
 import type { PhieuThuSo } from '../../functions/src/thuNoLogic'
 import { gopTheoTon, idTon, lapBangTon } from '../../functions/src/tonTheo'
 import type { DongGiao, ThanhToan } from '../../functions/src/giaoLogic'
@@ -317,9 +318,9 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
         ? <p className="canh-bao">Chưa tự chốt được chuyến: {loiChot} <button type="button" onClick={() => setLanThu((x) => x + 1)}>Thử lại</button></p>
         : <p className="tin-tot">Đã về kho — đang chốt chuyến{navigator.onLine ? '…' : ' (chờ có mạng)'}. Nộp {dinhDangSo(tong.tm)}đ tiền mặt cho kế toán.</p>)}
       {c.TrangThai === 'HoanThanh' && c.NopTien && (
-        <p className={c.NopTien.TrangThai === 'ChoNop' ? 'canh-bao' : 'tin-tot'}>
+        <p className={c.NopTien.TrangThai === 'ChoNop' || conThieu(c.NopTien) ? 'canh-bao' : 'tin-tot'}>
           {c.NopTien.TrangThai === 'ChoNop' ? `Chuyến đã chốt. Chờ nộp ${dinhDangSo(c.NopTien.PhaiNop)}đ cho kế toán.`
-            : c.NopTien.TrangThai === 'DaNop' ? `Kế toán đã nhận ${dinhDangSo(c.NopTien.SoNhan ?? 0)}đ.` : 'Chuyến đã chốt.'}
+            : c.NopTien.TrangThai === 'DaNop' ? `Kế toán đã nhận ${dinhDangSo((c.NopTien.SoNhan ?? 0) + (c.NopTien.DaBu ?? 0))}đ.${conThieu(c.NopTien) ? ` Còn thiếu ${dinhDangSo(conThieu(c.NopTien))}đ.` : ''}` : 'Chuyến đã chốt.'}
         </p>
       )}
     </section>
