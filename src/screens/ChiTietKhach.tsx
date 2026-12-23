@@ -14,6 +14,7 @@ import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from
 import type { BanGhi } from './DanhMuc'
 import { gomDiemGiao } from '../lib/viTri'
 import NhaKhach, { DsNhaDiemGiao, useViTriKhach } from '../components/NhaKhach'
+import SuaTienThu from '../components/SuaTienThu'
 import LichSuDon, { NhanDaSua } from '../components/LichSuDon'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import type { HoaDon } from '../lib/hoaDon'
@@ -49,19 +50,19 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
         key: 'h' + h.id, ma: maTTHD(ma), loai: 'thu', nguon: 'giao', ngay: h.Ngay, thuTu: h.GioMay ?? 0,
         tm: h.TT.TienMat, ck: h.TT.ChuyenKhoan, ckTT: h.CK?.TrangThai, lyDo: `Thanh toán hoá đơn ${ma}`,
         vao: [{ ma, soTien: h.TT.TienMat + h.TT.ChuyenKhoan }], nguoi: h.TenNguoiTao, ghiChu: `Xe ${h.BienSo} · chuyến ${h.SoChuyen}`,
-        choChot: daChot ? !daChot.has(h.ChuyenId) : false,
+        choChot: daChot ? !daChot.has(h.ChuyenId) : false, soLanSua: h.SoLanSua,
       })
     }
     for (const p of dsPt) {
       const ngay = ngayCuaPT(p)
       const chu = [p.Nguon === 'TaiXe' ? 'tài xế thu' : 'văn phòng thu', p.GhiChu ?? ''].filter(Boolean).join(' · ')
       const x = vaoPT.get(p.id)
-      if (p.TienMat + p.ChuyenKhoan > 0) {
+      if (p.TienMat + p.ChuyenKhoan > 0 || (p.SoLanSua ?? 0) > 0) {
         const vao = (x?.vao ?? []).map((v) => ({ ma: v.ma, soTien: v.soTien, tu: v.tu }))
         if (x && x.du > 0) vao.push({ ma: 'Trả trước (chưa có hoá đơn)', soTien: x.du, tu: true })
         r.push({
           key: 'p' + p.id, ma: maPhieuThu(p.id), loai: 'thu', nguon: 'thuno', ngay, thuTu: p.GioMay ?? 0,
-          tm: p.TienMat, ck: p.ChuyenKhoan, ckTT: p.CK?.TrangThai, lyDo: 'Thu nợ', vao, nguoi: p.TenNguoiTao ?? '', ghiChu: chu, choChot: p.DaGhiSo !== true,
+          tm: p.TienMat, ck: p.ChuyenKhoan, ckTT: p.CK?.TrangThai, lyDo: 'Thu nợ', vao, nguoi: p.TenNguoiTao ?? '', ghiChu: chu, choChot: p.DaGhiSo !== true, soLanSua: p.SoLanSua,
         })
       }
       if ((p.TienHoanCoc ?? 0) > 0)
@@ -298,7 +299,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
               <tbody>
                 {dsPhieu.map((p) => (
                   <tr key={p.key} data-k={p.key} className={xem === p.key ? 'ctk-sang' : ''}>
-                    <td><button type="button" className="nut-chu ctk-ma" onClick={() => setXem(p.key)}>{p.ma}</button></td>
+                    <td><button type="button" className="nut-chu ctk-ma" onClick={() => setXem(p.key)}>{p.ma}</button><NhanDaSua d={{ SoLanSua: p.soLanSua }} /></td>
                     <td>{hienNgay(p.ngay)}</td>
                     <td>{p.loai === 'chi' ? 'Phiếu chi' : p.nguon === 'giao' ? 'Thu khi giao' : 'Thu nợ'}</td>
                     <td className="so">{p.tm ? dinhDangSo(p.tm) : ''}</td>
@@ -322,7 +323,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
           </div>
         )
       )}
-      {xem && <HopChungTu k={xem} kh={kh} dsHd={dsHd} pb={pb} dsPhieu={dsPhieu} doi={setXem} />}
+      {xem && <HopChungTu k={xem} kh={kh} key={xem} dsHd={dsHd} dsPt={dsPt} pb={pb} dsPhieu={dsPhieu} doi={setXem} />}
     </div>
   )
 }
@@ -331,10 +332,13 @@ type DongHd = ReturnType<typeof useNoKhach>['dsHd'][number]
 type PB = ReturnType<typeof useNoKhach>['pb']
 
 /** Hộp chi tiết một chứng từ công nợ (hoá đơn / phiếu thu / phiếu chi) — bấm mã ở các tab. */
-function HopChungTu({ k, kh, dsHd, pb, dsPhieu, doi }: {
-  k: string; kh: BanGhi & { id: string }; dsHd: DongHd[]; pb: PB; dsPhieu: Phieu[]; doi: (k: string | null) => void
+function HopChungTu({ k, kh, dsHd, dsPt, pb, dsPhieu, doi }: {
+  k: string; kh: BanGhi & { id: string }; dsHd: DongHd[]; pb: PB; dsPt: ReturnType<typeof useNoKhach>['dsPt']; dsPhieu: Phieu[]; doi: (k: string | null) => void
 }) {
-  const duocDat = useQuyen().co('donhang')
+  const { co } = useQuyen()
+  const duocDat = co('donhang')
+  const [sua, setSua] = useState(false)
+  const [tin, setTin] = useState('')
   useEffect(() => {
     const f = (e: KeyboardEvent) => e.key === 'Escape' && doi(null)
     document.addEventListener('keydown', f)
@@ -344,13 +348,16 @@ function HopChungTu({ k, kh, dsHd, pb, dsPhieu, doi }: {
   const x = loai === 'b' ? dsHd.find((d) => d.h.id === id) : undefined
   const p = loai !== 'b' ? dsPhieu.find((q) => q.key === k) : undefined
   const hdTheoMa = new Map(dsHd.map((d) => [d.ma, d.h.id]))
+  const hdCuaP = loai === 'h' ? dsHd.find((d) => d.h.id === id)?.h : undefined
+  const ptCuaP = loai === 'p' ? dsPt.find((d) => d.id === id) : undefined
   const r = x && pb?.hoaDon.find((h) => h.id === x.h.id)
   const tieuDe = x ? `Hoá đơn ${x.ma}` : p ? `${p.loai === 'chi' ? 'Phiếu chi' : 'Phiếu thu'} ${p.ma}` : 'Chứng từ'
   return (
     <div className="hop-nen" onMouseDown={(e) => e.target === e.currentTarget && doi(null)}>
       <div className="hop hop-ct" role="dialog" aria-modal="true" aria-label={tieuDe}>
         <div className="hop-dau"><h2>{tieuDe}</h2><button type="button" className="hop-dong" aria-label="Đóng" onClick={() => doi(null)}>✕</button></div>
-        {!x && !p && <p className="ghi-chu">Không tìm thấy chứng từ (có thể đã huỷ hoặc chưa tải xong).</p>}
+        {!x && !p && tin && <p className="tin-tot" role="status">{tin}</p>}
+        {!x && !p && !tin && <p className="ghi-chu">Không tìm thấy chứng từ (có thể đã huỷ hoặc chưa tải xong).</p>}
         {x && (() => {
           const { h, s, tt, trangThai } = x
           const vo = (h.Vo ?? []).map((v) => [v.VoThu && `thu ${v.VoThu}`, v.NoVo && `nợ ${v.NoVo}`, v.CocVo && `cọc ${v.CocVo}`].filter(Boolean).join(', ')).filter(Boolean).join(' · ')
@@ -388,6 +395,9 @@ function HopChungTu({ k, kh, dsHd, pb, dsPhieu, doi }: {
               </>}
               <LichSuDon loai="PhieuGiao" id={h.id} d={h} />
               {h.GhiChuGiao && <p className="ghi-chu-don">🚚 {h.GhiChuGiao}</p>}
+              {tin && <p className="tin-tot" role="status">{tin}</p>}
+              {co('suahd') && !h.KhongGiao && (sua ? <SuaTienThu loai="PhieuGiao" id={h.id} dong={(t) => { setSua(false); setTin(t) }} />
+                : <div className="hang-nut"><button type="button" className="nut-vien" onClick={() => { setTin(''); setSua(true) }}>Sửa tiền thu</button></div>)}
               {duocDat && <div className="hang-nut"><button onClick={() => moDonChep(donTuHoaDon(h as unknown as HoaDon, x.ma, kh))}>Sao chép thành đơn mới</button></div>}
               {!h.KhongGiao && <div className="hang-nut"><NutAnhHoaDon id={h.id} h={h as unknown as HoaDon} ma={x.ma} /></div>}
             </div>
@@ -416,7 +426,15 @@ function HopChungTu({ k, kh, dsHd, pb, dsPhieu, doi }: {
                 })}
               </ul>
             </>}
-            <div className="hang-nut"><button type="button" className="nut-vien" onClick={() => inPhieu(p, kh)}>🖨 In phiếu</button></div>
+            {loai === 'h' && hdCuaP && <LichSuDon loai="PhieuGiao" id={id} d={hdCuaP} />}
+            {loai === 'p' && ptCuaP && <LichSuDon loai="PhieuThu" id={id} d={ptCuaP} />}
+            {tin && <p className="tin-tot" role="status">{tin}</p>}
+            {sua ? <SuaTienThu loai={loai === 'h' ? 'PhieuGiao' : 'PhieuThu'} id={id} dong={(t) => { setSua(false); setTin(t) }} /> : (
+              <div className="hang-nut">
+                {(loai === 'h' ? co('suahd') : loai === 'p' && co('thuno')) && <button type="button" onClick={() => { setTin(''); setSua(true) }}>Sửa số tiền</button>}
+                <button type="button" className="nut-vien" onClick={() => inPhieu(p, kh)}>🖨 In phiếu</button>
+              </div>
+            )}
           </div>
         )}
       </div>

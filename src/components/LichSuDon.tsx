@@ -25,10 +25,10 @@ export function NhanDaSua({ d }: { d: { SoLanSua?: number } }) {
   return chu ? <span className="nhan-sua">{chu}</span> : null
 }
 
-export default function LichSuDon({ loai, id, d }: { loai: 'DonHang' | 'PhieuGiao'; id: string; d: BiSua }) {
+export default function LichSuDon({ loai, id, d }: { loai: 'DonHang' | 'PhieuGiao' | 'PhieuThu'; id: string; d: BiSua }) {
   const { co, laAdmin } = useQuyen()
   const [mo, setMo] = useState(false)
-  const chiTiet = laAdmin || (loai === 'PhieuGiao' && ['baocao', 'suahd', 'huyhd'].some(co))
+  const chiTiet = laAdmin || (loai !== 'DonHang' && ['baocao', 'suahd', 'huyhd'].some(co))
   const n = d.SoLanSua ?? 0
   const khac = !chiTiet && n && d.DongBanDau && d.Dong ? thayDoiDon(d.DongBanDau, d.Dong) : []
   if (!n && !laAdmin) return null

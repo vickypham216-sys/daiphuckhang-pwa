@@ -737,7 +737,7 @@ label > * { min-width: 0; }
 @media (min-width: 1000px) { .pq-khung { grid-template-columns: minmax(0, 1fr) 200px; align-items: start; } .pq-muc { order: 2; position: sticky; top: 12px; } }
 .pq-muc { display: flex; flex-wrap: wrap; gap: 4px; }
 @media (min-width: 1000px) { .pq-muc { flex-direction: column; border: 1px solid var(--vien-nhat); border-radius: 10px; padding: 6px; } }
-.pq-muc a { padding: 6px 10px; border-radius: 6px; text-decoration: none; color: var(--chu); font-size: .9rem; background: var(--nen-phu, #f1f5f9); }
+.pq-muc a { padding: 6px 10px; border-radius: 6px; text-decoration: none; color: var(--chu); font-size: .9rem; background: var(--nen); }
 .pq-muc a small { color: var(--chu-phu); margin-left: 4px; }
 .pq-bang { display: grid; gap: 14px; min-width: 0; }
 .pq-phan { border: 1px solid var(--vien-nhat); border-radius: 12px; padding: 12px; display: grid; gap: 10px; scroll-margin-top: 70px; }
@@ -1588,7 +1588,7 @@ main a[href^="tel:"] { display: inline-block; padding: 6px 0; }
 }
 .nhap-kv-trong { padding: 28px 12px; text-align: center; display: grid; gap: 6px; justify-items: center; }
 .nhap-goi-y { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
-.nhap-goi-y button { background: var(--nen-phu, #f1f5f9); color: var(--chu); border: 1px solid var(--vien); padding: 8px 10px; border-radius: 8px; font-weight: 500; min-height: 40px; }
+.nhap-goi-y button { background: var(--nen); color: var(--chu); border: 1px solid var(--vien); padding: 8px 10px; border-radius: 8px; font-weight: 500; min-height: 40px; }
 .nhap-bo { background: none; border: none; color: var(--chu-phu); padding: 4px 6px; min-height: 0; font-size: .9rem; }
 .nhap-kv-dong { display: flex; justify-content: space-between; gap: 8px; }
 .nhap-kv-can strong { color: var(--chinh); font-size: 1.1rem; }
@@ -1993,3 +1993,7 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .tkh-canh td { background: #fffaeb; }
 .tkh-tom td, .tkh-tom th { white-space: nowrap; }
 @media (max-width: 480px) { .the-kho .tkh-tom td, .the-kho .tkh-tom th { padding: 8px 3px; } }
+.form-dm.sua-thu { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--vien); }
+.sua-thu-kq { margin: 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: var(--nen); font-size: .92rem; }
+.sua-thu-kq li { margin: 3px 0; }
+.sua-thu .o-tick input { flex: none; }
