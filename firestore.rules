@@ -441,16 +441,8 @@ service cloud.firestore {
         || (trongToXe(resource.data)
             && resource.data.TrangThai == 'DangGiao' && request.resource.data.TrangThai == 'VeKho'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['TrangThai', 'VeKhoLuc', 'VeKhoBoi'])
-            && request.resource.data.VeKhoBoi == request.auth.uid)
-        // Kế toán xác nhận đã nhận tiền mặt.
-        || (coQuyen('nhantien')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['NopTien'])
-            && resource.data.NopTien.TrangThai == 'ChoNop'
-            && request.resource.data.NopTien.TrangThai == 'DaNop'
-            && request.resource.data.NopTien.PhaiNop == resource.data.NopTien.PhaiNop
-            && request.resource.data.NopTien.SoNhan is int && request.resource.data.NopTien.SoNhan >= 0
-            && request.resource.data.NopTien.ChenhLech == request.resource.data.NopTien.SoNhan - resource.data.NopTien.PhaiNop
-            && request.resource.data.NopTien.Boi == request.auth.uid);
+            && request.resource.data.VeKhoBoi == request.auth.uid);
+      // Nhận tiền mặt: chỉ máy chủ ghi (nhanTienNop, 23/12/2026) — đếm trước, số sau.
       allow delete: if false;
     }
 

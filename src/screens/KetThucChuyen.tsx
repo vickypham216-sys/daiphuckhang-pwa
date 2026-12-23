@@ -6,12 +6,16 @@ import { doc } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNgheMot, type CoId } from '../lib/nghe'
+import { useQuyen } from '../lib/quyen'
 import { dinhDangSo } from '../lib/so'
 import type { Chuyen } from '../lib/dieuPhoi'
 import type { DoiSoatChuyen, PhieuXuat } from '../lib/xuatKho'
 import { batBuocDem } from '../../functions/src/ketThucLogic'
 import { VO, voMap } from '../../functions/src/vo'
 import type { BanGhi } from './DanhMuc'
+
+/** Người nhận tiền tài xế phải đếm trước khi thấy số phải nộp (23/12/2026) — Quản trị vẫn thấy. */
+function useGiauTienNop() { const q = useQuyen(); return q.co('nhantien') && !q.laAdmin }
 
 const toXe = (c: Chuyen) => c.ToXeUids ?? [c.TaiXe.uid, ...c.PhuXe.map((p) => p.uid)]
 
@@ -26,6 +30,7 @@ function FormChotDaChuyen({ c, phieu, sanPham, xong }: { c: CoId<Chuyen>; phieu:
   const [ghiChu, setGhiChu] = useState('')
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
+  const giau = useGiauTienNop()
   async function gui() {
     setLoi(null); setBan(true)
     try {
@@ -34,7 +39,7 @@ function FormChotDaChuyen({ c, phieu, sanPham, xong }: { c: CoId<Chuyen>; phieu:
         ChuyenId: c.id, DeLai: true, GhiChu: ghiChu, DemDay: doDay, DemVoRong: moDo && Number(vo || 0) > 0 ? voMap(Number(vo)) : null,
       })
       const soDo = Object.values(doDay ?? {}).reduce((s, n) => s + n, 0)
-      xong(`Đã chốt ${c.BienSo} · C${c.SoChuyen} (tiền & công nợ).${soDo || Number(vo || 0) ? ` Đã ghi dỡ về kho ${soDo} hàng, ${Number(vo || 0)} vỏ.` : ''} Tiền mặt phải nộp: ${dinhDangSo(kq.TienMatPhaiNop)}đ.`)
+      xong(`Đã chốt ${c.BienSo} · C${c.SoChuyen} (tiền & công nợ).${soDo || Number(vo || 0) ? ` Đã ghi dỡ về kho ${soDo} hàng, ${Number(vo || 0)} vỏ.` : ''}${giau ? '' : ` Tiền mặt phải nộp: ${dinhDangSo(kq.TienMatPhaiNop)}đ.`}`)
     } catch (e) {
       setLoi(loiMayChu(e)); setBan(false)
     }
@@ -77,6 +82,7 @@ export function FormKetThuc(p: {
 function FormDem({ c, phieu, chuyenNgay, sanPham, xong }: {
   c: CoId<Chuyen>; phieu: PhieuXuat; chuyenNgay: CoId<Chuyen>[]; sanPham: CoId<BanGhi>[]; xong: (t: string) => void
 }) {
+  const giau = useGiauTienNop()
   const ten = (id: string) => String(sanPham.find((s) => s.id === id)?.Ten ?? phieu.Dong.find((d) => d.SanPhamId === id)?.Ten ?? id)
   // Vỏ chung (vo.ts): đếm MỘT số vỏ rỗng cho cả xe.
   const nhanCl = (k: string) => (k === VO ? 'vỏ rỗng' : `vỏ ${ten(k)}`)
@@ -106,7 +112,7 @@ function FormDem({ c, phieu, chuyenNgay, sanPham, xong }: {
       })
       const cl = [...Object.entries(kq.ChenhLech.Day).map(([k, n]) => `${ten(k)}: ${n > 0 ? '+' : ''}${n}`),
         ...Object.entries(kq.ChenhLech.VoRong).map(([k, n]) => `${nhanCl(k)}: ${n > 0 ? '+' : ''}${n}`)]
-      xong(`Đã chốt ${c.BienSo} · C${c.SoChuyen}. ${cl.length ? 'CHÊNH LỆCH: ' + cl.join(', ') + '.' : 'Khớp, không chênh lệch.'} Tiền mặt phải nộp: ${dinhDangSo(kq.TienMatPhaiNop)}đ.`)
+      xong(`Đã chốt ${c.BienSo} · C${c.SoChuyen}. ${cl.length ? 'CHÊNH LỆCH: ' + cl.join(', ') + '.' : 'Khớp, không chênh lệch.'}${giau ? '' : ` Tiền mặt phải nộp: ${dinhDangSo(kq.TienMatPhaiNop)}đ.`}`)
     } catch (e) {
       setLoi(loiMayChu(e))
       setBan(false)
@@ -152,6 +158,7 @@ function FormDem({ c, phieu, chuyenNgay, sanPham, xong }: {
 }
 
 export function KetQuaDoiSoat({ chuyenId, sanPham }: { chuyenId: string; sanPham: CoId<BanGhi>[] }) {
+  const giau = useGiauTienNop()
   const ds = useNgheMot<DoiSoatChuyen>(() => doc(db, 'DoiSoatChuyen', chuyenId), [chuyenId])
   if (!ds) return null
   const ten = (id: string) => String(sanPham.find((s) => s.id === id)?.Ten ?? id)
@@ -160,7 +167,7 @@ export function KetQuaDoiSoat({ chuyenId, sanPham }: { chuyenId: string; sanPham
   return (
     <div className={cl.length ? 'canh-bao' : 'tin-tot'}>
       {ds.HangChuyenSang ? `Hàng chuyển sang chuyến ${ds.HangChuyenSang.SoChuyen ?? 'sau'} (không đếm)` : ds.CoDem ? (cl.length ? `⚠ Chênh lệch — ${cl.join(', ')}` : '✔ Đếm khớp') : 'Không đếm (cùng tổ chạy tiếp)'}
-      {' · '}{ds.HangChuyenSang ? (Object.keys(ds.DoVeKho?.Day ?? {}).length || Object.keys(ds.DoVeKho?.VoRong ?? {}).length ? 'có dỡ về kho' : 'chốt tiền & công nợ') : ds.DeLai ? 'để lại trên xe' : 'đã trả về kho'} · tiền mặt phải nộp {dinhDangSo(ds.TienMatPhaiNop)}đ · {ds.TenNguoi}
+      {' · '}{ds.HangChuyenSang ? (Object.keys(ds.DoVeKho?.Day ?? {}).length || Object.keys(ds.DoVeKho?.VoRong ?? {}).length ? 'có dỡ về kho' : 'chốt tiền & công nợ') : ds.DeLai ? 'để lại trên xe' : 'đã trả về kho'}{!giau && <> · tiền mặt phải nộp {dinhDangSo(ds.TienMatPhaiNop)}đ</>} · {ds.TenNguoi}
     </div>
   )
 }

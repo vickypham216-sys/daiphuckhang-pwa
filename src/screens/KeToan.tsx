@@ -17,8 +17,7 @@ import { dinhDangSo } from '../lib/so'
 import { GIA_COC_MAC_DINH } from '../../functions/src/giaoLogic'
 import { hienNgay, ngayVN } from '../lib/donHang'
 import { taiKhoanHopLe, boDau as boDauQR, type TaiKhoanNhan } from '../lib/vietQR'
-import type { Chuyen } from '../lib/dieuPhoi'
-import { docSo } from '../lib/so'
+import NhanTien from './NhanTien'
 import MaQR from '../components/MaQR'
 import NhapDauKy from './NhapDauKy'
 import FormThuNo from './ThuNo'
@@ -88,48 +87,6 @@ function ChuyenKhoan() {
           </li>
         ))}
       </ul>
-    </section>
-  )
-}
-
-function NopTien({ uid, tenToi }: { uid: string; tenToi: string }) {
-  const { ds, loi } = useNghe<Chuyen>(() => query(collection(db, 'Chuyen'), where('NopTien.TrangThai', '==', 'ChoNop')), [])
-  const [nhap, setNhap] = useState<Record<string, string>>({})
-  const [tin, setTin] = useState<string | null>(null)
-  const [loiGhi, setLoiGhi] = useState<string | null>(null)
-  async function nhan(c: Chuyen & { id: string }) {
-    const n = docSo(nhap[c.id] ?? '')
-    if (n === null || Number.isNaN(n)) return setLoiGhi('Nhập số tiền thực nhận.')
-    const lech = n - c.NopTien!.PhaiNop
-    if (lech !== 0 && !confirm(`Nhận ${dinhDangSo(n)}đ, phải nộp ${dinhDangSo(c.NopTien!.PhaiNop)}đ → ${lech < 0 ? 'THIẾU' : 'DƯ'} ${dinhDangSo(Math.abs(lech))}đ. Ghi nhận?`)) return
-    setLoiGhi(null)
-    try {
-      await updateDoc(doc(db, 'Chuyen', c.id), {
-        NopTien: { TrangThai: 'DaNop', PhaiNop: c.NopTien!.PhaiNop, SoNhan: n, ChenhLech: lech, Boi: uid, TenNguoi: tenToi, Luc: serverTimestamp() },
-      })
-      setTin(`Đã nhận ${dinhDangSo(n)}đ của ${c.TaiXe.HoTen}${lech ? ` (${lech < 0 ? 'thiếu' : 'dư'} ${dinhDangSo(Math.abs(lech))}đ — Admin xử lý)` : ''}.`)
-    } catch (e) {
-      setLoiGhi(String(e))
-    }
-  }
-  return (
-    <section className="the the-rong">
-      <h2>Tiền mặt chờ nộp ({(ds ?? []).length})</h2>
-      {loi && <p className="loi">{loi}</p>}
-      {tin && <p className="tin-tot">{tin}</p>}
-      {loiGhi && <p className="loi">{loiGhi}</p>}
-      {ds && ds.length === 0 && <p className="ghi-chu">Không có chuyến nào chờ nộp tiền.</p>}
-      {(ds ?? []).map((c) => (
-        <div key={c.id} className="dong-soat">
-          <strong>{c.TaiXe.HoTen} · {c.BienSo} C{c.SoChuyen} · {hienNgay(c.Ngay)}</strong>
-          <small>Phải nộp: <strong>{dinhDangSo(c.NopTien!.PhaiNop)}đ</strong></small>
-          <div className="hang-nut">
-            <input inputMode="numeric" aria-label={`Số nhận ${c.TaiXe.HoTen}`} placeholder="Số thực nhận" value={nhap[c.id] ? dinhDangSo(docSo(nhap[c.id]) ?? 0) : ''}
-              onChange={(e) => setNhap({ ...nhap, [c.id]: e.target.value.replace(/\D/g, '') })} />
-            <button onClick={() => nhan(c)}>Đã nhận</button>
-          </div>
-        </div>
-      ))}
     </section>
   )
 }
@@ -435,7 +392,7 @@ export default function KeToan({ uid, tenToi, mucBanDau, chiMuc }: { uid: string
         ))}
       </div>}
       {!duoc(muc) && <p className="ghi-chu">Tài khoản này chưa được giao mục này.</p>}
-      {muc === 'tien' && duoc(muc) && <NopTien uid={uid} tenToi={tenToi} />}
+      {muc === 'tien' && duoc(muc) && <NhanTien />}
       {muc === 'ck' && duoc(muc) && <ChuyenKhoan />}
       {muc === 'no' && duoc(muc) && <CongNoKhach uid={uid} tenToi={tenToi} />}
       {muc === 'soat' && duoc(muc) && <SoatNgay uid={uid} tenToi={tenToi} />}

@@ -27,6 +27,7 @@ import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, typ
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
+import { ghiDem, nhanTien } from "./nhanTienLogic";
 import { tinhSuaThu, type NopTien, type PhanBoThu } from "./suaThuLogic";
 import { TEN_TAI_KHO, XE_KHO, chuanSoVAT, docBanKho, docCanVAT, doiKhoKhiSua, idQuay, lapBanKho, nopTienQuay, tinhHuyBanKho, type SpBan } from "./banKhoLogic";
 import { GIA_COC_MAC_DINH, coGiamGia, coGiaoThieu, coTangGia, kiemTraPhieuGiao, tienCoc, tienHang, type DongGiao, type VoGiao } from "./giaoLogic";
@@ -1629,6 +1630,38 @@ export const suaHoaDon = onCall(async (req) => {
       MoTa: daChot ? "Sửa hoá đơn đã chốt (chênh lệch vào công nợ)" : "Sửa hoá đơn (chưa chốt chuyến)",
       ThayDoi: soSanh({ Dong: cu.Dong, TT: cu.TT, Vo: cu.Vo }, { Dong: sau.Dong, TT: sau.TT, Vo: sau.Vo }), LyDo: lyDo });
     return ketQua;
+  });
+});
+
+/**
+ * Kế toán nhận tiền tài xế (23/12/2026, Vicky): Buoc "dem" = ghi số đếm được rồi mới trả
+ * số phải nộp; Buoc "nhan" = nhận theo số đếm gần nhất. Xem nhanTienLogic.ts.
+ */
+export const nhanTienNop = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "nhantien");
+  const id = req.data?.ChuyenId;
+  if (typeof id !== "string" || !id) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  return db().runTransaction(async (tx) => {
+    const ref = db().collection("Chuyen").doc(id);
+    const c = (await tx.get(ref)).data();
+    if (!c) throw new HttpsError("not-found", "Không tìm thấy chuyến.");
+    const nt = c.NopTien as NopTien | undefined;
+    if (req.data?.Buoc === "dem") {
+      const dem = ghiDem(nt, req.data?.SoDem);
+      if (typeof dem === "string") throw new HttpsError("failed-precondition", dem);
+      tx.update(ref, { "NopTien.Dem": { ...dem, Boi: nguoi.uid, TenNguoi: nguoi.HoTen } });
+      return { PhaiNop: nt!.PhaiNop };
+    }
+    const kq = nhanTien(nt, req.data?.PhaiNop, lyDo);
+    if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
+    tx.update(ref, { NopTien: { ...nt, ...kq, TrangThai: "DaNop", Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: FieldValue.serverTimestamp() } });
+    const dem = nt!.Dem as { LanDau: number; SoLan: number };
+    if (kq.ChenhLech || dem.LanDau !== kq.SoNhan)
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "Chuyen", MaDoiTuong: id, TenDoiTuong: `${String(c.BienSo ?? "")} C${String(c.SoChuyen ?? "")} · ${String(c.Ngay ?? "")}`,
+        MoTa: `Nhận tiền tài xế${kq.ChenhLech ? (kq.ChenhLech < 0 ? " — THIẾU" : " — DƯ") : " — khớp sau khi đếm lại"}`,
+        ThayDoi: soSanh({}, { "Phải nộp": nt!.PhaiNop, "Đếm lần đầu": dem.LanDau, "Đã nhận": kq.SoNhan, "Chênh lệch": kq.ChenhLech }), LyDo: lyDo });
+    return { ChenhLech: kq.ChenhLech };
   });
 });
 

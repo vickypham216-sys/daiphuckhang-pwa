@@ -1997,3 +1997,12 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .sua-thu-kq { margin: 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: var(--nen); font-size: .92rem; }
 .sua-thu-kq li { margin: 3px 0; }
 .sua-thu .o-tick input { flex: none; }
+.nhan-tien { gap: 8px; padding: 12px 0; }
+.nhan-tien .hd-tien, .nt-phieu { max-width: 560px; }
+.nt-phieu summary { cursor: pointer; padding: 8px 0; min-height: 44px; }
+.nt-phieu > ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.nt-phieu > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--vien-nhat); }
+.nt-phieu > ul > li.nghi { background: var(--nen); }
+.nt-phieu li > .sua-thu { grid-column: 1 / -1; }
+.nhan-tien > .hang-nut input { flex: 1 1 170px; }
+.nhan-tien > .hang-nut input ~ button { flex: 0 0 auto; }

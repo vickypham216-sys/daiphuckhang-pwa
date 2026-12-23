@@ -1457,3 +1457,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Khách lẻ: chỉ đổi giữa tiền mặt và CK, tổng phải đúng hoá đơn. `DoiSoatChuyen.TienMatPhaiNop` giữ số lúc chốt.
 - Phòng ngừa: form giao hàng và thu nợ hỏi lại khi tiền dưới 1.000đ hoặc lẻ dưới 500đ (`hoiTienLa`, `src/lib/so.ts`), trừ khi đúng bằng số phải thu.
 - Sửa kèm: phiếu thu / sổ nợ của hoá đơn trả đủ, chuyến đã chốt, không còn ghi nhầm "chờ chốt chuyến" (`useNoKhach`).
+
+## Nhận tiền tài xế: đếm trước, số sau (23/12/2026, Vicky)
+- `src/screens/NhanTien.tsx`, máy chủ `nhanTienNop` (Buoc `dem` / `nhan`), quy tắc `functions/src/nhanTienLogic.ts` (có test). Kế toán nhập số đếm được, app mới hiện số phải nộp.
+- `Chuyen.NopTien.Dem = {LanDau, Gan, SoLan}`: lần đếm đầu giữ lại dù đếm lại. Lệch thì bắt buộc lý do (`LyDoLech`). Lệch hoặc số nhận khác lần đếm đầu → có dòng trong nhật ký.
+- Khi lệch: liệt kê tiền mặt từng phiếu, đẩy phiếu nghi gõ sai lên đầu, sửa ngay tại chỗ (`SuaTienThu`); số đếm giữ nguyên.
+- Rules SIẾT: app không còn ghi thẳng `NopTien`, chỉ máy chủ.
+- Giấu số phải nộp với người có quyền `nhantien` (trừ Quản trị) ở Tổng quan và kết quả chốt chuyến. Quầy bán thêm hàng sau khi đếm → phải đếm lại.
