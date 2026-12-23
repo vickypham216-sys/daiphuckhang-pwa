@@ -26,6 +26,16 @@ assert.deepEqual(tn.get('d'), { tuNgay: '2026-11-01', soNgay: 44, dauKy: true })
 assert.deepEqual(tuoiNoTheoKhach(new Map([['a', 9999]]), pg, new Set(), '2026-12-15').get('a'), { tuNgay: '2026-11-01', soNgay: 44, dauKy: true })
 assert.equal(tuoiNoTheoKhach(new Map([['a', 9999]]), [{ ...pg[0], Ngay: '2026-10-20' }], new Set(), '2026-12-15').get('a')?.tuNgay, '2026-10-20') // hoá đơn còn cũ hơn thì giữ
 
+// Tick trả đơn MỚI, bỏ đơn cũ: ngày nợ phải tính từ đơn cũ còn lại (23/12/2026).
+const pgId = pg.slice(0, 3).map((p, i) => ({ ...p, id: 'h' + i }))
+const thu = (SoTien: number, them = {}) => [{ TienMat: SoTien, ChuyenKhoan: 0, DaGhiSo: true, PhanBo: [{ HoaDonId: 'h2', SoTien }], ...them }]
+const tuNgay = (no: number, t: ReturnType<typeof thu>) => tuoiNoTheoKhach(new Map([['a', no]]), pgId, new Set(), '2026-12-15', t).get('a')?.tuNgay
+assert.equal(tuNgay(300, thu(300)), '2026-12-01')
+assert.equal(tuNgay(300, []), '2026-12-10') // không chọn đơn → trả cũ trước như cũ
+assert.equal(tuNgay(500, thu(100)), '2026-12-01') // trả một phần đơn mới
+assert.equal(tuNgay(300, thu(300, { DaGhiSo: false })), '2026-12-10') // tài xế thu, chưa chốt
+assert.equal(tuNgay(300, thu(300, { TienMat: 0, ChuyenKhoan: 300, CK: { TrangThai: 'KhongThay' } })), '2026-12-10')
+
 assert.deepEqual(tinhTrangNo(tn.get('a'), 10), { chu: '10 ngày', qua: false }) // đúng hạn chưa phải quá
 assert.deepEqual(tinhTrangNo(tn.get('a'), 9), { chu: '10 ngày · quá hạn', qua: true })
 assert.deepEqual(tinhTrangNo(tn.get('d'), 30), { chu: '44 ngày · quá hạn', qua: true })

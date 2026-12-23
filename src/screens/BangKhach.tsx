@@ -14,7 +14,7 @@ import { soNgay } from '../lib/baoCao'
 import { tongVo } from '../../functions/src/vo'
 import type { DinhNghiaCot } from '../lib/cotBang'
 import { BangCot, NutCot, NutExcel, useCot } from '../components/ChonCot'
-import { sinhNhatSap, tongBanTheoKhach, trongKhoang, tuoiNoTheoKhach, type PhieuKH, type TongBanKH, type TuoiNo } from '../lib/dsKhach'
+import { sinhNhatSap, tongBanTheoKhach, trongKhoang, tuoiNoTheoKhach, type PhieuKH, type ThuKH, type TongBanKH, type TuoiNo } from '../lib/dsKhach'
 import { coToaDo, type ViTriKhach } from '../lib/viTri'
 import { boDau, type BanGhi } from './DanhMuc'
 
@@ -119,6 +119,7 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
     () => (tuNgay ? query(collection(db, 'PhieuGiao'), where('Ngay', '>=', tuNgay)) : collection(db, 'PhieuGiao')), [tuNgay])
   // Hoá đơn ghi nợ mọi thời gian — chỉ để tính số ngày nợ.
   const { ds: phieuNo } = useNghe<PhieuKH>(() => query(collection(db, 'PhieuGiao'), where('TT.GhiNo', '>', 0)), [])
+  const { ds: thuChon } = useNghe<ThuKH>(() => query(collection(db, 'PhieuThu'), where('PhanBo', '!=', null)), [])
   const { ds: chuyen } = useNghe<{ TrangThai: string }>(
     () => query(collection(db, 'Chuyen'), where('TrangThai', 'in', ['LapKeHoach', 'DaXuatKho', 'DangGiao', 'VeKho'])), [])
   // Công nợ: vai trò không được đọc → lỗi quyền → ẩn các cột nợ.
@@ -134,12 +135,12 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
   const tb = useMemo(() => tongBanTheoKhach(phieu ?? []), [phieu])
   const cnMap = useMemo(() => new Map((congNo ?? []).map((c) => [c.id, c])), [congNo])
   const tuoi = useMemo(() => {
-    if (!phieuNo || !phieu || !chuyen) return new Map<string, TuoiNo>() // chưa tải đủ hoá đơn thì chưa tính (kẻo nhầm là nợ đầu kỳ)
+    if (!phieuNo || !phieu || !chuyen || !thuChon) return new Map<string, TuoiNo>() // chưa tải đủ hoá đơn thì chưa tính (kẻo nhầm là nợ đầu kỳ)
     const gop = new Map<string, PhieuKH>()
     for (const p of [...(phieuNo ?? []), ...(phieu ?? [])] as (PhieuKH & { id: string })[]) gop.set(p.id, p)
     return tuoiNoTheoKhach(new Map((congNo ?? []).map((c) => [c.id, c.NoTien ?? 0])), [...gop.values()],
-      new Set((chuyen ?? []).map((c) => c.id)), homNay)
-  }, [phieuNo, phieu, congNo, chuyen, homNay])
+      new Set((chuyen ?? []).map((c) => c.id)), homNay, thuChon)
+  }, [phieuNo, phieu, congNo, chuyen, homNay, thuChon])
 
   const tatCa: DongKH[] = useMemo(() => (ds ?? []).map((k) => {
     const x = k as KH
@@ -299,7 +300,7 @@ export default function BangKhach({ ds, chiTiet, nutThem, loi: loiDs }: {
               </div>
               <p className="ghi-chu hh-chu-thich">
                 Tổng bán, số lần mua, giao dịch cuối tính trên phiếu giao {tenKy} (đổi ở bộ lọc “Thời gian tính tổng bán”).
-                {coNo && ' Nợ hiện tại gồm các chuyến đã chốt. Số ngày nợ: tính từ hoá đơn ghi nợ cũ nhất chưa trả (trả nợ cũ trước); nợ đầu kỳ coi như từ 01/11/2026.'}
+                {coNo && ' Nợ hiện tại gồm các chuyến đã chốt. Số ngày nợ: tính từ hoá đơn ghi nợ cũ nhất chưa trả (phiếu thu trừ vào đơn đã chọn, còn lại trừ đơn cũ trước); nợ đầu kỳ coi như từ 01/11/2026.'}
               </p>
             </div>
           )}
