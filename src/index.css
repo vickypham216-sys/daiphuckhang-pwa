@@ -582,11 +582,6 @@ label > * { min-width: 0; }
 .thanh-cong-cu { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .thanh-cong-cu > * > button, .thanh-cong-cu > button { min-height: 44px; }
 .thanh-cong-cu { position: relative; }
-.chon-cot { position: static; }
-.chon-cot-hop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(560px, 100%); max-height: min(70vh, 560px); overflow: auto;
-  background: var(--the); border: 1px solid var(--vien); border-radius: var(--bo-the); box-shadow: var(--bong); padding: 12px; display: grid; gap: 10px; }
-.chon-cot-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 12px; }
-.chon-cot-luoi .o-tick { min-height: 40px; }
 .bang-cot th { white-space: nowrap; }
 .bang-cot td.so { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bang-cot td:not(.so) { text-align: left; }
@@ -1147,17 +1142,7 @@ a.mn-muc { color: var(--chu); }
 .form-tab button { width: auto; min-height: 40px; padding: 8px 14px; background: none; color: var(--chu-phu); border: 0; border-bottom: 2px solid transparent;
   border-radius: 0; font-weight: 600; white-space: nowrap; }
 .form-tab button.dang { color: var(--chinh); border-bottom-color: var(--chinh); }
-/* Hộp chọn cột theo nhóm (Hoá đơn, 10/12/2026) */
-.chon-cot-nhom { border: 0; margin: 0; padding: 0; min-width: 0; }
-.chon-cot-nhom + .chon-cot-nhom { border-top: 1px solid var(--vien); padding-top: 8px; }
-.chon-cot-nhom legend { display: flex; gap: 10px; align-items: baseline; padding: 0; margin-bottom: 2px; font-size: 0.78rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .03em; color: var(--chu-phu); }
-.chon-cot-nhom legend .nut-chu { width: auto; min-height: 0; padding: 0; font-size: 0.78rem; text-transform: none; letter-spacing: 0; font-weight: 600; }
-.chon-cot-nhom .chon-cot-luoi { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-.chon-cot-nhom .chon-cot-luoi .o-tick { min-height: 34px; }
 .hh-bang .tq-dau { position: relative; flex-wrap: wrap; }
-.hh-bang .chon-cot-hop { left: auto; right: 0; width: min(640px, calc(100vw - 32px)); max-height: min(75vh, 640px); }
-@media (max-width: 699px) { .chon-cot-nhom .chon-cot-luoi .o-tick { min-height: 40px; } .hh-bang .chon-cot-hop { left: 0; right: 0; width: auto; } }
 /* Chi tiết khách (KiotViet, 10/12/2026) */
 .ctk { display: grid; gap: 12px; padding-top: 4px; min-width: 0; }
 .ctk-tab { margin-bottom: 0; }
@@ -1192,14 +1177,12 @@ a.mn-muc { color: var(--chu); }
 .ctk .ctk-nut > button { flex: none; width: auto; min-width: 160px; }
 /* Hoá đơn — dùng bố cục gọn của Đặt hàng (10/12/2026) */
 .hd2 .dh2-dau { position: relative; }
-.hd2 .chon-cot-hop { left: auto; right: 0; width: min(640px, calc(100vw - 32px)); max-height: min(75vh, 640px); }
 .hd2-xuat { gap: 8px; align-items: center; }
 .hd2-cuon .bang-cot thead th { position: sticky; top: 0; z-index: 2; background: var(--nhat); }
 .hd2-cuon .bang-cot tr.dong-tong td { position: sticky; top: 36px; z-index: 1; background: var(--the); }
 .hd2-cuon .bang-cot tr.dang-mo td { background: var(--nhat); }
 .hd2-ngan-than { padding: 0 16px 16px; }
 .hd2-ngan-than .dong-nv-than { padding: 12px 0 0; border: 0; }
-@media (max-width: 699px) { .hd2 .chon-cot-hop { left: 0; right: 0; width: auto; } }
 .hd2-cuon > .bang-cuon { overflow: visible; }
 .hd2-baosai > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .hd2-baosai > summary::-webkit-details-marker { display: none; }
@@ -2015,3 +1998,29 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .nt-phieu li.da-huy > span, .nt-phieu li.da-huy > b { opacity: .6; }
 .nt-phieu li.da-huy > b { text-decoration: line-through; }
 .tx-huy { grid-column: 1 / -1; display: grid; gap: 8px; }
+/* Ngăn chọn cột (23/12/2026): bên phải màn hình; điện thoại trượt từ dưới lên. Nền nhạt để thấy bảng đổi theo. */
+.ngan-nen { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, .22); }
+.ngan-cot { position: absolute; top: 0; right: 0; bottom: 0; width: 360px; display: flex; flex-direction: column; background: var(--the); color: var(--chu); box-shadow: -12px 0 40px rgba(0, 0, 0, .22); outline: none; animation: ngan-vao .16s ease-out; }
+@keyframes ngan-vao { from { transform: translateX(24px); opacity: 0; } }
+.ngan-dau { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 12px 10px 20px; }
+.ngan-dau h2 { margin: 0; }
+.ngan-dau small { color: var(--chu-phu); }
+.ngan-dau .hop-dong { flex: none; }
+.ngan-tim { margin: 0 20px 10px; width: auto; }
+.ngan-than { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 12px; border-top: 1px solid var(--vien-nhat); }
+.ngan-nhom { padding: 10px 0; }
+.ngan-nhom + .ngan-nhom { border-top: 1px solid var(--vien-nhat); }
+.ngan-nhom-dau { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ngan-nhom-dau .nut-chu { width: auto; min-height: 32px; padding: 0; font-size: .85rem; }
+.ngan-cot-dong { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; font-weight: 400; cursor: pointer; }
+.ngan-cot-dong:hover { background: var(--nen); }
+.ngan-cot-dong input { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; }
+.ngan-chan { display: flex; gap: 8px; padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--vien); }
+.ngan-chan button { flex: 1 1 auto; width: auto; white-space: nowrap; padding-inline: 10px; }
+@media (max-width: 699px) {
+  .ngan-nen { background: rgba(15, 23, 42, .5); }
+  .ngan-cot { top: auto; left: 0; width: auto; height: min(88dvh, 720px); border-radius: 16px 16px 0 0; animation-name: ngan-len; }
+  .ngan-cot-dong { min-height: 44px; }
+}
+@keyframes ngan-len { from { transform: translateY(32px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ngan-cot { animation: none; } }
