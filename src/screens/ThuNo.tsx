@@ -2,8 +2,9 @@
 //  - Tài xế trên chuyến: ghi PhieuThu bằng writeBatch (được khi MẤT SÓNG), máy
 //    chủ áp vào công nợ lúc chốt chuyến; tiền mặt cộng vào số phải nộp.
 //  - Kế toán / Admin ở văn phòng: gọi máy chủ (thuNoVanPhong), áp ngay.
-// Chọn hoá đơn để thu (như KiotViet, 10/12/2026): danh sách hoá đơn còn nợ, điền sẵn
-// cũ trước, sửa từng dòng được → lưu PhanBo (chỉ để xem; nợ máy chủ là tổng).
+//  - Hồ sơ khách, tab Nợ cần thu (23/12/2026): như văn phòng.
+// TICK hoá đơn cần thu → số tiền tự cộng; gõ số tiền thì chia vào đơn đã tick, cũ trước;
+// sửa từng dòng để thu một phần → lưu PhanBo (nợ máy chủ là tổng; số ngày nợ đọc PhanBo).
 import { useMemo, useState } from 'react'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { db } from '../lib/firebase'
@@ -48,36 +49,57 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
   // Vỏ chung, không cọc (vo.ts): khách trả MỘT số vỏ.
   const noVo = Math.max(0, tongVo(no?.NoVo))
   const { pb } = useNoKhach(khId ?? '-')
-  // Hoá đơn còn nợ, cũ trước (gồm nợ đầu kỳ, id '').
-  const conNo = useMemo(() => (khId && pb ? pb.hoaDon.filter((h) => h.conNo > 0) : []), [khId, pb])
+  // Hoá đơn còn nợ, cũ trước (gồm nợ đầu kỳ, id ''). Chuyến chưa chốt thì nợ chưa vào sổ → chưa thu được.
+  const tatCaNo = useMemo(() => (khId && pb ? pb.hoaDon.filter((h) => h.conNo > 0) : []), [khId, pb])
+  const conNo = useMemo(() => tatCaNo.filter((h) => !h.choChot), [tatCaNo])
 
-  const [tm, setTm] = useState('')
-  const [ck, setCk] = useState('')
+  /** Số tiền người thu tự gõ ('' = đang xoá để gõ lại); null = chạy theo tổng các hoá đơn đã tick. */
+  const [tongGo, setTongGo] = useState<string | null>(null)
+  const [cach, setCach] = useState<'tm' | 'ck' | 'hai' | null>(null)
+  /** Phần tiền mặt khi trả cả hai cách; còn lại là chuyển khoản. */
+  const [tmGo, setTmGo] = useState('')
   const [traVo, setTraVo] = useState('')
   const [ghiChu, setGhiChu] = useState('')
-  const [phanBoHD, setPhanBoHD] = useState(true)
-  /** Số người thu gõ từng dòng; null = tự điền cũ trước theo tổng tiền thu. */
+  /** Hoá đơn đã tick; null = chưa chọn → tự điền cũ trước theo số tiền gõ. */
+  const [chon, setChon] = useState<Set<string> | null>(null)
+  /** Số tiền gõ tay từng dòng (trả một phần); null = tự chia vào các dòng đã tick, cũ trước. */
   const [tay, setTay] = useState<Record<string, string> | null>(null)
-  /** Gõ từ các dòng (chưa gõ tổng) → tổng tiền mặt chạy theo tổng các dòng. */
-  const [theoDong, setTheoDong] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
 
   const TraVo = voMap(so(traVo))
-  const p = { TienMat: so(tm), ChuyenKhoan: so(ck), TraVo, HoanCocVo: {}, TienHoanCoc: 0 }
+  const theoTick = conNo.filter((h) => chon?.has(h.id)).reduce((t, h) => t + (tay ? so(tay[h.id]) : h.conNo), 0)
+  const tongThu = tongGo === null ? theoTick : so(tongGo)
+  const chia = tuPhanBo(tongThu, chon ? conNo.filter((h) => chon.has(h.id)) : conNo)
+  const dongTien = (id: string) => (tay ? so(tay[id]) : chia[id] ?? 0)
+  const daTick = (id: string) => (chon ? chon.has(id) : dongTien(id) > 0)
+  const soTick = conNo.filter((h) => daTick(h.id)).length
+  const chuaPhanBo = tongThu - conNo.reduce((t, h) => t + dongTien(h.id), 0)
+  const tmHai = Math.min(so(tmGo), tongThu)
+  const TienMat = cach === 'ck' ? 0 : cach === 'hai' ? tmHai : tongThu
+  const p = { TienMat, ChuyenKhoan: tongThu - TienMat, TraVo, HoanCocVo: {}, TienHoanCoc: 0 }
   const noiDung = noiDungChuyenKhoan(String(kh?.Ten ?? ''), 'NO')
-  const tongThu = p.TienMat + p.ChuyenKhoan
-  const tuDien = tuPhanBo(tongThu, conNo)
-  const dongTien = (id: string) => (tay ? so(tay[id]) : tuDien[id] ?? 0)
-  const daPhanBo = phanBoHD ? conNo.reduce((t, h) => t + dongTien(h.id), 0) : 0
-  const chuaPhanBo = tongThu - daPhanBo
+
+  /** Các dòng đang tick (kể cả do tự điền) — làm gốc cho lần bấm tiếp. */
+  const boTrong = () => tongGo === '' && setTongGo(null)
+  const dangTick = () => new Set(conNo.filter((h) => daTick(h.id)).map((h) => h.id))
+  function tick(id: string, bat: boolean, conLai: number) {
+    const m = dangTick()
+    if (bat) m.add(id)
+    else m.delete(id)
+    setLoi(null); setChon(m); boTrong()
+    if (tay) setTay({ ...tay, [id]: bat ? String(conLai) : '' })
+  }
   function suaDong(id: string, v: string) {
-    const moi = { ...(tay ?? Object.fromEntries(conNo.map((h) => [h.id, String(tuDien[h.id] ?? '')]))), [id]: v }
-    setTay(moi)
-    if (theoDong || (!tm && !ck)) {
-      setTheoDong(true)
-      setTm(String(conNo.reduce((t, h) => t + so(moi[h.id]), 0) || ''))
-    }
+    const m = dangTick()
+    if (so(v) > 0) m.add(id)
+    else m.delete(id)
+    setLoi(null); setChon(m); boTrong()
+    setTay({ ...Object.fromEntries(conNo.map((h) => [h.id, String(dongTien(h.id) || '')])), [id]: v })
+  }
+  function goTong(v: string) {
+    setLoi(null); setTongGo(v); setTay(null) // xoá trắng để gõ lại: giữ nguyên các đơn đã tick
+    if (chon?.size === 0) setChon(null)
   }
 
   async function luu(coIn = false) {
@@ -86,11 +108,13 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
     if (no === undefined) return setLoi('Đang tải công nợ…')
     const l = kiemTraPhieuThu(p, no, {})
     if (l) return setLoi(l)
-    for (const h of conNo) if (phanBoHD && dongTien(h.id) > h.conNo) return setLoi(`${h.ma} chỉ còn nợ ${dinhDangSo(h.conNo)}đ.`)
-    if (chuaPhanBo < 0) return setLoi(`Tiền phân bổ vào hoá đơn (${dinhDangSo(daPhanBo)}đ) nhiều hơn tiền thu (${dinhDangSo(tongThu)}đ).`)
+    for (const h of conNo) if (dongTien(h.id) > h.conNo) return setLoi(`${h.ma} chỉ còn nợ ${dinhDangSo(h.conNo)}đ.`)
+    if (chuaPhanBo < 0) return setLoi(`Tiền phân bổ vào hoá đơn (${dinhDangSo(tongThu - chuaPhanBo)}đ) nhiều hơn tiền thu (${dinhDangSo(tongThu)}đ).`)
+    if (tongThu > 0 && !cach) return setLoi('Chưa chọn khách trả Tiền mặt hay Chuyển khoản.')
+    if (cach === 'hai' && so(tmGo) > tongThu) return setLoi('Phần tiền mặt nhiều hơn số tiền thu.')
     const la = hoiTienLa(p.TienMat, no?.NoTien) ?? hoiTienLa(p.ChuyenKhoan, no?.NoTien)
     if (la && !confirm(la)) return
-    const PhanBo = phanBoHD ? conNo.filter((h) => dongTien(h.id) > 0).map((h) => ({ HoaDonId: h.id, Ma: h.ma, SoTien: dongTien(h.id) })) : []
+    const PhanBo = conNo.filter((h) => dongTien(h.id) > 0).map((h) => ({ HoaDonId: h.id, Ma: h.ma, SoTien: dongTien(h.id) }))
     const inRa = (id: string, ngay: string) => inPhieu({
       key: id, ma: maPhieuThu(id), loai: 'thu', nguon: 'thuno', ngay, thuTu: 0, tm: p.TienMat, ck: p.ChuyenKhoan,
       lyDo: 'Thu nợ', vao: [...PhanBo.map((x) => ({ ma: x.Ma, soTien: x.SoTien })), ...(chuaPhanBo > 0 ? [{ ma: 'Chưa phân bổ (trừ hoá đơn cũ nhất)', soTien: chuaPhanBo }] : [])],
@@ -125,7 +149,7 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
 
   const goiY = tim.trim() ? khach.filter((k) => boDau(`${String(k.Ten)} ${String(k.SoDienThoai ?? '')}`).includes(boDau(tim.trim()))).slice(0, 6) : []
   return (
-    <div className="form-giao">
+    <div className="form-giao form-thu-no">
       <h3>Thu nợ{kh ? `: ${String(kh.Ten)}` : ''}</h3>
       {!khId && (
         <div className="chon-khach">
@@ -145,10 +169,46 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
             {noVo > 0 && ` · ${dinhDangSo(noVo)} vỏ`}
             {c && <><br /><small>(số trên máy chủ, chưa tính giao/thu trong chuyến đang chạy)</small></>}
           </p>
-          <div className="bang-chia bang-chia-hai">
-            <label>Tiền mặt<input inputMode="numeric" value={tm ? dinhDangSo(so(tm)) : ''} onChange={(e) => { setTheoDong(false); setTm(e.target.value.replace(/\D/g, '')) }} /></label>
-            <label>Chuyển khoản<input inputMode="numeric" value={ck ? dinhDangSo(so(ck)) : ''} onChange={(e) => { setTheoDong(false); setCk(e.target.value.replace(/\D/g, '')) }} /></label>
-          </div>
+          {!pb ? <p className="ghi-chu">Đang tải hoá đơn còn nợ…</p> : tatCaNo.length > 0 && (
+            <div className="tn-hd">
+              <div className="tn-hd-dau">
+                <label className="o-chon"><input type="checkbox" checked={conNo.length > 0 && soTick === conNo.length} disabled={!conNo.length}
+                  onChange={(e) => { setLoi(null); setTay(null); boTrong(); setChon(new Set(e.target.checked ? conNo.map((h) => h.id) : [])) }} /> Chọn tất cả ({conNo.length} đơn)</label>
+                <span>Còn cần thu <b>{dinhDangSo(conNo.reduce((t, h) => t + h.conNo, 0))}đ</b></span>
+              </div>
+              {tatCaNo.map((h) => (
+                <div key={h.id || 'dk'} className={'tn-hd-dong' + (daTick(h.id) && !h.choChot ? ' da-tick' : '')}>
+                  <label className="tn-hd-ten">
+                    <input type="checkbox" checked={!h.choChot && daTick(h.id)} disabled={h.choChot} onChange={(e) => tick(h.id, e.target.checked, h.conNo)} />
+                    <span><b>{h.ma}</b><small>{h.choChot ? '⏳ chuyến chưa chốt, chưa thu được' : <>{h.ngay ? hienNgay(h.ngay) : 'trước khi dùng app'}{h.daTra ? ` · tổng ${dinhDangSo(h.tong)}, đã trả ${dinhDangSo(h.daTra)}` : ''}</>}</small></span>
+                  </label>
+                  <span className="so"><small>còn nợ</small>{dinhDangSo(h.conNo)}</span>
+                  <input inputMode="numeric" aria-label={`Tiền thu ${h.ma}`} placeholder="0" disabled={h.choChot} value={dongTien(h.id) ? dinhDangSo(dongTien(h.id)) : ''}
+                    onChange={(e) => suaDong(h.id, e.target.value.replace(/\D/g, ''))} />
+                </div>
+              ))}
+            </div>
+          )}
+          <label className="o-tra">Số tiền thu{soTick > 0 && <small className="ghi-chu"> ({soTick} đơn đã chọn)</small>}
+            <input inputMode="numeric" aria-label="Số tiền thu" placeholder="Tick đơn ở trên hoặc nhập số tiền" value={tongThu ? dinhDangSo(tongThu) : ''} onChange={(e) => goTong(e.target.value.replace(/\D/g, ''))} />
+          </label>
+          {tongThu > 0 && conNo.length > 0 && chuaPhanBo !== 0 && (
+            <p className={chuaPhanBo < 0 ? 'loi' : 'canh-bao'}>{chuaPhanBo < 0
+              ? `Các đơn đã chọn cộng lại nhiều hơn tiền thu ${dinhDangSo(-chuaPhanBo)}đ.`
+              : `Dư ${dinhDangSo(chuaPhanBo)}đ so với đơn đã chọn — sẽ trừ vào đơn cũ nhất còn nợ.`}{' '}
+              {tongGo !== null && <button type="button" className="nut-chu" onClick={() => setTongGo(null)}>Lấy đúng tổng đơn đã chọn</button>}</p>
+          )}
+          {tongThu > 0 && (
+            <div className="chon-tra tn-cach" role="radiogroup" aria-label="Hình thức thanh toán">
+              {([['tm', 'Tiền mặt'], ['ck', 'Chuyển khoản'], ['hai', 'Cả hai']] as const).map(([k, ten]) => (
+                <button key={k} type="button" role="radio" aria-checked={cach === k} className={cach === k ? '' : 'nut-vien'} onClick={() => { setLoi(null); setCach(k) }}>{ten}</button>
+              ))}
+            </div>
+          )}
+          {tongThu > 0 && cach === 'hai' && (
+            <label>Trong đó tiền mặt<input inputMode="numeric" value={tmGo ? dinhDangSo(so(tmGo)) : ''} onChange={(e) => setTmGo(e.target.value.replace(/\D/g, ''))} />
+              <small className="ghi-chu">Chuyển khoản: {dinhDangSo(p.ChuyenKhoan) || '0'}đ</small></label>
+          )}
           {p.ChuyenKhoan > 0 && c && <MaQR tk={tk} soTien={p.ChuyenKhoan} noiDung={noiDung} />}
           {noVo > 0 && (
             <label>Thu vỏ nợ <small className="ghi-chu">(mọi loại bình)</small>
@@ -157,31 +217,6 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
             </label>
           )}
           <label>Ghi chú<input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>
-          {!pb ? <p className="ghi-chu">Đang tải hoá đơn còn nợ…</p> : conNo.length > 0 && (
-            <div className="tn-hd">
-              <div className="tn-hd-dau">
-                <label className="o-chon"><input type="checkbox" checked={phanBoHD} onChange={(e) => setPhanBoHD(e.target.checked)} /> Phân bổ vào hoá đơn</label>
-                {phanBoHD && tay && <button type="button" className="nut-chu" onClick={() => { setTay(null); setTheoDong(false) }}>Tự điền (cũ trước)</button>}
-              </div>
-              {phanBoHD && (
-                <>
-                  <div className="tn-hd-dong tn-hd-tieu"><span>Hoá đơn còn nợ ({conNo.length})</span><span className="so">Còn cần thu<br /><b>{dinhDangSo(conNo.reduce((t, h) => t + h.conNo, 0))}</b></span><span>Tiền thu</span></div>
-                  {conNo.map((h) => (
-                    <div key={h.id || 'dk'} className="tn-hd-dong">
-                      <span><b>{h.ma}</b>{h.choChot && ' ⏳'}<small>{h.ngay ? hienNgay(h.ngay) : 'trước khi dùng app'} · giá trị {dinhDangSo(h.tong)}{h.daTra ? ` · đã thu ${dinhDangSo(h.daTra)}` : ''}</small></span>
-                      <span className="so">{dinhDangSo(h.conNo)}</span>
-                      <span className="tn-hd-o">
-                        <input inputMode="numeric" aria-label={`Tiền thu ${h.ma}`} placeholder="0" value={dongTien(h.id) ? dinhDangSo(dongTien(h.id)) : ''}
-                          onChange={(e) => suaDong(h.id, e.target.value.replace(/\D/g, ''))} />
-                        <button type="button" className="nut-chu" title="Thu đủ hoá đơn này" onClick={() => suaDong(h.id, String(h.conNo))}>Đủ</button>
-                      </span>
-                    </div>
-                  ))}
-                  <p className={chuaPhanBo < 0 ? 'loi' : 'ghi-chu'}>Tiền chưa phân bổ: <b>{dinhDangSo(chuaPhanBo)}đ</b>{chuaPhanBo > 0 ? ' — sẽ trừ vào hoá đơn cũ nhất.' : ''}</p>
-                </>
-              )}
-            </div>
-          )}
         </>
       )}
       {loi && <p className="loi" role="alert">{loi}</p>}

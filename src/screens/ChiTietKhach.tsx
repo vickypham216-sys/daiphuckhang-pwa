@@ -14,6 +14,7 @@ import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from
 import type { BanGhi } from './DanhMuc'
 import { gomDiemGiao } from '../lib/viTri'
 import NhaKhach, { DsNhaDiemGiao, useViTriKhach } from '../components/NhaKhach'
+import FormThuNo from './ThuNo'
 import SuaTienThu from '../components/SuaTienThu'
 import LichSuDon, { NhanDaSua } from '../components/LichSuDon'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
@@ -74,6 +75,9 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
     return r.sort((a, b) => b.ngay.localeCompare(a.ngay) || b.thuTu - a.thuTu)
   }, [dsHd, dsPt, pb, daChot])
 
+  const duocThu = useQuyen().co('thuno')
+  const [thuNo, setThuNo] = useState(false)
+  const [tinThu, setTinThu] = useState<string | null>(null)
   const [locSo, setLocSo] = useState<LocSo>('tat')
   const [chiConNo, setChiConNo] = useState(false)
   /** Chứng từ đang xem chi tiết (19/12/2026): 'b'+id hoá đơn · 'h'+id thu khi giao · 'p'+id phiếu thu · 'c'+id phiếu chi. */
@@ -93,7 +97,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
     <div className="ctk" ref={goc}>
       <div className="form-tab ctk-tab" role="tablist">
         {TABS.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'dang' : ''} onClick={() => setTab(t)}>
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'dang' : ''} onClick={() => { setTab(t); setThuNo(false); setTinThu(null) }}>
             {t}{dem[t] ? ` (${dem[t]})` : ''}
           </button>
         ))}
@@ -198,7 +202,10 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
         )
       )}
 
-      {tab === 'Nợ cần thu' && (
+      {tinThu && <p className="tin-tot" role="status">{tinThu}</p>}
+      {thuNo && <FormThuNo uid="" tenToi={tenToi} khach={[kh]} sanPham={[]} khachId={id} huy={() => setThuNo(false)} xong={(t) => { setThuNo(false); setTinThu(t) }} />}
+
+      {!thuNo && tab === 'Nợ cần thu' && (
         !so ? <p>Đang tải…</p> : (
           <div>
             <div className="ctk-so">
@@ -208,6 +215,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
               {so.choChot.length > 0 && <div><small>Chờ chốt chuyến</small><b>{so.tongCho > 0 ? '+' : ''}{dinhDangSo(so.tongCho)}đ</b></div>}
             </div>
             <div className="ctk-loc">
+              {duocThu && noTien > 0 && <button type="button" className="ctk-thu" onClick={() => { setTinThu(null); setThuNo(true) }}>Thu nợ</button>}
               <select value={locSo} onChange={(e) => setLocSo(e.target.value as LocSo)} aria-label="Lọc giao dịch">
                 <option value="tat">Tất cả giao dịch</option><option value="ban">Bán hàng</option><option value="tt">Thanh toán</option>
               </select>
@@ -243,7 +251,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
         )
       )}
 
-      {tab === 'Thanh toán theo hoá đơn' && (
+      {!thuNo && tab === 'Thanh toán theo hoá đơn' && (
         !pb ? <p>Đang tải…</p> : (
           <div>
             <div className="ctk-so">
@@ -252,6 +260,7 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
               {pb.traTruoc > 0 && <div><small>Khách trả trước</small><b>{dinhDangSo(pb.traTruoc)}đ</b></div>}
             </div>
             <div className="ctk-loc">
+              {duocThu && noTien > 0 && <button type="button" className="ctk-thu" onClick={() => { setTinThu(null); setThuNo(true) }}>Thu nợ</button>}
               <label className="o-chon"><input type="checkbox" checked={chiConNo} onChange={(e) => setChiConNo(e.target.checked)} /> Chỉ hoá đơn còn nợ</label>
             </div>
             <p className="ghi-chu">Phiếu thu trừ vào hoá đơn người thu đã chọn. Phiếu cũ / phần chưa chọn (<i>tự trừ</i>) trừ vào hoá đơn <b>cũ nhất</b> trước.</p>

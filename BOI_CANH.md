@@ -1476,3 +1476,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 
 ## Ngăn "Cột hiển thị" (23/12/2026, Vicky)
 - `NutCot` (`src/components/ChonCot.tsx`) mở ngăn cố định bên phải, gắn vào body (điện thoại: từ dưới lên): tìm cột, chọn theo nhóm, nút cố định ở chân. Bảng đổi ngay khi tick. Trước đây hộp đặt theo khung chứa, trang dài thì rơi xuống cuối trang và bị cắt. Dùng chung 5 màn.
+
+## Thu nợ: tick chọn hoá đơn (23/12/2026, Vicky)
+- Nút "Thu nợ" ở hồ sơ khách (tab Nợ cần thu + Thanh toán theo hoá đơn), quyền `thuno`. Cùng form `src/screens/ThuNo.tsx` với Công nợ khách và tài xế.
+- Tick đơn → tiền tự cộng; gõ số tiền → chia vào đơn đã tick, cũ trước; sửa từng dòng để thu một phần. Phần dư trừ đơn cũ nhất. Đơn của chuyến chưa chốt không tick được. Hình thức: tiền mặt / chuyển khoản / cả hai.
+- Số ngày nợ (`tuoiNoTheoKhach`) đọc `PhieuThu.PhanBo`: trả đơn mới, bỏ đơn cũ thì vẫn tính ngày từ đơn cũ.
+- Màn Hoá đơn: "Còn cần thu" vẫn tính LÚC GIAO, chưa trừ tiền thu nợ về sau.

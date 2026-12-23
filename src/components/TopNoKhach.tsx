@@ -9,7 +9,7 @@ import { useNghe, useNgheMot } from '../lib/nghe'
 import { useQuyen } from '../lib/quyen'
 import { ngayVN } from '../lib/donHang'
 import { suaKemNhatKy } from '../lib/ghiNhatKy'
-import { HAN_NO_MAC_DINH, tinhTrangNo, tuoiNoTheoKhach, type PhieuKH } from '../lib/dsKhach'
+import { HAN_NO_MAC_DINH, tinhTrangNo, tuoiNoTheoKhach, type PhieuKH, type ThuKH } from '../lib/dsKhach'
 import { dinhDangSo } from '../lib/so'
 
 const CAC_HAN = [7, 15, 30, 45, 60, 90]
@@ -23,11 +23,12 @@ export default function TopNoKhach({ xemHet }: { xemHet?: () => void }) {
   const { ds: khach } = useNghe<{ Ten?: string }>(
     () => query(collection(db, 'KhachHang'), where(documentId(), 'in', ma.length ? ma : ['-'])), [ma.join()])
   const { ds: phieu } = useNghe<PhieuKH>(() => query(collection(db, 'PhieuGiao'), where('KhachHangId', 'in', ma.length ? ma : ['-'])), [ma.join()])
+  const { ds: thu } = useNghe<ThuKH>(() => query(collection(db, 'PhieuThu'), where('KhachHangId', 'in', ma.length ? ma : ['-'])), [ma.join()])
   const { ds: chuyen } = useNghe<{ TrangThai: string }>(
     () => query(collection(db, 'Chuyen'), where('TrangThai', 'in', ['LapKeHoach', 'DaXuatKho', 'DangGiao', 'VeKho'])), [])
   const homNay = ngayVN()
-  const tuoi = useMemo(() => ds && phieu && chuyen
-    && tuoiNoTheoKhach(new Map(ds.map((x) => [x.id, x.NoTien])), phieu, new Set(chuyen.map((c) => c.id)), homNay), [ds, phieu, chuyen, homNay])
+  const tuoi = useMemo(() => ds && phieu && chuyen && thu
+    && tuoiNoTheoKhach(new Map(ds.map((x) => [x.id, x.NoTien])), phieu, new Set(chuyen.map((c) => c.id)), homNay, thu), [ds, phieu, chuyen, homNay, thu])
   const { laAdmin } = useQuyen()
   const cd = useNgheMot<{ SoNgay?: number }>(() => doc(db, 'CaiDat', 'HanNo'), [])
   const han = cd?.SoNgay ?? HAN_NO_MAC_DINH

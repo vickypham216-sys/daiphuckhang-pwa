@@ -1208,24 +1208,23 @@ a.mn-muc { color: var(--chu); }
 
 /* ── Form thu nợ: chọn hoá đơn để thu (10/12/2026) ── */
 .tn-hd { border: 1px solid var(--vien-nhat); border-radius: var(--bo-o); padding: 8px 10px; display: grid; gap: 6px; }
-.tn-hd-dau { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.tn-hd-dau .o-chon { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
-.tn-hd-dau .o-chon input { width: auto; min-height: 0; }
-.tn-hd-dau .nut-chu { width: auto; min-height: 0; padding: 2px 4px; font-size: 0.85rem; }
-.tn-hd-dong { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(120px, 150px); gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--vien-nhat); }
+.tn-hd-dau { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
+.tn-hd-dau .o-chon { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; min-height: 40px; }
+.tn-hd input[type=checkbox] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; }
+.tn-hd-dong { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(110px, 140px); gap: 12px; align-items: center; padding: 4px 6px; margin: 0 -6px; border-top: 1px solid var(--vien-nhat); }
+.tn-hd-dong.da-tick { background: var(--nhat); }
+.tn-hd-ten { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; cursor: pointer; }
 .tn-hd-dong small { display: block; color: var(--chu-phu); font-size: 0.78rem; }
 .tn-hd-dong .so { text-align: right; font-variant-numeric: tabular-nums; }
-.tn-hd-tieu { font-size: 0.8rem; color: var(--chu-phu); border-top: 0; padding-top: 0; }
-.tn-hd-tieu b { color: var(--chu); font-size: 0.95rem; }
-.tn-hd-o { display: flex; gap: 4px; align-items: center; }
-.tn-hd-o input { min-width: 0; text-align: right; }
-.tn-hd-o .nut-chu { width: auto; padding: 4px 6px; min-height: 0; }
+.tn-hd-dong > input { min-width: 0; text-align: right; }
+.form-thu-no { max-width: 760px; }
+.form-thu-no .tn-cach { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-thu-no .canh-bao .nut-chu { width: auto; min-height: 0; padding: 0 4px; }
+.ctk-loc .ctk-thu { width: auto; margin-right: auto; }
 @media (max-width: 560px) {
-  .tn-hd-dong { grid-template-columns: minmax(0, 1fr) minmax(130px, 46%); grid-template-areas: "ten ten" "con o"; row-gap: 4px; }
-  .tn-hd-dong > span:nth-child(1) { grid-area: ten; }
-  .tn-hd-dong > span:nth-child(2) { grid-area: con; text-align: left; }
-  .tn-hd-dong > span:nth-child(3) { grid-area: o; }
-  .tn-hd-tieu { grid-template-areas: "ten ten" "con o"; }
+  .tn-hd-dong { grid-template-columns: minmax(0, 1fr) minmax(120px, 46%); row-gap: 2px; padding-bottom: 8px; }
+  .tn-hd-ten { grid-column: 1 / -1; }
+  .tn-hd-dong .so { text-align: left; padding-left: 30px; }
 }
 
 /* ── Form tạo đơn 2 cột (10/12/2026): trái khách + hàng, phải ngày/xe/thanh toán + tổng ── */

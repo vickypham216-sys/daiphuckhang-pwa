@@ -2,11 +2,12 @@
 //   Tổng bán / giao dịch cuối: cộng phiếu giao trong khoảng đã đọc.
 //   Số ngày nợ: nợ hiện tại (CongNoKhach.NoTien) trả theo "nợ cũ trước" → phần
 //   còn lại nằm ở các hoá đơn ghi nợ GẦN NHẤT. Đi lùi từ hoá đơn mới nhất tới
-//   khi đủ số nợ: ngày của hoá đơn đó = ngày nợ cũ nhất chưa trả.
+//   khi đủ số nợ: ngày của hoá đơn đó = ngày nợ cũ nhất chưa trả. Hoá đơn người thu đã
+//   TICK khi lập phiếu (PhieuThu.PhanBo) thì trừ thẳng vào đơn đó trước (23/12/2026).
 import { soNgay } from './baoCao'
 
 export interface PhieuKH {
-  KhachHangId: string | null; Ngay: string; GioMay?: number; ChuyenId?: string
+  id?: string; KhachHangId: string | null; Ngay: string; GioMay?: number; ChuyenId?: string
   KhongGiao?: boolean; TienHang?: number
   TT?: { TienMat: number; ChuyenKhoan: number; GhiNo: number }
   CK?: { TrangThai: string } | null
@@ -40,6 +41,24 @@ export interface TuoiNo {
   dauKy: boolean
 }
 
+/** Phiếu thu nợ — chỉ cần phần đã chọn hoá đơn. */
+export interface ThuKH { TienMat: number; ChuyenKhoan: number; CK?: { TrangThai: string } | null; DaGhiSo?: boolean; PhanBo?: { HoaDonId: string; SoTien: number }[] | null }
+
+/** Tiền đã thu đích danh từng hoá đơn (phiếu đã vào sổ; CK không thấy tiền thì không tính). */
+export function thuTheoHoaDon(thu: ThuKH[]): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const p of thu) {
+    if (p.DaGhiSo !== true) continue
+    let con = p.TienMat + (p.CK?.TrangThai === 'KhongThay' ? 0 : p.ChuyenKhoan)
+    for (const x of p.PhanBo ?? []) {
+      const n = Math.min(con, x.SoTien)
+      if (x.HoaDonId && n > 0) m.set(x.HoaDonId, (m.get(x.HoaDonId) ?? 0) + n)
+      con -= n
+    }
+  }
+  return m
+}
+
 /** Nợ đầu kỳ nhập từ sổ cũ không có ngày hoá đơn → coi như nợ từ ngày này (Vicky, 22/12/2026). */
 export const NGAY_NO_DAU_KY = '2026-11-01'
 
@@ -52,10 +71,13 @@ export function tuoiNoTheoKhach(
   phieuNo: PhieuKH[],
   chuaChot: Set<string>,
   homNay: string,
+  thu: ThuKH[] = [],
 ): Map<string, TuoiNo> {
+  const daThu = thuTheoHoaDon(thu)
+  const con = (p: PhieuKH) => noCuaPhieu(p) - (daThu.get(p.id ?? '') ?? 0)
   const theoKhach = new Map<string, PhieuKH[]>()
   for (const p of phieuNo) {
-    if (!p.KhachHangId || p.KhongGiao || noCuaPhieu(p) <= 0) continue
+    if (!p.KhachHangId || p.KhongGiao || con(p) <= 0) continue
     if (p.ChuyenId && chuaChot.has(p.ChuyenId)) continue
     const ds = theoKhach.get(p.KhachHangId) ?? []
     ds.push(p)
@@ -68,7 +90,7 @@ export function tuoiNoTheoKhach(
     let cong = 0
     let tuNgay: string | null = null
     for (const p of ds) {
-      cong += noCuaPhieu(p)
+      cong += con(p)
       tuNgay = p.Ngay
       if (cong >= no) break
     }
