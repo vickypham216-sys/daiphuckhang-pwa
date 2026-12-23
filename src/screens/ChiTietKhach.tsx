@@ -352,6 +352,7 @@ function HopChungTu({ k, kh, dsHd, dsPt, pb, dsPhieu, doi }: {
   const ptCuaP = loai === 'p' ? dsPt.find((d) => d.id === id) : undefined
   const r = x && pb?.hoaDon.find((h) => h.id === x.h.id)
   const tieuDe = x ? `Hoá đơn ${x.ma}` : p ? `${p.loai === 'chi' ? 'Phiếu chi' : 'Phiếu thu'} ${p.ma}` : 'Chứng từ'
+  const dongKhach = <><dt>Khách</dt><dd><b>{String(kh.Ten ?? '')}</b>{kh.SoDienThoai ? <> · {String(kh.SoDienThoai)}</> : null}</dd></>
   return (
     <div className="hop-nen" onMouseDown={(e) => e.target === e.currentTarget && doi(null)}>
       <div className="hop hop-ct" role="dialog" aria-modal="true" aria-label={tieuDe}>
@@ -364,6 +365,7 @@ function HopChungTu({ k, kh, dsHd, dsPt, pb, dsPhieu, doi }: {
           return (
             <div className="ct-ct">
               <dl className="ct-tt">
+                {dongKhach}
                 <dt>Ngày</dt><dd>{hienNgay(h.Ngay)}{h.GioMay ? ' ' + new Date(h.GioMay).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : ''}</dd>
                 <dt>Trạng thái</dt><dd>{TEN_TT_HD[trangThai]}{h.KhongGiao ? ' · không giao được' : ''}</dd>
                 <dt>Người giao</dt><dd>{h.TenNguoiTao} · xe {h.BienSo} · C{h.SoChuyen}</dd>
@@ -406,6 +408,7 @@ function HopChungTu({ k, kh, dsHd, dsPt, pb, dsPhieu, doi }: {
         {p && (
           <div className="ct-ct">
             <dl className="ct-tt">
+              {dongKhach}
               <dt>Ngày</dt><dd>{hienNgay(p.ngay)}</dd>
               <dt>Loại</dt><dd>{p.loai === 'chi' ? 'Phiếu chi' : p.nguon === 'giao' ? 'Thu khi giao hàng' : 'Thu nợ'}</dd>
               <dt>Lý do</dt><dd>{p.lyDo}</dd>
