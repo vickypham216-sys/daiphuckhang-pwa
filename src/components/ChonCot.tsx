@@ -1,6 +1,7 @@
 // Nút "Cột hiển thị" (danh sách tick, như KiotViet) + "Xuất Excel" + bảng
 // theo cột đã chọn. Lựa chọn lưu trên máy này (mỗi màn một khoá).
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { cotDangChon, docCotDaLuu, hangExcel, nhomCot, soDongCon, type DinhNghiaCot } from '../lib/cotBang'
 import { taiXlsx } from '../lib/xuatExcel'
 import { dinhDangSo } from '../lib/so'
@@ -31,67 +32,84 @@ export function useCot<T>(khoa: string, ds: DinhNghiaCot<T>[]) {
   return { cot: cotDangChon(ds, chon), chon: chon ?? ds.filter((c) => c.macDinh).map((c) => c.ma), luu }
 }
 
+/** Nút + ngăn chọn cột. Ngăn gắn thẳng vào body, cố định bên phải (điện thoại: từ dưới lên) —
+ *  trước đây đặt theo khung chứa nên trang dài là rơi xuống cuối, không xem hết được (23/12/2026). */
 export function NutCot<T>({ ds, chon, luu }: { ds: DinhNghiaCot<T>[]; chon: string[]; luu: (v: string[] | null) => void }) {
   const [mo, setMo] = useState(false)
-  const hop = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!mo) return
-    const dong = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !hop.current?.contains(e.target as Node)) setMo(false)
-    }
-    document.addEventListener('mousedown', dong)
-    document.addEventListener('keydown', dong)
-    return () => {
-      document.removeEventListener('mousedown', dong)
-      document.removeEventListener('keydown', dong)
-    }
-  }, [mo])
-  const s = new Set(chon)
+  const nut = useRef<HTMLButtonElement>(null)
+  const dong = () => { setMo(false); nut.current?.focus({ preventScroll: true }) }
   return (
-    <div className="chon-cot" ref={hop}>
-      <button type="button" className="nut-vien" aria-expanded={mo} onClick={() => setMo(!mo)}>
+    <>
+      <button ref={nut} type="button" className="nut-vien" aria-haspopup="dialog" aria-expanded={mo} onClick={() => setMo(true)}>
         ☷ Cột hiển thị ({chon.length})
       </button>
-      {mo && (
-        <div className="chon-cot-hop" role="group" aria-label="Chọn cột hiển thị và xuất file">
-          {nhomCot(ds).map(([nhom, cs]) => (
-            <fieldset key={nhom} className="chon-cot-nhom">
-              {nhom && (
-                <legend>
-                  {nhom}
-                  <button type="button" className="nut-chu" onClick={() => {
-                    const ma = cs.map((c) => c.ma)
-                    const het = ma.every((m) => s.has(m))
-                    const moi = het ? chon.filter((x) => !ma.includes(x)) : [...chon, ...ma.filter((m) => !s.has(m))]
-                    if (moi.length) luu(moi)
-                  }}>{cs.every((c) => s.has(c.ma)) ? 'bỏ nhóm' : 'cả nhóm'}</button>
-                </legend>
-              )}
-              <div className="chon-cot-luoi">
+      {mo && createPortal(<NganCot ds={ds} chon={chon} luu={luu} dong={dong} />, document.body)}
+    </>
+  )
+}
+
+const boDau = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
+
+function NganCot<T>({ ds, chon, luu, dong }: { ds: DinhNghiaCot<T>[]; chon: string[]; luu: (v: string[] | null) => void; dong: () => void }) {
+  const [tim, setTim] = useState('')
+  const ngan = useRef<HTMLDivElement>(null)
+  const dongRef = useRef(dong)
+  useEffect(() => { dongRef.current = dong })
+  useEffect(() => {
+    ngan.current?.focus({ preventScroll: true })
+    const phim = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return dongRef.current()
+      if (e.key !== 'Tab' || !ngan.current) return
+      const o = [...ngan.current.querySelectorAll<HTMLElement>('button, input')]
+      const dau = o[0], cuoi = o[o.length - 1], nay = document.activeElement
+      if (e.shiftKey ? nay === dau || nay === ngan.current : nay === cuoi) { e.preventDefault(); (e.shiftKey ? cuoi : dau).focus() }
+    }
+    const cu = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', phim)
+    return () => { document.removeEventListener('keydown', phim); document.body.style.overflow = cu }
+  }, [])
+  const s = new Set(chon)
+  const nhom = nhomCot(ds).map(([ten, cs]) => [ten, cs.filter((c) => boDau(`${c.ten} ${ten}`).includes(boDau(tim.trim())))] as const).filter(([, cs]) => cs.length)
+  // Không cho bỏ hết — bảng rỗng vô nghĩa.
+  const dat = (moi: string[]) => { if (moi.length) luu(moi) }
+  return (
+    <div className="ngan-nen" onMouseDown={(e) => e.target === e.currentTarget && dong()}>
+      <div className="ngan-cot" role="dialog" aria-modal="true" aria-label="Chọn cột hiển thị" tabIndex={-1} ref={ngan}>
+        <div className="ngan-dau">
+          <div><h2>Cột hiển thị</h2><small>Đang hiện {chon.length} / {ds.length} cột · file Excel cũng theo các cột này</small></div>
+          <button type="button" className="hop-dong" aria-label="Đóng" onClick={dong}>✕</button>
+        </div>
+        {ds.length > 8 && <input type="search" className="ngan-tim" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm cột…" aria-label="Tìm cột" />}
+        <div className="ngan-than">
+          {nhom.map(([ten, cs]) => {
+            const ma = cs.map((c) => c.ma), het = ma.every((m) => s.has(m))
+            return (
+              <div key={ten} className="ngan-nhom" role="group" aria-label={ten || 'Các cột'}>
+                {ten && (
+                  <div className="ngan-nhom-dau"><b>{ten}</b>
+                    <button type="button" className="nut-chu" onClick={() => dat(het ? chon.filter((x) => !ma.includes(x)) : [...chon, ...ma.filter((m) => !s.has(m))])}>{het ? 'Bỏ cả nhóm' : 'Chọn cả nhóm'}</button>
+                  </div>
+                )}
                 {cs.map((c) => (
-                  <label key={c.ma} className="o-tick">
-                    <input
-                      type="checkbox"
-                      checked={s.has(c.ma)}
-                      onChange={(e) => {
-                        const moi = e.target.checked ? [...chon, c.ma, ...ds.filter((k) => k.themSau === c.ma && !s.has(k.ma)).map((k) => k.ma)] : chon.filter((x) => x !== c.ma)
-                        // Không cho bỏ hết — bảng rỗng vô nghĩa.
-                        if (moi.length) luu(moi)
-                      }}
-                    />
-                    {c.ten}
+                  <label key={c.ma} className="ngan-cot-dong">
+                    <input type="checkbox" checked={s.has(c.ma)} onChange={(e) => dat(e.target.checked
+                      ? [...chon, c.ma, ...ds.filter((k) => k.themSau === c.ma && !s.has(k.ma)).map((k) => k.ma)]
+                      : chon.filter((x) => x !== c.ma))} />
+                    <span>{c.ten}</span>
                   </label>
                 ))}
               </div>
-            </fieldset>
-          ))}
-          <div className="hang-nut nho">
-            <button type="button" className="nut-vien" onClick={() => luu(ds.map((c) => c.ma))}>Chọn tất cả</button>
-            <button type="button" className="nut-vien" onClick={() => luu(null)}>Về mặc định</button>
-            <button type="button" onClick={() => setMo(false)}>Xong</button>
-          </div>
+            )
+          })}
+          {nhom.length === 0 && <p className="ghi-chu">Không có cột nào tên như vậy.</p>}
         </div>
-      )}
+        <div className="ngan-chan">
+          <button type="button" className="nut-vien" onClick={() => luu(null)}>Về mặc định</button>
+          <button type="button" className="nut-vien" onClick={() => luu(ds.map((c) => c.ma))}>Chọn hết</button>
+          <button type="button" onClick={dong}>Xong</button>
+        </div>
+      </div>
     </div>
   )
 }

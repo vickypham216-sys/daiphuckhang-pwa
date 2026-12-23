@@ -1473,3 +1473,6 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Tài xế thấy số còn thiếu ở chuyến của mình; Tổng quan nhắc người có quyền nhận tiền.
 
 - 23/12/2026: hộp chi tiết hoá đơn / phiếu thu mở từ hồ sơ khách có dòng Khách (tên, SĐT).
+
+## Ngăn "Cột hiển thị" (23/12/2026, Vicky)
+- `NutCot` (`src/components/ChonCot.tsx`) mở ngăn cố định bên phải, gắn vào body (điện thoại: từ dưới lên): tìm cột, chọn theo nhóm, nút cố định ở chân. Bảng đổi ngay khi tick. Trước đây hộp đặt theo khung chứa, trang dài thì rơi xuống cuối trang và bị cắt. Dùng chung 5 màn.
