@@ -1471,3 +1471,5 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Mỗi lần nộp là một phiếu `NopBu` (chỉ máy chủ ghi). Vào sổ quỹ tiền mặt NGÀY NỘP BÙ; số đã nhận của chuyến không đổi. Huỷ cần lý do, phiếu huỷ vẫn còn trong danh sách.
 - Tiền dư chuyến này KHÔNG tự bù thiếu chuyến kia, chỉ có lời nhắc. Chưa có xoá nợ / trừ lương (chờ Vicky quyết).
 - Tài xế thấy số còn thiếu ở chuyến của mình; Tổng quan nhắc người có quyền nhận tiền.
+
+- 23/12/2026: hộp chi tiết hoá đơn / phiếu thu mở từ hồ sơ khách có dòng Khách (tên, SĐT).
