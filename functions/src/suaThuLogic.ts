@@ -30,6 +30,8 @@ export interface ThuMoi {
   ChuyenKhoan: number
   /** Kế toán đã cầm đủ tiền mặt đúng → số đã nhận đổi theo (chỉ khi chuyến đã nộp tiền). */
   DoiSoNhan?: boolean
+  /** Đổi ngày thanh toán (phiếu văn phòng) — khi đó được giữ nguyên số tiền. */
+  DoiNgay?: boolean
 }
 export interface KetQuaSuaThu {
   GhiNo: number
@@ -62,7 +64,7 @@ export function tinhSuaThu(cu: ThuCu, moi: ThuMoi, quyen: { xacNhanCK: boolean; 
   if (cu.TienMat < 0) return "Phiếu này là trả lại tiền cọc cho khách — không sửa ở đây được."
   const tongCu = cu.TienMat + cu.ChuyenKhoan, tongMoi = moi.TienMat + moi.ChuyenKhoan
   const doiCK = moi.ChuyenKhoan !== cu.ChuyenKhoan
-  if (!doiCK && moi.TienMat === cu.TienMat) return "Chưa đổi số tiền nào."
+  if (!doiCK && moi.TienMat === cu.TienMat && !moi.DoiNgay) return "Chưa đổi số tiền nào."
   // Kế toán đã thấy khoản này trong tài khoản → chỉ người có quyền xác nhận CK mới đổi, và phải xác nhận lại.
   if (doiCK && cu.ttCK === "DaXacNhan" && !quyen.xacNhanCK)
     return "Chuyển khoản này kế toán đã xác nhận — người có quyền \"Thu nợ & xác nhận chuyển khoản\" mới sửa được."

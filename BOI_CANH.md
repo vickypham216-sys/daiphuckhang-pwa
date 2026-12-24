@@ -1489,3 +1489,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Sửa lỗi form danh mục: lưu xong ô nhập về giá trị CŨ, bấm Lưu lần nữa là ghi đè ngược.
 
 - 24/12/2026: bảng Công nợ khách bỏ cột "Cọc vỏ đang giữ" (cả Excel); khách chỉ còn tiền cọc, không nợ tiền / vỏ thì không hiện. Nợ tiền đã gồm cọc / trừ tiền vỏ trên hoá đơn. Tên lấy từ hồ sơ khách, trùng tên thì kèm mã. Máy chủ vẫn lưu CocVo / TienCoc.
+
+## Ngày thanh toán khi thu nợ (24/12/2026, Vicky)
+- Form thu nợ văn phòng có ô "Ngày thanh toán" (mặc định hôm nay; không cho ngày sau hôm nay, không lùi quá một năm). Lưu vào `PhieuThu.Ngay` → sổ quỹ, công nợ, báo cáo vỏ theo ngày này; `TaoLuc` = giờ nhập thật. Tài xế thu: vẫn theo ngày chuyến.
+- Phiếu văn phòng đã lưu: "Sửa tiền / ngày" (`suaTienThu` nhận `Ngay`), ghi lịch sử sửa + nhật ký + vào mục soát Kế toán.
+- Ngày trước mốc đầu kỳ sổ quỹ: vẫn trừ nợ nhưng không vào quỹ → form cảnh báo.

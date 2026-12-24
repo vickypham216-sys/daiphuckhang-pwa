@@ -261,7 +261,7 @@ function SuaSauChot({ ngay, uid, tenToi }: { ngay: string; uid: string; tenToi: 
     return (
       <div key={b.id} className="dong-soat">
         <strong>{b.Truoc.TenKhach ?? '—'}</strong> · {b.Loai === 'Huy' ? 'HUỶ (khách trả hàng)' : b.LaTienThu ? (b.LaPhieuThu ? 'sửa phiếu thu nợ' : 'sửa tiền thu') : 'sửa'} bởi {b.TenNguoi}{b.Luc ? ` · ${lucNgan(b.Luc)}` : ''}
-        <small>{b.LaPhieuThu ? 'Phiếu thu' : 'HĐ'} ngày {b.Truoc.Ngay ? hienNgay(b.Truoc.Ngay) : '?'} · {b.Truoc.BienSo ? `${b.Truoc.BienSo} C${b.Truoc.SoChuyen}` : 'văn phòng'}
+        <small>{b.LaPhieuThu ? 'Phiếu thu' : 'HĐ'} ngày {b.Truoc.Ngay ? hienNgay(b.Truoc.Ngay) : '?'}{b.Sau?.Ngay ? ` → ${hienNgay(b.Sau.Ngay)}` : ''} · {b.Truoc.BienSo ? `${b.Truoc.BienSo} C${b.Truoc.SoChuyen}` : 'văn phòng'}
           {b.LaTienThu ? ` · đã thu ${dinhDangSo(tongThu(b.Truoc.TT))} → ${dinhDangSo(tongThu(b.Sau?.TT))}đ` : b.Sau ? ` · phải thu ${dinhDangSo(b.Truoc.PhaiThu ?? 0)} → ${dinhDangSo(b.Sau.PhaiThu ?? 0)}đ` : ''}</small>
         <small>Công nợ khách {n >= 0 ? '+' : '−'}{dinhDangSo(Math.abs(n))}đ{b.Loai === 'Huy' ? (b.TraKho ? ` · ${b.TraKho} hàng về kho` : '') : b.TraVeKho ? ' · có tick hàng về kho' : ''}</small>
         <small>Lý do: {b.LyDo}</small>

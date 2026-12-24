@@ -23,7 +23,7 @@ import { docYeuCau, tinhTatToan } from "./tatToanVoLogic";
 import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
 import { apChinhXuat, chuyenNenTuHuy, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
-import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
+import { apPhieuThu, docNgayThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
@@ -1266,6 +1266,10 @@ export const thuNoVanPhong = onCall(async (req) => {
   const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
   const phanBo = docPhanBo(req.data?.PhanBo, (Number(p.TienMat) || 0) + (Number(p.ChuyenKhoan) || 0));
   if (typeof phanBo === "string") throw new HttpsError("invalid-argument", phanBo);
+  // Ngày khách trả tiền (24/12/2026): kế toán nhập sau vài ngày vẫn ghi đúng ngày. TaoLuc giữ giờ nhập.
+  const homNay = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  const ngay = docNgayThu(req.data?.Ngay, homNay, homNay);
+  if ("loi" in ngay) throw new HttpsError("invalid-argument", ngay.loi);
   const ref = db().collection("PhieuThu").doc();
   await db().runTransaction(async (tx) => {
     const refCn = db().collection("CongNoKhach").doc(khId);
@@ -1280,7 +1284,7 @@ export const thuNoVanPhong = onCall(async (req) => {
     if (voKho) ghiVoKho(tx, voKho, voKho.tong + voVao);
     tx.set(ref, {
       // Ngay (giờ VN) + VoVaoKho: báo cáo XNT đọc để cộng vỏ vào kho đúng ngày.
-      VoVaoKho: voVao, Ngay: new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10),
+      VoVaoKho: voVao, Ngay: ngay.ngay,
       ...p, KhachHangId: khId, TenKhach: cn.data()?.TenKhach ?? "", Nguon: "VanPhong", ChuyenId: null,
       // Kế toán nhận CK tại văn phòng là đã thấy tiền.
       CK: p.ChuyenKhoan > 0 ? { TrangThai: "DaXacNhan", Boi: nguoi.uid } : null,
@@ -1793,11 +1797,16 @@ export const suaTienThu = onCall(async (req) => {
     if (Number(req.data?.CuTienMat) !== tien.TienMat || Number(req.data?.CuChuyenKhoan) !== tien.ChuyenKhoan)
       throw new HttpsError("failed-precondition", "Phiếu vừa được người khác sửa — mở lại để xem số mới.");
     const ck = cu.CK as { TrangThai: string; NoiDung?: string } | null | undefined;
+    // Ngày thanh toán chỉ đổi được ở phiếu văn phòng; tài xế thu thì theo ngày chuyến.
+    const ngayCu = String(cu.Ngay ?? "");
+    const ngay = docNgayThu(vanPhong ? req.data?.Ngay : undefined, new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10), ngayCu);
+    if ("loi" in ngay) throw new HttpsError("invalid-argument", ngay.loi);
+    const doiNgay = ngay.ngay !== ngayCu;
     const kq = tinhSuaThu({
       loai, KhachHangId: khId, TienMat: tien.TienMat, ChuyenKhoan: tien.ChuyenKhoan, GhiNo: giao ? cu.TT.GhiNo : 0, ttCK: ck?.TrangThai ?? null,
       daGhiSo, vanPhong, NoTien: cn.NoTien ?? 0, PhanBo: (cu.PhanBo ?? []) as PhanBoThu[],
       nopTien: daGhiSo && !vanPhong && tt === "HoanThanh" ? ((c!.data()!.NopTien as NopTien | undefined) ?? null) : null,
-    }, moi, { xacNhanCK: nguoi.coQuyen("thuno"), nhanTien: nguoi.coQuyen("nhantien") });
+    }, { ...moi, DoiNgay: doiNgay }, { xacNhanCK: nguoi.coQuyen("thuno"), nhanTien: nguoi.coQuyen("nhantien") });
     if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
 
     const luc = FieldValue.serverTimestamp();
@@ -1806,18 +1815,18 @@ export const suaTienThu = onCall(async (req) => {
     const TT = { TienMat: moi.TienMat, ChuyenKhoan: moi.ChuyenKhoan, GhiNo: kq.GhiNo };
     const dau = { SuaLuc: luc, SuaBoi: nguoi.uid, TenNguoiSua: nguoi.HoTen, SoLanSua: FieldValue.increment(1) };
     tx.update(ref, giao ? { TT, CK, ...dau, ...(daGhiSo ? { DaSuaSauChot: true } : {}) }
-      : { TienMat: TT.TienMat, ChuyenKhoan: TT.ChuyenKhoan, CK, PhanBo: kq.PhanBo.length ? kq.PhanBo : null, ...dau });
+      : { TienMat: TT.TienMat, ChuyenKhoan: TT.ChuyenKhoan, CK, PhanBo: kq.PhanBo.length ? kq.PhanBo : null, ...(doiNgay ? { Ngay: ngay.ngay } : {}), ...dau });
     if (refCn && kq.NoTienThem)
       tx.set(refCn, { KhachHangId: khId, TenKhach: cn.TenKhach ?? cu.TenKhach ?? "", NoTien: (cn.NoTien ?? 0) + kq.NoTienThem, CapNhat: luc }, { merge: true });
     if (kq.nopTien) tx.update(c!.ref, { NopTien: kq.nopTien, SuaLuc: luc, SuaBoi: nguoi.uid });
     // Bản soát: người khác xem lại ở Kế toán (sửa bớt tiền đã thu là đường dễ thất thoát).
     const TTcu = { TienMat: tien.TienMat, ChuyenKhoan: tien.ChuyenKhoan, GhiNo: giao ? cu.TT.GhiNo : 0 };
     tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: id, Loai: "Sua", LaTienThu: true, LaPhieuThu: !giao, DaChot: daGhiSo, ChoSoat: daGhiSo, TraVeKho: false,
-      Truoc: giao ? cu : { ...cu, Dong: [], TT: TTcu }, Sau: { Dong: giao ? cu.Dong : [], ...(giao ? { Vo: cu.Vo ?? [], PhaiThu: cu.PhaiThu } : {}), TT },
+      Truoc: giao ? cu : { ...cu, Dong: [], TT: TTcu }, Sau: { Dong: giao ? cu.Dong : [], ...(giao ? { Vo: cu.Vo ?? [], PhaiThu: cu.PhaiThu } : {}), ...(doiNgay ? { Ngay: ngay.ngay } : {}), TT },
       NoTienThem: kq.NoTienThem, NopTien: kq.nopTien, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
     ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: loai, MaDoiTuong: id, TenDoiTuong: `${String(cu.TenKhach ?? "")} · ${String(cu.Ngay ?? "")}`,
       MoTa: (giao ? "Sửa tiền thu khi giao hàng" : "Sửa phiếu thu nợ") + (moi.DoiSoNhan && kq.nopTien ? " (đổi cả số kế toán đã nhận)" : ""),
-      ThayDoi: soSanh({ TT: TTcu }, { TT }), LyDo: lyDo });
+      ThayDoi: soSanh({ TT: TTcu, Ngay: ngayCu }, { TT, ...(doiNgay ? { Ngay: ngay.ngay } : {}) }), LyDo: lyDo });
     return { NoTien: khId && daGhiSo ? (cn.NoTien ?? 0) + kq.NoTienThem : null, ChoXacNhanCK: kq.ck === "cho", nopTien: kq.nopTien ? { PhaiNop: kq.nopTien.PhaiNop, TrangThai: kq.nopTien.TrangThai } : null };
   });
 });

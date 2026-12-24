@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { apPhieuThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, tienHoanCoc, type CongNo, type PhieuThuSo } from "./thuNoLogic"
+import { apPhieuThu, docNgayThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, tienHoanCoc, type CongNo, type PhieuThuSo } from "./thuNoLogic"
 
 const no: CongNo = { NoTien: 500000, NoVo: { b: 4 }, CocVo: { b: 2 }, TienCoc: 100000 }
 const gia = { b: 50000 }
@@ -34,4 +34,10 @@ assert.match(docPhanBo([{ HoaDonId: "h1", SoTien: 101 }], 100) as string, /nhi�
 assert.match(docPhanBo([{ HoaDonId: "h1", SoTien: 10 }, { HoaDonId: "h1", SoTien: 10 }], 100) as string, /hai lần/)
 assert.match(docPhanBo([{ HoaDonId: "h1", SoTien: -5 }], 100) as string, /không hợp lệ/)
 assert.match(docPhanBo("x", 100) as string, /không hợp lệ/)
+// Ngày thanh toán.
+const H = "2026-12-24"
+assert.deepEqual(docNgayThu(undefined, H, H), { ngay: H }); assert.deepEqual(docNgayThu("", H, "2026-12-20"), { ngay: "2026-12-20" })
+assert.deepEqual(docNgayThu("2026-12-21", H, H), { ngay: "2026-12-21" }); assert.deepEqual(docNgayThu(H, H, H), { ngay: H })
+for (const [v, re] of [["2026-12-25", /sau hôm nay/], ["2026-02-30", /không hợp lệ/], ["21/12/2026", /không hợp lệ/], [5, /không hợp lệ/], ["2025-12-21", /một năm/]] as const)
+  assert.match((docNgayThu(v, H, H) as { loi: string }).loi, re)
 console.log("thuNoLogic: OK")

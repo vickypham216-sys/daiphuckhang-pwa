@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react'
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { db } from '../lib/firebase'
+import { useQuyen } from '../lib/quyen'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNgheMot, type CoId } from '../lib/nghe'
 import { dinhDangSo, docSo, hoiTienLa } from '../lib/so'
@@ -60,6 +61,11 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
   const [tmGo, setTmGo] = useState('')
   const [traVo, setTraVo] = useState('')
   const [ghiChu, setGhiChu] = useState('')
+  /** Ngày khách trả (văn phòng); null = hôm nay, kể cả khi form mở qua nửa đêm. Tài xế: theo ngày chuyến. */
+  const [ngayGo, setNgayGo] = useState<string | null>(null)
+  const homNay = ngayVN(), ngay = ngayGo ?? homNay
+  const { co } = useQuyen()
+  const dauKy = useNgheMot<{ TuNgay?: string }>(() => (!c && (co('ketoan') || co('kiemquy')) ? doc(db, 'SoQuy', 'DauKy') : null), [!c])
   /** Hoá đơn đã tick; null = chưa chọn → tự điền cũ trước theo số tiền gõ. */
   const [chon, setChon] = useState<Set<string> | null>(null)
   /** Số tiền gõ tay từng dòng (trả một phần); null = tự chia vào các dòng đã tick, cũ trước. */
@@ -78,6 +84,7 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
   const tmHai = Math.min(so(tmGo), tongThu)
   const TienMat = cach === 'ck' ? 0 : cach === 'hai' ? tmHai : tongThu
   const p = { TienMat, ChuyenKhoan: tongThu - TienMat, TraVo, HoanCocVo: {}, TienHoanCoc: 0 }
+  const donSau = c ? [] : conNo.filter((h) => dongTien(h.id) > 0 && h.ngay && h.ngay > ngay)
   const noiDung = noiDungChuyenKhoan(String(kh?.Ten ?? ''), 'NO')
 
   /** Các dòng đang tick (kể cả do tự điền) — làm gốc cho lần bấm tiếp. */
@@ -106,6 +113,8 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
     setLoi(null)
     if (!khId || !kh) return setLoi('Chưa chọn khách.')
     if (no === undefined) return setLoi('Đang tải công nợ…')
+    if (!c && !ngay) return setLoi('Chưa chọn ngày thanh toán.')
+    if (!c && ngay > homNay) return setLoi('Ngày thanh toán không được sau hôm nay.')
     const l = kiemTraPhieuThu(p, no, {})
     if (l) return setLoi(l)
     for (const h of conNo) if (dongTien(h.id) > h.conNo) return setLoi(`${h.ma} chỉ còn nợ ${dinhDangSo(h.conNo)}đ.`)
@@ -138,9 +147,9 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
     }
     setBan(true)
     try {
-      const kq = await goi<{ id: string }>('thuNoVanPhong', { ...p, KhachHangId: khId, GhiChu: ghiChu, PhanBo })
-      if (coIn && kq?.id) inRa(kq.id, ngayVN())
-      xong(`Đã thu nợ ${String(kh.Ten)}: ${tom}.${so(traVo) > 0 ? ` Đã cộng ${so(traVo)} vỏ vào kho.` : ''}`)
+      const kq = await goi<{ id: string }>('thuNoVanPhong', { ...p, KhachHangId: khId, GhiChu: ghiChu, PhanBo, Ngay: ngay })
+      if (coIn && kq?.id) inRa(kq.id, ngay)
+      xong(`Đã thu nợ ${String(kh.Ten)}: ${tom}${ngay !== homNay ? `, ngày ${hienNgay(ngay)}` : ''}.${so(traVo) > 0 ? ` Đã cộng ${so(traVo)} vỏ vào kho.` : ''}`)
     } catch (e) {
       setLoi(loiMayChu(e))
       setBan(false)
@@ -216,6 +225,14 @@ export default function FormThuNo({ c, uid, tenToi, khach, khachId, tk, xong, hu
               {!c && <small className="ghi-chu">Vỏ thu ở văn phòng được cộng ngay vào vỏ rỗng trong kho — nhớ chuyển vỏ xuống kho.</small>}
             </label>
           )}
+          {!c && (
+            <label>Ngày thanh toán
+              <input type="date" value={ngay} max={homNay} onChange={(e) => { setLoi(null); setNgayGo(e.target.value) }} />
+              {ngay && ngay !== homNay && <small className="ghi-chu">Ghi vào sổ ngày <b>{hienNgay(ngay)}</b>, không phải hôm nay.</small>}
+            </label>
+          )}
+          {ngay && donSau.length > 0 && <p className="canh-bao">Ngày trả trước ngày của {donSau.map((h) => h.ma).join(', ')} — xem lại ngày.</p>}
+          {ngay && dauKy?.TuNgay && ngay < dauKy.TuNgay && <p className="canh-bao">Sổ quỹ bắt đầu từ {hienNgay(dauKy.TuNgay)}: khoản này vẫn trừ nợ khách nhưng không cộng vào quỹ.</p>}
           <label>Ghi chú<input value={ghiChu} onChange={(e) => setGhiChu(e.target.value)} /></label>
         </>
       )}
