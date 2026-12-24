@@ -101,17 +101,22 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
   const { ds: kh } = useNghe<BanGhi>(() => collection(db, 'KhachHang'), [])
   const { ds: spDu } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
   const { ds, loi } = useNghe<CongNo>(() => collection(db, 'CongNoKhach'), [])
-  // Vỏ chung (vo.ts): nợ vỏ là một số. Cột cọc chỉ hiện khi còn khách có cọc từ trước.
+  // Bảng chỉ theo dõi nợ tiền (đã gồm tiền cọc / trừ tiền vỏ trên hoá đơn) và nợ vỏ. Bỏ cột cọc vỏ (24/12/2026, Vicky).
   const [loc, setLoc] = useState<'tatca' | 'tien' | 'vo' | 'giuvo' | 'tratruoc'>('tatca')
   const [tim, setTim] = useState('')
-  const tatCaNo = (ds ?? []).filter((c) => c.NoTien !== 0 || tongVo(c.NoVo) !== 0 || (c.TienCoc ?? 0) !== 0)
+  const hoSo = new Map((kh ?? []).map((k) => [k.id, k]))
+  const tatCaNo = (ds ?? []).filter((c) => c.NoTien !== 0 || tongVo(c.NoVo) !== 0)
+    .map((c) => ({ ...c, TenKhach: String(hoSo.get(c.id)?.Ten ?? c.TenKhach ?? '') })) // tên trong sổ nợ có thể là tên cũ
+  const demTen = new Map<string, number>()
+  for (const c of tatCaNo) demTen.set(c.TenKhach, (demTen.get(c.TenKhach) ?? 0) + 1)
+  /** Hai khách trùng tên thì kèm mã để phân biệt. */
+  const phu = (c: { id: string; TenKhach: string }) => ((demTen.get(c.TenKhach) ?? 0) > 1 ? String(hoSo.get(c.id)?.MaKH ?? hoSo.get(c.id)?.SoDienThoai ?? '') : '')
   const q = tim.trim().toLowerCase()
   const coNo = tatCaNo.filter((c) => (!q || String(c.TenKhach ?? '').toLowerCase().includes(q))
     && (loc === 'tatca' || (loc === 'tien' ? c.NoTien > 0 : loc === 'vo' ? tongVo(c.NoVo) > 0 : loc === 'giuvo' ? tongVo(c.NoVo) < 0 : c.NoTien < 0)))
     .sort((a, b) => b.NoTien - a.NoTien)
   const tong = coNo.reduce((s, c) => s + c.NoTien, 0)
   const tongNoVo = coNo.reduce((s, c) => s + tongVo(c.NoVo), 0)
-  const coCoc = coNo.some((c) => (c.TienCoc ?? 0) !== 0)
   if (moNhap) return <NhapDauKy dong={() => setMoNhap(false)} />
   if (thu)
     return (
@@ -134,8 +139,8 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
             {nutLoc}
             {co('thuno') && <button className="dh-nho" onClick={() => { setThu('moi'); setTin(null) }}>+ Thu nợ</button>}
             {co('dauky') && <button className="nut-vien dh-nho" onClick={() => setMoNhap(true)}>Nhập đầu kỳ</button>}
-            <button className="nut-vien dh-nho" disabled={coNo.length === 0} onClick={() => taiXlsx(`Cong no khach ${ngayVN()}`, 'Công nợ khách', ['Khách', 'Nợ tiền', 'Nợ vỏ', 'Cọc vỏ đang giữ'],
-              coNo.map((c) => [c.TenKhach, c.NoTien, tongVo(c.NoVo), c.TienCoc ?? 0]))}>⤓ Xuất Excel</button>
+            <button className="nut-vien dh-nho" disabled={coNo.length === 0} onClick={() => taiXlsx(`Cong no khach ${ngayVN()}`, 'Công nợ khách', ['Khách', 'Nợ tiền', 'Nợ vỏ'],
+              coNo.map((c) => [[c.TenKhach, phu(c)].filter(Boolean).join(' · '), c.NoTien, tongVo(c.NoVo)]))}>⤓ Xuất Excel</button>
           </div>
         </div>
       )}>
@@ -145,20 +150,19 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
         {loi && <p className="loi">{loi}</p>}
         {ds && coNo.length === 0 && <p className="ghi-chu">{tatCaNo.length ? 'Không có khách khớp bộ lọc.' : 'Chưa có khách nào nợ.'}</p>}
         <table className="bang-ton bang-the">
-          <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th>{coCoc && <th>Cọc vỏ đang giữ</th>}</tr></thead>
+          <thead><tr><th>Khách</th><th>Nợ tiền</th><th>Nợ vỏ</th></tr></thead>
           <tbody>
             {coNo.map((c) => (
               <tr key={c.id} className={co('thuno') ? 'bam-duoc' : ''} onClick={() => { if (co('thuno')) { setThu(c.id); setTin(null) } }}>
-                <td>{c.TenKhach}</td>
+                <td>{c.TenKhach}{phu(c) && <small className="ghi-chu"> · {phu(c)}</small>}</td>
                 <td data-nhan="nợ">{dinhDangSo(c.NoTien)}</td>
                 <td data-nhan="vỏ">{tongVo(c.NoVo) ? dinhDangSo(tongVo(c.NoVo)) : '—'}</td>
-                {coCoc && <td data-nhan="cọc" className={(c.TienCoc ?? 0) < 0 ? 'so-am' : ''} title={(c.TienCoc ?? 0) < 0 ? 'Âm = đã hoàn cọc khách đóng từ trước khi dùng app' : undefined}>{c.TienCoc ? `${dinhDangSo(c.TienCoc)}đ` : '—'}</td>}
               </tr>
             ))}
           </tbody>
         </table>
         {co('thuno') && coNo.length > 0 && <p className="ghi-chu">Bấm vào một khách để thu nợ.</p>}
-        <details className="hd-gon"><summary>ⓘ Cách tính nợ khách</summary><p className="ghi-chu">Số được cộng khi thủ kho chốt chuyến. Nợ vỏ âm = công ty đang giữ dư vỏ của khách.</p></details>
+        <details className="hd-gon"><summary>ⓘ Cách tính nợ khách</summary><p className="ghi-chu">Số được cộng khi thủ kho chốt chuyến. Nợ tiền đã gồm tiền cọc vỏ hoặc trừ tiền vỏ ghi trên hoá đơn. Nợ vỏ âm = công ty đang giữ dư vỏ của khách.</p></details>
       </section>
     </KhungLoc>
   )
