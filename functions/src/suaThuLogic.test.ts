@@ -59,6 +59,10 @@ assert.equal(k.NoTienThem, -539460); assert.equal(k.nopTien, null); assert.equal
 assert.equal(ok(pt, { TienMat: 0, ChuyenKhoan: 540 }).ck, "thay") // văn phòng thấy tiền rồi mới ghi
 assert.equal(ok(pt, { TienMat: 0, ChuyenKhoan: 0 }).NoTienThem, 540) // ghi trùng → về 0
 loi(pt, { TienMat: 2_000_000, ChuyenKhoan: 0 }, /chỉ nợ 1.000.000/)
+loi(pt, { TienMat: 540, ChuyenKhoan: 0 }, /Chưa đổi/)
+k = ok(pt, { TienMat: 540, ChuyenKhoan: 0, DoiNgay: true }) // chỉ đổi ngày: tiền, nợ, phân bổ giữ nguyên
+assert.equal(k.NoTienThem, 0); assert.equal(k.nopTien, null); assert.deepEqual(k.PhanBo, pt.PhanBo)
+assert.equal(ok({ ...pt, TienMat: 0, ChuyenKhoan: 540, ttCK: "DaXacNhan" }, { TienMat: 0, ChuyenKhoan: 540, DoiNgay: true }).ck, "giu")
 // Tài xế thu, chuyến đã chốt → tiền phải nộp đổi theo; chưa chốt → không đụng sổ.
 k = ok({ ...pt, vanPhong: false, nopTien: { TrangThai: "ChoNop", PhaiNop: 540 } }, { TienMat: 540000, ChuyenKhoan: 0 })
 assert.equal(k.nopTien!.PhaiNop, 540000)

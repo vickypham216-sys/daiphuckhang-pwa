@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Timestamp } from 'firebase/firestore'
 import { dinhDangSo } from '../lib/so'
-import { hienNgay, tongTien, TEN_TRANG_THAI_DON } from '../lib/donHang'
+import { hienNgay, ngayVN, tongTien, TEN_TRANG_THAI_DON } from '../lib/donHang'
 import { TEN_TT_HD } from '../lib/hoaDon'
 import { maPhieuThu, maTTHD, TEN_LOAI_NO } from '../lib/soNoKhach'
 import { MA_DAU_KY, TEN_TINH_TRANG } from '../lib/phanBoNo'
@@ -421,7 +421,7 @@ function HopChungTu({ k, kh, dsHd, dsPt, pb, dsPhieu, doi }: {
           <div className="ct-ct">
             <dl className="ct-tt">
               {dongKhach}
-              <dt>Ngày</dt><dd>{hienNgay(p.ngay)}</dd>
+              <dt>Ngày</dt><dd>{hienNgay(p.ngay)}{ptCuaP?.TaoLuc && ngayVN(0, ptCuaP.TaoLuc.toDate()) !== p.ngay && ptCuaP.Nguon === 'VanPhong' ? ` · nhập ${hienNgay(ngayVN(0, ptCuaP.TaoLuc.toDate()))}` : ''}</dd>
               <dt>Loại</dt><dd>{p.loai === 'chi' ? 'Phiếu chi' : p.nguon === 'giao' ? 'Thu khi giao hàng' : 'Thu nợ'}</dd>
               <dt>Lý do</dt><dd>{p.lyDo}</dd>
               <dt>Người lập</dt><dd>{p.nguoi || '—'}</dd>
@@ -446,7 +446,7 @@ function HopChungTu({ k, kh, dsHd, dsPt, pb, dsPhieu, doi }: {
             {tin && <p className="tin-tot" role="status">{tin}</p>}
             {sua ? <SuaTienThu loai={loai === 'h' ? 'PhieuGiao' : 'PhieuThu'} id={id} dong={(t) => { setSua(false); setTin(t) }} /> : (
               <div className="hang-nut">
-                {(loai === 'h' ? co('suahd') : loai === 'p' && co('thuno')) && <button type="button" onClick={() => { setTin(''); setSua(true) }}>Sửa số tiền</button>}
+                {(loai === 'h' ? co('suahd') : loai === 'p' && co('thuno')) && <button type="button" onClick={() => { setTin(''); setSua(true) }}>{loai === 'p' && ptCuaP && ptCuaP.Nguon === 'VanPhong' ? 'Sửa tiền / ngày' : 'Sửa số tiền'}</button>}
                 <button type="button" className="nut-vien" onClick={() => inPhieu(p, kh)}>🖨 In phiếu</button>
               </div>
             )}

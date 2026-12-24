@@ -69,6 +69,17 @@ export function tacDongChuyen(p: PhieuThuSo): { TienMat: number; VoRong: TheoSp 
 /** Một dòng "phân bổ vào hoá đơn" của phiếu thu (HoaDonId '' = nợ đầu kỳ). */
 export interface DongPhanBo { HoaDonId: string; Ma: string; SoTien: number }
 
+/** Ngày thanh toán người thu chọn (24/12/2026). Bỏ trống = `macDinh`. Trả ngày, hoặc null + câu lỗi. */
+export function docNgayThu(v: unknown, homNay: string, macDinh: string): { ngay: string } | { loi: string } {
+  if (v === undefined || v === null || v === '') return { ngay: macDinh }
+  const t = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + 'T00:00:00Z') : null
+  if (!t || Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== v) return { loi: 'Ngày thanh toán không hợp lệ.' }
+  if (v > homNay) return { loi: 'Ngày thanh toán không được sau hôm nay.' }
+  // Lùi quá một năm gần như chắc là gõ nhầm năm.
+  if (Date.parse(homNay) - t.getTime() > 366 * 86_400_000) return { loi: 'Ngày thanh toán lùi quá một năm — xem lại năm.' }
+  return { ngay: v as string }
+}
+
 /**
  * Đọc PhanBo gửi lên (người thu chọn hoá đơn, 10/12/2026). Chỉ để xem — không đổi
  * NoTien. Tổng không vượt tiền thu; mỗi hoá đơn một dòng. Sai → chuỗi lỗi.

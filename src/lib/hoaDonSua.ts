@@ -13,7 +13,7 @@ export interface BanSua {
   LaPhieuThu?: boolean
   NoTienThem?: number
   Truoc: { TenKhach?: string; BienSo?: string; SoChuyen?: number; Ngay?: string; PhaiThu?: number; TT?: TienTT }
-  Sau: { PhaiThu?: number; TT?: TienTT } | null
+  Sau: { Ngay?: string; PhaiThu?: number; TT?: TienTT } | null
   CongNo?: { NoTien: number; NoVo: number }
   TraKho?: number
   LyDo: string
