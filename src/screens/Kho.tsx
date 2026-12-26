@@ -13,6 +13,7 @@ import type { BanGhi } from './DanhMuc'
 import XuatKho from './XuatKho'
 import TonKhoHienTai from './TonKhoHienTai'
 import { lapBangTon } from '../../functions/src/tonTheo'
+import HangMuon from './HangMuon'
 import XuatHuy from './XuatHuy'
 import { FormKiemKho, LichSuTon } from './KiemKho'
 import { tomTatNhap } from '../lib/nhapKho'
@@ -21,7 +22,7 @@ import { thuongHieuTheoSp, dsThuongHieu } from '../lib/thuongHieu'
 
 type CoId<T> = T & { id: string }
 interface TonKho { Ten: string; CoVo: boolean; Day: number; VoRong: number }
-interface DongNhap { SanPhamId: string; Ten: string; DonVi: string; CoVo: boolean; SoLuong: number; DonGia: number | null; VoTra: number }
+interface DongNhap { SanPhamId: string; Ten: string; DonVi: string; CoVo: boolean; SoLuong: number; DonGia: number | null; VoTra: number; Muon?: boolean }
 interface PhieuNhap {
   Ngay: string; NCCId: string; TenNCC: string; Dong: DongNhap[]; TongTien: number; GhiChu: string | null; TenNguoiTao: string
   TraTienMat?: number; TraChuyenKhoan?: number
@@ -75,11 +76,15 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
   const [gia, setGia] = useState<Record<string, string>>(() => theoSp((d) => chuoiSo(d.DonGia)))
   // Vỏ trả NCC: mặc định = số nhập (đổi 1-1). Đã gõ tay thì giữ số gõ.
   const [vo, setVo] = useState<Record<string, string>>(() => theoSp((d) => String(d.VoTra)))
+  // Hàng mượn (26/12/2026): tick từng dòng; mặc định theo NCC ("Thường là hàng mượn").
+  const [muon, setMuon] = useState<Record<string, boolean>>(() => Object.fromEntries((phieu?.Dong ?? []).map((d) => [d.SanPhamId, d.Muon === true])))
+  const laMuon = (id: string) => muon[id] ?? ncc.find((n) => n.id === nccId)?.HayMuon === true
   const [ghiChu, setGhiChu] = useState(phieu?.GhiChu ?? '')
   const [lyDo, setLyDo] = useState('')
   const [traTM, setTraTM] = useState(chuoiSo(phieu?.TraTienMat))
   const [traCK, setTraCK] = useState(chuoiSo(phieu?.TraChuyenKhoan))
-  const tra = laAdmin ? { TraTienMat: soVao(traTM), TraChuyenKhoan: soVao(traCK) } : {}
+  const chiMuon = chon.length > 0 && chon.every(laMuon)
+  const tra = laAdmin ? chiMuon ? { TraTienMat: 0, TraChuyenKhoan: 0 } : { TraTienMat: soVao(traTM), TraChuyenKhoan: soVao(traCK) } : {}
   const daTra = (tra.TraTienMat ?? 0) + (tra.TraChuyenKhoan ?? 0)
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
@@ -91,11 +96,12 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
     .filter((s): s is CoId<BanGhi> => !!s)
     .map((s) => {
       const SoLuong = soVao(sl[s.id] ?? '')
-      const coVo = s.CoVo === true
+      const coVo = s.CoVo === true, m = laMuon(s.id)
       return {
         SanPhamId: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? ''), CoVo: coVo, SoLuong,
-        DonGia: gia[s.id] ? soVao(gia[s.id]) : null,
-        VoTra: coVo ? (vo[s.id] !== undefined ? soVao(vo[s.id]) : SoLuong) : 0,
+        DonGia: !m && gia[s.id] ? soVao(gia[s.id]) : null,
+        ...(m ? { Muon: true } : {}),
+        VoTra: coVo && !m ? (vo[s.id] !== undefined ? soVao(vo[s.id]) : SoLuong) : 0,
       }
     })
     .filter((d) => d.SoLuong > 0)
@@ -147,6 +153,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
     setChon((c) => c.filter((x) => x !== id))
     const xoa = (o: Record<string, string>) => { const n = { ...o }; delete n[id]; return n }
     setSl(xoa); setGia(xoa); setVo(xoa)
+    setMuon((o) => { const n = { ...o }; delete n[id]; return n })
   }
 
   if (xem) {
@@ -162,9 +169,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
           {tt.map(({ d, thanhTien, daySau, canhBao }) => (
             <li key={d.SanPhamId} className={canhBao.length ? 'co-canh' : ''}>
               <div className="xn-dong">
-                <strong>{d.Ten}</strong>
+                <strong>{d.Ten}{d.Muon && <span className="nhan-muon">Mượn</span>}</strong>
                 <span className="xn-so">{dinhDangSo(d.SoLuong)} {d.DonVi.toLowerCase()}</span>
               </div>
+              {d.Muon && <p className="ghi-chu">Hàng mượn: sau này trả lại {dinhDangSo(d.SoLuong)} {d.DonVi.toLowerCase()} đầy, cả nước lẫn vỏ. Không tính tiền, không ghi nợ vỏ.</p>}
               {d.DonGia != null && <p className="ghi-chu">{dinhDangSo(d.SoLuong)} × {dinhDangSo(d.DonGia)}đ = {dinhDangSo(thanhTien)}đ</p>}
               <p className="ghi-chu">Kho sau khi lưu: {dinhDangSo(daySau)} {d.DonVi.toLowerCase()}</p>
               {canhBao.map((c) => <p key={c} className="xn-canh">⚠ {c}</p>)}
@@ -185,7 +193,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
           )}
         </ul>
         {tong > 0 && <p className="xn-tong">Tổng tiền hàng <strong>{dinhDangSo(tong)}đ</strong></p>}
-        {laAdmin && <p className="ghi-chu">{daTra > 0
+        {laAdmin && !chiMuon && <p className="ghi-chu">{daTra > 0
           ? <>Trả NCC ngay: <strong>{[tra.TraTienMat ? `${dinhDangSo(tra.TraTienMat)}đ tiền mặt` : '', tra.TraChuyenKhoan ? `${dinhDangSo(tra.TraChuyenKhoan)}đ chuyển khoản` : ''].filter(Boolean).join(' + ')}</strong> (trừ sổ quỹ){tong > daTra && ` · ghi nợ ${dinhDangSo(tong - daTra)}đ`}</>
           : 'Chưa trả tiền — ghi nợ NCC.'}</p>}
         {laAdmin && tong > 0 && daTra > tong && <p className="xn-canh">⚠ Trả nhiều hơn tiền hàng {dinhDangSo(daTra - tong)}đ (trả cả nợ cũ?).</p>}
@@ -240,23 +248,24 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
             <span>STT</span><span>Mã hàng</span><span>Tên hàng</span><span>ĐVT</span><span>Số lượng</span><span>Đơn giá</span><span>Vỏ trả NCC</span><span>Thành tiền</span><span />
           </div>
           {chon.map((id) => sanPham.find((s) => s.id === id)).filter((s): s is CoId<BanGhi> => !!s).map((s, i) => {
-            const so = soVao(sl[s.id] ?? ''); const g = gia[s.id] ? soVao(gia[s.id]) : 0
+            const so = soVao(sl[s.id] ?? ''); const m = laMuon(s.id), g = !m && gia[s.id] ? soVao(gia[s.id]) : 0
             return (
               <div key={s.id} className="nhap-kv-hang">
                 <span className="nk-stt">{i + 1}</span>
                 <span className="nk-ma">{ma(s) || '—'}</span>
-                <span className="nk-ten">{String(s.Ten)}</span>
+                <span className="nk-ten">{String(s.Ten)}
+                  <label className="nk-muon"><input type="checkbox" aria-label={`Hàng mượn ${String(s.Ten)}`} checked={m} onChange={(e) => setMuon({ ...muon, [s.id]: e.target.checked })} /> Hàng mượn</label></span>
                 <span className="nk-dvt">{String(s.DonVi ?? '').toLowerCase()}</span>
                 <label className="nk-o"><small>SL</small><input inputMode="numeric" aria-label={`Số nhập ${String(s.Ten)}`} placeholder="0" value={sl[s.id] ?? ''}
                   onChange={(e) => setSl({ ...sl, [s.id]: e.target.value.replace(/\D/g, '') })} /></label>
-                <label className="nk-o"><small>Đơn giá</small><input inputMode="numeric" aria-label={`Giá nhập ${String(s.Ten)}`} placeholder="—" value={gia[s.id] ? dinhDangSo(soVao(gia[s.id])) : ''}
+                <label className="nk-o"><small>Đơn giá</small><input inputMode="numeric" disabled={m} aria-label={`Giá nhập ${String(s.Ten)}`} placeholder="—" value={!m && gia[s.id] ? dinhDangSo(soVao(gia[s.id])) : ''}
                   onChange={(e) => setGia({ ...gia, [s.id]: e.target.value.replace(/\D/g, '') })} /></label>
-                {s.CoVo ? (
+                {s.CoVo && !m ? (
                   <label className="nk-o"><small>Vỏ trả</small><input inputMode="numeric" aria-label={`Vỏ trả ${String(s.Ten)}`}
                     value={vo[s.id] ?? (sl[s.id] ?? '')}
                     onChange={(e) => setVo({ ...vo, [s.id]: e.target.value.replace(/\D/g, '') })} /></label>
-                ) : <span className="nk-o ghi-chu">—</span>}
-                <span className="nk-tien">{so * g > 0 ? dinhDangSo(so * g) : '—'}</span>
+                ) : <span className="nk-o ghi-chu">{m ? 'trả bình đầy' : '—'}</span>}
+                <span className="nk-tien">{m ? <span className="nhan-muon">Mượn</span> : so * g > 0 ? dinhDangSo(so * g) : '—'}</span>
                 <button type="button" className="nhap-bo" aria-label={`Bỏ ${String(s.Ten)}`} onClick={() => bo(s.id)}>✕</button>
               </div>
             )
@@ -274,7 +283,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
             </div>
           )}
         </div>
-        <p className="ghi-chu">Vỏ rỗng trong kho: <strong>{dinhDangSo(voKho)}</strong> (vỏ chung mọi loại bình). Vỏ trả NCC tự điền bằng số nhập (đổi 1-1). Trả ít hơn → công ty nợ NCC thêm vỏ; trả nhiều hơn → bớt nợ vỏ.</p>
+        <p className="ghi-chu">Vỏ rỗng trong kho: <strong>{dinhDangSo(voKho)}</strong> (vỏ chung mọi loại bình). Vỏ trả NCC tự điền bằng số nhập (đổi 1-1). Trả ít hơn → công ty nợ NCC thêm vỏ; trả nhiều hơn → bớt nợ vỏ. <b>Hàng mượn</b>: không trả vỏ, sau này trả lại bình đầy.</p>
       </div>
       <aside className="nhap-kv-phai">
         <label>
@@ -290,7 +299,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
           <input type="date" value={ngay} max={ngayVN()} onChange={(e) => setNgay(e.target.value)} />
         </label>
         <div className="nhap-kv-dong"><span>Tổng tiền hàng <small>({dong.length})</small></span><strong>{dinhDangSo(tong)}</strong></div>
-        {laAdmin && (
+        {chon.length > 1 && (
+          <label className="o-tick"><input type="checkbox" checked={chiMuon} onChange={(e) => setMuon(Object.fromEntries(chon.map((id) => [id, e.target.checked])))} /> Cả phiếu là hàng mượn</label>
+        )}
+        {laAdmin && !chiMuon && (
           <fieldset className="tra-ncc">
             <legend>Đã trả NCC lúc nhập <small className="ghi-chu">(bỏ trống = ghi nợ)</small></legend>
             <label>Tiền mặt (két)<input inputMode="numeric" aria-label="Trả NCC tiền mặt" placeholder="0" value={traTM ? dinhDangSo(soVao(traTM)) : ''} onChange={(e) => setTraTM(e.target.value.replace(/\D/g, ''))} /></label>
@@ -509,6 +521,7 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
       {dangSua && muc === 'nhap' && daTai && nccRaw && (
         <FormNhap laAdmin={traNcc} key={dangSua.id} phieu={dangSua} phieuGan={phieu ?? []} sanPham={spTon} ncc={ncc} ton={ton} voKho={voKho} xong={xong} huy={() => setSuaPhieu(null)} />
       )}
+      {muc === 'nhap' && !moNhap && !dangSua && spRaw && nccRaw && <HangMuon sanPham={spRaw.map((s) => ({ id: s.id, Ten: String(s.Ten), DonVi: String(s.DonVi ?? '') }))} chonDuoc={spTon.map((s) => s.id)} ncc={ncc.map((n) => ({ id: n.id, Ten: String(n.Ten) }))} ton={new Map([...ton].map(([k, t]) => [k, t.Day ?? 0]))} />}
       {muc === 'nhap' && !moNhap && !dangSua && (
         <section className="the the-rong">
           <h2>Phiếu nhập 30 ngày gần đây</h2>
@@ -518,13 +531,13 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
             {(phieu ?? []).slice().sort((a, b) => (a.Ngay < b.Ngay ? 1 : -1)).map((p) => (
               <li key={p.id} className="dong-nv">
                 <button className="dong-nv-dau" onClick={() => setMoPhieu(moPhieu === p.id ? null : p.id)}>
-                  <span><strong>{hienNgay(p.Ngay)} · {p.TenNCC}</strong><small>{p.Dong.map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ')}{p.SoLanSua ? ' · đã sửa' : ''}</small></span>
+                  <span><strong>{hienNgay(p.Ngay)} · {p.TenNCC}</strong><small>{p.Dong.map((d) => `${d.Ten} × ${d.SoLuong}${d.Muon ? ' (mượn)' : ''}`).join(', ')}{p.SoLanSua ? ' · đã sửa' : ''}</small></span>
                 </button>
                 {moPhieu === p.id && (
                   <div className="dong-nv-than">
                     {p.Dong.map((d) => (
                       <p key={d.SanPhamId} className="ghi-chu">
-                        {d.Ten}: nhập {d.SoLuong}{d.DonGia != null && ` × ${dinhDangSo(d.DonGia)}đ`}{d.CoVo && d.VoTra > 0 && ` · trả ${d.VoTra} vỏ`}
+                        {d.Ten}: {d.Muon ? 'mượn' : 'nhập'} {d.SoLuong}{d.DonGia != null && ` × ${dinhDangSo(d.DonGia)}đ`}{d.CoVo && d.VoTra > 0 && ` · trả ${d.VoTra} vỏ`}
                       </p>
                     ))}
                     {p.TongTien > 0 && <p>Tổng: <strong>{dinhDangSo(p.TongTien)}đ</strong>{(p.TraTienMat ?? 0) + (p.TraChuyenKhoan ?? 0) > 0 && <span className="ghi-chu"> · đã trả {dinhDangSo((p.TraTienMat ?? 0) + (p.TraChuyenKhoan ?? 0))}đ</span>}</p>}

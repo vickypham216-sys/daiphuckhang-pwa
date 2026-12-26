@@ -41,6 +41,8 @@ export const TEN_BO_SUU_TAP: Record<string, string> = {
   NoVoNCC: "Nợ vỏ nhà cung cấp",
   ThuNCC: "NCC trả lại tiền",
   NopBu: "Tài xế nộp bù",
+  HangMuonNCC: "Hàng mượn NCC",
+  PhieuTraMuon: "Trả hàng mượn NCC",
   CongNoKhach: "Công nợ khách",
   VaiTro: "Quyền theo vai trò",
   ViTriKhach: "Vị trí khách",
@@ -57,7 +59,7 @@ export const NHAN_TRUONG: Record<string, string> = {
   SoTaiKhoan: "Số tài khoản", TenChuTaiKhoan: "Chủ tài khoản", Dong: "Hàng", LyDoHuy: "Lý do huỷ",
   TenKhach: "Khách", KhachHangId: "Mã khách", NCCId: "Nhà cung cấp", TraTienMat: "Trả NCC tiền mặt",
   TraChuyenKhoan: "Trả NCC chuyển khoản", Day: "Hàng đầy", VoRong: "Vỏ rỗng", SoVo: "Số vỏ", MatKhau: "Mật khẩu",
-  KhongCocVo: "Theo dõi vỏ, không tính cọc",
+  KhongCocVo: "Theo dõi vỏ, không tính cọc", HayMuon: "Thường là hàng mượn", Hang: "Hàng đang mượn", SoLuong: "Số lượng",
 }
 
 const TRUONG_TIEN = new Set(["GiaBan", "GiaCocVo", "SoTien", "TienMat", "ChuyenKhoan", "NoDauKy", "TraTienMat", "TraChuyenKhoan"])
@@ -90,7 +92,7 @@ export function giaTriChu(v: unknown): string {
 
 /** Một dòng hàng {Ten, SoLuong, DonGia} → "Bình 20L × 10 @20000" — đọc được thay vì JSON. */
 function tomDong(x: Record<string, unknown>): string {
-  if (typeof x.Ten === "string" && typeof x.SoLuong === "number") return `${x.Ten} × ${x.SoLuong}${typeof x.DonGia === "number" ? ` @${x.DonGia}` : ""}`
+  if (typeof x.Ten === "string" && typeof x.SoLuong === "number") return `${x.Ten} × ${x.SoLuong}${typeof x.DonGia === "number" ? ` @${x.DonGia}` : ""}${x.Muon === true ? " (mượn)" : ""}`
   return JSON.stringify(x)
 }
 

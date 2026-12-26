@@ -13,6 +13,7 @@ import { taiXlsx } from '../lib/xuatExcel'
 import { daTraLucNhap, kiemTraTraNCC, tinhCongNoNCC, type DongNoNCC, type PhieuNhapTien, type PhieuQuyVo, type PhieuTraNCC } from '../lib/congNoNCC'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import KhungLoc, { NhomLoc, ORadio } from '../components/KhungLoc'
+import { tongHang } from '../../functions/src/muonLogic'
 import { tinhQuyVo } from '../../functions/src/quyVoNccLogic'
 
 type Quy = CoId<PhieuQuyVo & { SoVo: number; SoVoNCC?: number; Lech?: number; DonGia: number; GhiChu: string | null; TenNguoiTao?: string }>
@@ -28,6 +29,8 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
   const noVo = useNghe<{ NCCId: string; SoVo: number }>(() => collection(db, 'NoVoNCC'), [])
   const quy = useNghe<Quy>(() => collection(db, 'QuyVoNCC'), [])
   const thu = useNghe<Tra>(() => collection(db, 'ThuNCC'), [])
+  const muonDs = useNghe<{ Hang?: Record<string, number> }>(() => collection(db, 'HangMuonNCC'), [])
+  const muon = Object.fromEntries((muonDs.ds ?? []).map((m) => [m.id, tongHang(m.Hang)]))
   const [mo, setMo] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
   const [loc, setLoc] = useState<'tatca' | 'notien' | 'novo' | 'het'>('tatca')
@@ -41,7 +44,7 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
     Object.fromEntries((dk.ds ?? []).map((d) => [d.id, d.NoDauKy])), quy.ds!, thu.ds!) : []
   // Ẩn NCC đã ngưng mà không còn nợ gì.
   const ngung = new Set((ncc.ds ?? []).filter((n) => n.TrangThai === 'Inactive').map((n) => n.id))
-  const coSo = ds.filter((d) => !ngung.has(d.NCCId) || d.ConNo !== 0 || (vo[d.NCCId] ?? 0) !== 0)
+  const coSo = ds.filter((d) => !ngung.has(d.NCCId) || d.ConNo !== 0 || (vo[d.NCCId] ?? 0) !== 0 || muon[d.NCCId] > 0)
   const q = tim.trim().toLowerCase()
   const hien = coSo.filter((d) => (!q || d.Ten.toLowerCase().includes(q))
     && (loc === 'tatca' || (loc === 'notien' ? d.ConNo > 0 : loc === 'novo' ? (vo[d.NCCId] ?? 0) !== 0 : d.ConNo <= 0 && (vo[d.NCCId] ?? 0) === 0)))
@@ -49,8 +52,8 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
   const thieuGia = hien.reduce((s, d) => s + d.ThieuGia, 0)
 
   function xuat() {
-    taiXlsx(`Cong no NCC ${ngayVN()}`, 'Công nợ NCC', ['Nhà cung cấp', 'Nợ đầu kỳ', 'Tiền hàng nhập', 'Tiền vỏ quy đổi', 'Đã trả', 'NCC trả lại', 'Còn nợ', 'Nợ vỏ', 'Phiếu thiếu giá'],
-      hien.map((d) => [d.Ten, d.DauKy, d.TienHang, d.TienVo, d.DaTra, d.DaThu, d.ConNo, vo[d.NCCId] ?? 0, d.ThieuGia]))
+    taiXlsx(`Cong no NCC ${ngayVN()}`, 'Công nợ NCC', ['Nhà cung cấp', 'Nợ đầu kỳ', 'Tiền hàng nhập', 'Tiền vỏ quy đổi', 'Đã trả', 'NCC trả lại', 'Còn nợ', 'Nợ vỏ', 'Đang mượn (bình đầy)', 'Phiếu thiếu giá'],
+      hien.map((d) => [d.Ten, d.DauKy, d.TienHang, d.TienVo, d.DaTra, d.DaThu, d.ConNo, vo[d.NCCId] ?? 0, muon[d.NCCId] ?? 0, d.ThieuGia]))
   }
 
   const r = (gt: typeof loc, nhan: string) => <ORadio nhom="cnncc-loc" gt={gt} dang={loc} dat={setLoc}>{nhan}</ORadio>
@@ -88,7 +91,7 @@ export default function CongNoNCC({ uid, tenToi }: { uid: string; tenToi: string
               {hien.map((d) => [
                 <tr key={d.NCCId} className={'bam-duoc' + (mo === d.NCCId ? ' dang-mo' : '')} onClick={() => setMo(mo === d.NCCId ? null : d.NCCId)}>
                   <td style={{ textAlign: 'left' }}><strong>{d.Ten}</strong>
-                    <small className="ghi-chu">{[d.DauKy > 0 && `đầu kỳ ${dinhDangSo(d.DauKy)}`, `nhập ${dinhDangSo(d.TienHang)}`, d.TienVo !== 0 && `tiền vỏ ${dinhDangSo(d.TienVo)}`, `đã trả ${dinhDangSo(d.DaTra)}`, d.DaThu > 0 && `NCC trả lại ${dinhDangSo(d.DaThu)}`, d.ThieuGia > 0 && `${d.ThieuGia} phiếu thiếu giá`].filter(Boolean).join(' · ')}</small></td>
+                    <small className="ghi-chu">{[d.DauKy > 0 && `đầu kỳ ${dinhDangSo(d.DauKy)}`, `nhập ${dinhDangSo(d.TienHang)}`, d.TienVo !== 0 && `tiền vỏ ${dinhDangSo(d.TienVo)}`, `đã trả ${dinhDangSo(d.DaTra)}`, d.DaThu > 0 && `NCC trả lại ${dinhDangSo(d.DaThu)}`, d.ThieuGia > 0 && `${d.ThieuGia} phiếu thiếu giá`, muon[d.NCCId] > 0 && `đang mượn ${dinhDangSo(muon[d.NCCId])} bình đầy`].filter(Boolean).join(' · ')}</small></td>
                   <td><strong className={d.ConNo < 0 ? 'sq-thu' : ''}>{dinhDangSo(d.ConNo)}</strong></td>
                   <td>{dinhDangSo(vo[d.NCCId] ?? 0)}</td>
                 </tr>,
@@ -171,7 +174,7 @@ function ChiTiet({ d, laAdmin, uid, tenToi, noVo, quy, nhap, tra, thu, xong }: {
   }
   // Lịch sử: phiếu nhập + phiếu trả + quy vỏ, mới → cũ, 15 dòng.
   const ls = [
-    ...nhap.map((p) => ({ k: 'n' as const, Ngay: p.Ngay, mo: `Nhập hàng ${dinhDangSo(p.TongTien)}đ${daTraLucNhap(p) ? ` · trả ngay ${dinhDangSo(daTraLucNhap(p))}đ` : ''}${p.Dong.some((x) => x.DonGia == null) ? ' · thiếu giá' : ''}`, t: null as Tra | null })),
+    ...nhap.map((p) => ({ k: 'n' as const, Ngay: p.Ngay, mo: `${p.Dong.every((x) => x.Muon) ? 'Mượn hàng' : `Nhập hàng ${dinhDangSo(p.TongTien)}đ${p.Dong.some((x) => x.Muon) ? ' (có hàng mượn)' : ''}`}${daTraLucNhap(p) ? ` · trả ngay ${dinhDangSo(daTraLucNhap(p))}đ` : ''}${p.Dong.some((x) => x.DonGia == null && !x.Muon) ? ' · thiếu giá' : ''}`, t: null as Tra | null })),
     ...quy.map((q) => ({ k: 'q' as const, Ngay: q.Ngay, mo: `Quy vỏ: NCC tính ${moTaVo(q.SoVoNCC ?? q.SoVo)} × ${dinhDangSo(q.DonGia)}đ = ${q.TienVo >= 0 ? '+' : '−'}${dinhDangSo(Math.abs(q.TienVo))}đ${q.Lech ? ` · ⚠ lệch app ${q.Lech > 0 ? '+' : ''}${q.Lech} (app ${moTaVo(q.SoVo)})` : ''}${q.GhiChu ? ` — ${q.GhiChu}` : ''}`, t: null as Tra | null })),
     ...thu.map((t) => ({ k: 'h' as const, Ngay: t.Ngay, mo: `NCC trả lại ${[t.TienMat && `${dinhDangSo(t.TienMat)}đ TM`, t.ChuyenKhoan && `${dinhDangSo(t.ChuyenKhoan)}đ CK`].filter(Boolean).join(' + ')}${t.GhiChu ? ` — ${t.GhiChu}` : ''}`, t })),
     ...tra.map((t) => ({ k: 't' as const, Ngay: t.Ngay, mo: `Trả ${[t.TienMat && `${dinhDangSo(t.TienMat)}đ TM`, t.ChuyenKhoan && `${dinhDangSo(t.ChuyenKhoan)}đ CK`].filter(Boolean).join(' + ')}${t.GhiChu ? ` — ${t.GhiChu}` : ''}`, t })),

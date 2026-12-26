@@ -4,7 +4,7 @@
 // Phiếu nhập thiếu giá → tiền hàng thiếu → nợ thấp hơn thật: đếm để cảnh báo.
 // Test: scripts/kiemTraCongNoNCC.ts.
 
-export interface PhieuNhapTien { NCCId: string; TenNCC?: string; Ngay: string; TongTien: number; TraTienMat?: number; TraChuyenKhoan?: number; Dong: { DonGia?: number | null }[] }
+export interface PhieuNhapTien { NCCId: string; TenNCC?: string; Ngay: string; TongTien: number; TraTienMat?: number; TraChuyenKhoan?: number; Dong: { DonGia?: number | null; Muon?: boolean }[] }
 export interface PhieuTraNCC { NCCId: string; TenNCC?: string; Ngay: string; TienMat: number; ChuyenKhoan: number }
 export interface PhieuQuyVo { NCCId: string; TenNCC?: string; Ngay: string; TienVo: number }
 export interface DongNoNCC { NCCId: string; Ten: string; DauKy: number; TienHang: number; TienVo: number; DaTra: number; DaThu: number; ConNo: number; ThieuGia: number; CuoiNgay: string }
@@ -24,7 +24,7 @@ export function tinhCongNoNCC(ncc: { id: string; Ten: string }[], nhap: PhieuNha
     const d = lay(p.NCCId, p.TenNCC)
     d.TienHang += p.TongTien ?? 0
     d.DaTra += daTraLucNhap(p)
-    if (p.Dong.some((x) => x.DonGia == null)) d.ThieuGia += 1
+    if (p.Dong.some((x) => x.DonGia == null && !x.Muon)) d.ThieuGia += 1
     if (p.Ngay > d.CuoiNgay) d.CuoiNgay = p.Ngay
   }
   for (const t of tra) {

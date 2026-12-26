@@ -591,6 +591,15 @@ service cloud.firestore {
       allow read: if coQuyen('kho');
       allow write: if false;
     }
+    // Hàng mượn NCC (26/12/2026): chỉ máy chủ ghi (nhapHang, traHangMuon, huyTraMuon, datHangMuon).
+    match /HangMuonNCC/{id} {
+      allow read: if coQuyen('kho');
+      allow write: if false;
+    }
+    match /PhieuTraMuon/{id} {
+      allow read: if coQuyen('kho');
+      allow write: if false;
+    }
     // Vết sửa / huỷ phiếu nhập (function suaPhieuNhap).
     match /PhieuNhapSua/{id} {
       allow read: if coQuyen('kho');

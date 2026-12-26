@@ -8,7 +8,7 @@
 //   mã tồn (tonTheo.ts). Trên xe = TrenXe.Hang − phiếu giao của chuyến đang chạy.
 import { idTon, type BangTon } from '../../functions/src/tonTheo'
 
-type SL = { SanPhamId: string; SoLuong: number }
+type SL = { SanPhamId: string; SoLuong: number; Muon?: boolean }
 type TheoSp = Record<string, number>
 /** Lúc máy chủ ghi (ms). null = vừa ghi, máy chủ chưa trả giờ. */
 type Luc = number | null
@@ -20,11 +20,12 @@ export interface PGiao { Dong: SL[]; TenKhach?: string; BienSo?: string; SoChuye
 export interface PGiaoSua { PhieuId: string; luc: Luc; lucTao: Luc; Loai: 'Sua' | 'Huy'; DaChot: boolean; TraVeKho?: boolean; TraKho?: TheoSp; Truoc: PGiao; Sau: { Dong?: SL[] } | null; TenNguoi?: string; LyDo?: string }
 export interface PDoiSoat { id: string; luc: Luc; BienSo: string; SoChuyen: number; DeLai: boolean; PhaiCo?: { Day?: TheoSp }; Dem?: { Day?: TheoSp } | null; ChinhXuatTuDong?: TheoSp | null; HangChuyenSang?: unknown; DoVeKho?: { Day?: TheoSp }; TenNguoi?: string }
 export interface PDieuChinh { luc: Luc; SanPhamId: string; Truoc: { Day: number }; Sau: { Day: number }; LyDo?: string; XeId?: string; TenNguoi?: string }
+export interface PTraMuon { luc: Luc; Dong: SL[]; TenNCC?: string; TenNguoiTao?: string; lucHuy?: Luc; TenNguoiHuy?: string; LyDoHuy?: string }
 export interface PHuy { luc: Luc; Dong: SL[]; LyDo?: string; TenNguoiTao?: string }
 
 export interface NguonThe {
   nhap: PNhap[]; nhapSua: PNhapSua[]; xuat: PXuat[]; giao: (PGiao & { id: string; luc: Luc })[]; giaoSua: PGiaoSua[]
-  doiSoat: PDoiSoat[]; dieuChinh: PDieuChinh[]; huy: PHuy[]
+  doiSoat: PDoiSoat[]; dieuChinh: PDieuChinh[]; huy: PHuy[]; traMuon?: PTraMuon[]
 }
 export interface DongThe {
   luc: Luc; viec: string; chiTiet: string; nguoi: string; kho: number; xe: number
@@ -48,7 +49,7 @@ export function lapTheKho(sp: string, bang: BangTon, hienTai: { kho: number; xe:
 
   // Phiếu nhập: dòng tạo ghi số LÚC TẠO, mỗi lần sửa / huỷ là một dòng riêng.
   const suaNhap = nhom(n.nhapSua)
-  const taoNhap = (p: PNhapThan, luc: Luc) => them({ luc, viec: 'Nhập hàng', chiTiet: noi(p.TenNCC, p.Ngay && `phiếu ngày ${p.Ngay.split('-').reverse().join('/')}`), nguoi: p.TenNguoiTao ?? '', kho: goc(p.Dong), xe: 0 })
+  const taoNhap = (p: PNhapThan, luc: Luc) => them({ luc, viec: p.Dong.some((d) => d.SanPhamId === sp && d.Muon) ? 'Mượn hàng NCC' : 'Nhập hàng', chiTiet: noi(p.TenNCC, p.Ngay && `phiếu ngày ${p.Ngay.split('-').reverse().join('/')}`), nguoi: p.TenNguoiTao ?? '', kho: goc(p.Dong), xe: 0 })
   for (const p of n.nhap) if (!suaNhap.has(p.id)) taoNhap(p, p.luc)
   for (const ds of suaNhap.values()) {
     taoNhap(ds[0].Truoc, ds[0].lucTao)
@@ -113,6 +114,11 @@ export function lapTheKho(sp: string, bang: BangTon, hienTai: { kho: number; xe:
     them({ luc: d.luc, viec: d.XeId ? (v > 0 ? 'Nhận hàng từ xe về kho' : 'Trừ bù kho cho xe') : 'Đặt lại tồn kho', chiTiet: noi(`${d.Truoc.Day} → ${d.Sau.Day}`, d.LyDo), nguoi: d.TenNguoi ?? '', kho: v, xe: d.XeId ? -v : 0, datLa: d.Sau.Day }, true)
   }
   for (const p of n.huy) them({ luc: p.luc, viec: 'Xuất huỷ', chiTiet: p.LyDo ?? '', nguoi: p.TenNguoiTao ?? '', kho: -goc(p.Dong), xe: 0 })
+
+  for (const p of n.traMuon ?? []) {
+    them({ luc: p.luc, viec: 'Trả hàng mượn NCC', chiTiet: p.TenNCC ?? '', nguoi: p.TenNguoiTao ?? '', kho: -goc(p.Dong), xe: 0 })
+    if (p.lucHuy !== undefined) them({ luc: p.lucHuy, viec: 'Huỷ phiếu trả hàng mượn', chiTiet: noi(p.TenNCC, p.LyDoHuy), nguoi: p.TenNguoiHuy ?? '', kho: goc(p.Dong), xe: 0 })
+  }
 
   // Mới → cũ. Cùng lúc (một lần chốt): dòng ghi sau đứng trên.
   const xep = kq.map((d, i) => ({ d, i })).filter(({ d }) => t(d.luc) >= tu).sort((a, b) => (t(b.d.luc) === t(a.d.luc) ? b.i - a.i : t(b.d.luc) - t(a.d.luc))).map((x) => x.d)

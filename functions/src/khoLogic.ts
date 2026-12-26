@@ -32,6 +32,8 @@ export interface DongNhap {
   SoLuong: number
   DonGia: number | null
   VoTra: number
+  /** Hàng mượn NCC, trả lại bình đầy — không tiền, không vỏ (muonLogic.ts). */
+  Muon?: true
 }
 
 const soNguyenKhongAm = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0
@@ -48,10 +50,11 @@ export function docDongNhap(vao: unknown): DongNhap[] | string {
     if (daCo.has(x.SanPhamId)) return `${ten} bị lặp hai dòng.`
     daCo.add(x.SanPhamId)
     if (!soNguyenKhongAm(x.SoLuong) || x.SoLuong === 0) return `${ten}: số lượng nhập phải là số nguyên lớn hơn 0.`
-    const VoTra = x.VoTra ?? 0
+    const muon = x.Muon === true
+    const VoTra = muon ? 0 : x.VoTra ?? 0
     if (!soNguyenKhongAm(VoTra)) return `${ten}: số vỏ trả NCC không hợp lệ.`
     if (x.CoVo !== true && VoTra > 0) return `${ten} không có vỏ, không trả vỏ được.`
-    const DonGia = x.DonGia ?? null
+    const DonGia = muon ? null : x.DonGia ?? null
     if (DonGia !== null && !soNguyenKhongAm(DonGia)) return `${ten}: giá nhập không hợp lệ.`
     kq.push({
       SanPhamId: x.SanPhamId,
@@ -61,6 +64,7 @@ export function docDongNhap(vao: unknown): DongNhap[] | string {
       SoLuong: x.SoLuong,
       DonGia,
       VoTra,
+      ...(muon ? { Muon: true as const } : {}),
     })
   }
   return kq
@@ -82,7 +86,8 @@ export function apNhap(kho: Kho, phieu: { NCCId: string; Dong: DongNhap[]; dau: 
     }
     const tra = p.Dong.reduce((s, d) => s + d.VoTra, 0)
     Vo -= p.dau * tra
-    if (p.Dong.some((d) => d.CoVo)) NoVo[p.NCCId] = (NoVo[p.NCCId] ?? 0) + p.dau * (soCoVo(p.Dong) - tra)
+    const mua = p.Dong.filter((d) => !d.Muon) // hàng mượn trả bằng bình đầy, không vào nợ vỏ
+    if (mua.some((d) => d.CoVo)) NoVo[p.NCCId] = (NoVo[p.NCCId] ?? 0) + p.dau * (soCoVo(mua) - tra)
   }
   for (const [sp, n] of Object.entries(Day))
     if (n < 0) return `${ten[sp] ?? sp}: kho chỉ còn ${kho.Day[sp] ?? 0} hàng đầy, không giảm ${(kho.Day[sp] ?? 0) - n} được — hàng của phiếu này đã xuất đi. Sửa phiếu xuất/kiểm kho trước.`

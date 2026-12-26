@@ -157,9 +157,10 @@ export const NHA_CUNG_CAP: CauHinhDanhMuc = {
     { ma: 'SoDienThoai', nhan: 'Số điện thoại', kieu: 'sdt' },
     { ma: 'DiaChi', nhan: 'Địa chỉ', kieu: 'dai' },
     { ma: 'GhiChu', nhan: 'Ghi chú', kieu: 'dai' },
+    { ma: 'HayMuon', nhan: 'Thường là hàng mượn (tự tích "Mượn" khi nhập)', kieu: 'co' },
   ],
   tieuDe: (d) => String(d.Ten ?? ''),
-  phu: (d) => [d.SoDienThoai, d.DiaChi].filter(Boolean).join(' · ') || '—',
+  phu: (d) => [d.HayMuon === true && 'hàng mượn', d.SoDienThoai, d.DiaChi].filter(Boolean).join(' · ') || '—',
   kiemTra: (d, tatCa) =>
     tatCa.some((x) => String(x.Ten ?? '').toLowerCase() === String(d.Ten).toLowerCase()) ? `Đã có nhà cung cấp "${String(d.Ten)}".` : null,
 }

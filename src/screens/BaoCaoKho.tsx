@@ -38,6 +38,8 @@ const COT_KHO: DinhNghiaCot<DongKho>[] = [
   { ma: 'cuaCongTy', ten: 'Vỏ của công ty', macDinh: true, lay: vo((d) => d.c.cuaCongTy) },
   { ma: 'dauDay', ten: 'Tồn đầu kỳ', macDinh: true, lay: hang((d) => d.x.dauDay) },
   { ma: 'nhap', ten: 'Nhập NCC', macDinh: true, lay: hang((d) => d.x.nhap) },
+  { ma: 'muon', ten: 'Mượn NCC', lay: hang((d) => d.x.muon) },
+  { ma: 'traMuon', ten: 'Trả hàng mượn', lay: hang((d) => d.x.traMuon) },
   { ma: 'xuat', ten: 'Xuất lên xe', macDinh: true, lay: hang((d) => d.x.xuat) },
   { ma: 'banKho', ten: 'Bán tại kho', macDinh: true, lay: hang((d) => d.x.banKho) },
   { ma: 'traVe', ten: 'Xe trả về', lay: hang((d) => d.x.traVe) },
@@ -97,7 +99,7 @@ function ChiTietKho() {
   const { ds: xe } = useNghe<{ BienSo: string; Hang?: TheoSp; VoRong?: TheoSp }>(() => collection(db, 'TrenXe'), [])
   const { ds: cn } = useNghe<{ TenKhach: string; NoVo?: TheoSp; CocVo?: TheoSp }>(() => collection(db, 'CongNoKhach'), [])
   const { ds: ncc } = useNghe<{ SoVo: number }>(() => collection(db, 'NoVoNCC'), [])
-  const { ds: nhap } = useNghe<{ Ngay: string; Dong: { SanPhamId: string; SoLuong: number; VoTra?: number }[] }>(
+  const { ds: nhap } = useNghe<{ Ngay: string; Dong: { SanPhamId: string; SoLuong: number; VoTra?: number; Muon?: boolean }[] }>(
     () => query(collection(db, 'PhieuNhap'), where('Ngay', '>=', tu)), [tu])
   const { ds: xuat } = useNghe<{ Ngay: string; Dong: { SanPhamId: string; SoLuong: number }[] }>(
     () => query(collection(db, 'PhieuXuat'), where('Ngay', '>=', tu)), [tu])
@@ -116,16 +118,20 @@ function ChiTietKho() {
   const { ds: ban } = useNghe<{ Ngay: string; Dong: { SanPhamId: string; SoLuong: number }[]; Vo?: { VoThu: number }[] }>(
     () => query(collection(db, 'PhieuGiao'), where('TaiKho', '==', true)), [])
 
+  const { ds: traMuon } = useNghe<{ Ngay: string; Dong: { SanPhamId: string; SoLuong: number }[]; Huy?: boolean }>(
+    () => query(collection(db, 'PhieuTraMuon'), where('Ngay', '>=', tu)), [tu])
+  const { ds: dangMuon } = useNghe<{ Hang?: TheoSp }>(() => collection(db, 'HangMuonNCC'), [])
+
   const tonMap = new Map((ton ?? []).map((t) => [t.id, t]))
   // Hàng KM tồn chung: không có dòng XNT riêng (trừ khi còn tồn riêng cũ chưa gộp).
   const bangTon = lapBangTon(spRaw ?? [])
   const sanPham = (spRaw ?? []).filter((s) => s.TrangThai !== 'Inactive' && (!bangTon[s.id] || (tonMap.get(s.id)?.Day ?? 0) !== 0)).sort((a, b) => a.Ten.localeCompare(b.Ten, 'vi'))
   const bd = useMemo(() => bienDongTu(nhap ?? [], xuat ?? [], ds ?? [],
     (dc ?? []).filter((d) => d.Luc).map((d) => ({ ...d, ngay: ngayVN(0, d.Luc!.toDate()) })), [...(thuVp ?? []), ...(ttVo ?? []).map((t) => ({ Ngay: t.Ngay, Nguon: 'VanPhong', VoVaoKho: t.VoTra ?? 0 }))], huy ?? [],
-    (ban ?? []).filter((p) => p.Ngay >= tu).map((p) => ({ ...p, Dong: dongTheoTon(p.Dong, lapBangTon(spRaw ?? [])) }))), [nhap, xuat, ds, dc, thuVp, ttVo, huy, ban, tu, spRaw])
+    (ban ?? []).filter((p) => p.Ngay >= tu).map((p) => ({ ...p, Dong: dongTheoTon(p.Dong, lapBangTon(spRaw ?? [])) })), traMuon ?? []), [traMuon, nhap, xuat, ds, dc, thuVp, ttVo, huy, ban, tu, spRaw])
   const dsKy = (ds ?? []).filter((d) => d.Ngay >= ky.tu && d.Ngay <= ky.den)
   const hh = haoHut(dsKy)
-  const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds || !thuVp || !huy || !ban
+  const dangTai = !spRaw || !ton || !xe || !nhap || !xuat || !ds || !thuVp || !huy || !ban || !traMuon
   const { cot, chon, luu } = useCot('tonkho', COT_KHO)
   // Hàng đầy theo sản phẩm (không tính vỏ); vỏ là MỘT số chung.
   const canHang = (id: string) => canVo(id, tonMap.get(id), xe ?? [], [], [])
@@ -167,6 +173,7 @@ function ChiTietKho() {
             {cVo.khachCoc !== 0 && <Dong nhan="Khách đang cọc vỏ (cũ)" so={cVo.khachCoc} />}
             <Dong nhan="Đang nợ nhà cung cấp" so={-cVo.noNCC} />
             <Dong nhan="Vỏ của công ty" so={cVo.cuaCongTy} dam nho="rỗng + khách nợ − nợ NCC" />
+            {(dangMuon ?? []).some((m) => tongVo(m.Hang) > 0) && <Dong nhan="Đang mượn NCC (bình đầy)" so={(dangMuon ?? []).reduce((s, m) => s + tongVo(m.Hang), 0)} nho="phải trả cả nước lẫn vỏ, chưa trừ ở trên" />}
             <p className="ghi-chu">Bình còn nước không tính vỏ (kho {dinhDangSo(cVo.khoDay)} · trên xe {dinhDangSo(cVo.xeDay)}) — vỏ chỉ tính khi đã hết nước.</p>
           </section>
         )}
@@ -207,6 +214,8 @@ function ChiTietKho() {
                 <h3>{s.Ten}</h3>
                 <Dong nhan="Tồn đầu kỳ (đầy)" so={x.dauDay} dam />
                 <Dong nhan="Nhập nhà cung cấp" so={x.nhap} dau />
+                {x.muon !== 0 && <Dong nhan="Mượn NCC" so={x.muon} dau />}
+                {x.traMuon !== 0 && <Dong nhan="Trả hàng mượn" so={-x.traMuon} dau />}
                 <Dong nhan="Xuất lên xe" so={-x.xuat} dau />
                 {x.banKho !== 0 && <Dong nhan="Bán tại kho" so={-x.banKho} dau />}
                 <Dong nhan="Xe trả về kho" so={x.traVe} dau />
