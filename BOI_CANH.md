@@ -1501,3 +1501,4 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Sổ `HangMuonNCC/{ncc}.Hang = {sp: số}`; trả bằng `PhieuTraMuon` (`traHangMuon`, huỷ `huyTraMuon`, quyền nhaphang); Admin khai số mượn cũ (`datHangMuon`, không đụng tồn). Quy tắc `functions/src/muonLogic.ts`. Chỉ máy chủ ghi.
 - Trả phải đúng mặt hàng đã mượn, đúng NCC, không quá số đang mượn / tồn đầy. Phiếu mượn đã trả bớt thì không huỷ được, phải huỷ phiếu trả trước.
 - Thẻ kho, nhập–xuất–tồn có dòng Mượn NCC / Trả hàng mượn. Cân vỏ: hiện số đang mượn, CHƯA trừ khỏi vỏ công ty.
+- Mượn loại nào trả loại đó (Vicky chốt 26/12/2026). Cuối tháng không có hàng trả → quy ra tiền: Công nợ NCC → bấm NCC → "Quy hàng mượn ra tiền" (`quyMuonNCC`, huỷ `huyQuyMuon`, quyền trancc). Số bình × giá nhập tay (gồm nước + vỏ) cộng vào nợ NCC, sổ mượn giảm, tồn kho giữ nguyên. Sổ `QuyMuonNCC`. App KHÔNG tự quy; ba ngày cuối tháng chỉ nhắc.

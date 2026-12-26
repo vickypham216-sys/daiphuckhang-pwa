@@ -2041,3 +2041,4 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .hm-dau small { display: block; color: var(--chu-phu); }
 .hm-dau > button { flex: none; width: auto; }
 .hm-ds .form-dm, .hang-muon > .form-dm { margin-top: 12px; }
+.qm-dong { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 12px; align-items: end; }

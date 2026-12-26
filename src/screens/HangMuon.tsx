@@ -8,7 +8,7 @@ import { useQuyen } from '../lib/quyen'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN } from '../lib/donHang'
-import { tinhTraMuon, tongHang, type Hang } from '../../functions/src/muonLogic'
+import { cuoiThang, tinhTraMuon, tongHang, type Hang } from '../../functions/src/muonLogic'
 
 interface SP { id: string; Ten: string; DonVi: string }
 interface So { TenNCC: string; Hang?: Hang }
@@ -38,7 +38,8 @@ export default function HangMuon({ sanPham, chonDuoc, ncc, ton }: { sanPham: SP[
   return (
     <section className="the the-rong hang-muon">
       <h2>Đang mượn NCC{con.length > 0 && ` · ${dinhDangSo(con.reduce((s, d) => s + tongHang(d.Hang), 0))}`}</h2>
-      <p className="ghi-chu">Hàng mượn phải trả lại bình đầy, gồm nước và vỏ. Muốn ghi mượn: bấm Nhập hàng rồi tích "Hàng mượn" ở mặt hàng đó.</p>
+      <p className="ghi-chu">Hàng mượn phải trả lại bình đầy đúng loại, gồm nước và vỏ. Cuối tháng không có hàng trả thì quy ra tiền ở Công nợ NCC. Muốn ghi mượn: bấm Nhập hàng rồi tích "Hàng mượn" ở mặt hàng đó.</p>
+      {cuoiThang(ngayVN()) && con.length > 0 && <p className="canh-bao">⚠ Cuối tháng: còn hàng mượn chưa trả. Trả hàng, hoặc quy ra tiền ở Công nợ NCC.</p>}
       {tin && <p className="tin-tot" role="status">{tin}</p>}
       {loiDoc && <p className="loi">{loiDoc}</p>}
       {ds && con.length === 0 && <p className="ghi-chu">Không mượn hàng của nhà cung cấp nào.</p>}

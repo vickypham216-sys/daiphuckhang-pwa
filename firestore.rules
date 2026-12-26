@@ -531,6 +531,11 @@ service cloud.firestore {
       allow read: if coQuyen('ketoan') || coQuyen('trancc');
       allow write: if false;
     }
+    // Quy hàng mượn NCC ra tiền (26/12/2026): chỉ function quyMuonNCC / huyQuyMuon ghi.
+    match /QuyMuonNCC/{id} {
+      allow read: if coQuyen('ketoan') || coQuyen('trancc');
+      allow write: if false;
+    }
     // Tài xế nộp bù tiền thiếu (23/12/2026): chỉ máy chủ ghi (nopBuTaiXe / huyNopBu).
     match /NopBu/{id} {
       allow read: if coQuyen('ketoan') || coQuyen('nhantien') || coQuyen('kiemquy');
