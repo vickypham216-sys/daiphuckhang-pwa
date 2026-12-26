@@ -43,6 +43,7 @@ export const TEN_BO_SUU_TAP: Record<string, string> = {
   NopBu: "Tài xế nộp bù",
   HangMuonNCC: "Hàng mượn NCC",
   PhieuTraMuon: "Trả hàng mượn NCC",
+  QuyMuonNCC: "Quy hàng mượn ra tiền",
   CongNoKhach: "Công nợ khách",
   VaiTro: "Quyền theo vai trò",
   ViTriKhach: "Vị trí khách",

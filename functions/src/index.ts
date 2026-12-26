@@ -18,7 +18,7 @@ import { docTraTien, loiHuyCoTien } from "./traNccLogic";
 import { dungDongNhatKy, soSanh } from "./nhatKyLogic";
 import { tinhQuyen } from "./quyenLogic";
 import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Kho } from "./khoLogic";
-import { apMuon, docDongTra, gonHang, tinhTraMuon, type Hang } from "./muonLogic";
+import { apMuon, docDongQuy, docDongTra, gonHang, tinhQuyMuon, tinhTraMuon, type Hang } from "./muonLogic";
 import { TEN_VO, VO, gopVo, tongVo, voMap } from "./vo";
 import { docYeuCau, tinhTatToan } from "./tatToanVoLogic";
 import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
@@ -1453,6 +1453,53 @@ export const quyVoNCC = onCall(async (req) => {
     kq = k;
   });
   return { id: ref.id, ...kq! };
+});
+
+// ── QUY HÀNG MƯỢN RA TIỀN (26/12/2026, Vicky) — cuối tháng không có bình trả thì
+// trả tiền: sổ mượn giảm, tiền vào công nợ NCC, tồn kho giữ nguyên. Xem muonLogic.ts.
+export const quyMuonNCC = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "trancc");
+  const nccId = req.data?.NCCId, ngay = req.data?.Ngay;
+  if (typeof nccId !== "string" || !nccId) throw new HttpsError("invalid-argument", "Chưa chọn nhà cung cấp.");
+  if (!laNgay(ngay) || ngay > new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)) throw new HttpsError("invalid-argument", "Ngày không hợp lệ (không ghi ngày tương lai).");
+  const dong = docDongQuy(req.data?.Dong);
+  if (typeof dong === "string") throw new HttpsError("invalid-argument", dong);
+  const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
+  const ref = db().collection("QuyMuonNCC").doc();
+  await db().runTransaction(async (tx) => {
+    const [ncc, muon, sp] = await Promise.all([tx.get(db().collection("NhaCungCap").doc(nccId)), docMuon(tx, [nccId]),
+      Promise.all(dong.map((d) => tx.get(db().collection("SanPham").doc(d.SanPhamId))))]);
+    if (!ncc.exists) throw new HttpsError("not-found", "Không tìm thấy nhà cung cấp.");
+    dong.forEach((d, i) => { d.Ten = String(sp[i].data()?.Ten ?? d.Ten); });
+    const kq = tinhQuyMuon(muon[nccId], dong);
+    if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
+    const ten = String(ncc.data()?.Ten ?? "");
+    tx.set(ref, { Ngay: ngay, NCCId: nccId, TenNCC: ten, Dong: dong, Tien: kq.Tien, GhiChu: ghiChu || null, TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp() });
+    ghiMuon(tx, nccId, ten, muon[nccId], kq.Muon);
+  });
+  return { id: ref.id };
+});
+
+/** Huỷ phiếu quy ghi nhầm: số đang mượn tăng lại, nợ tiền NCC bớt đi. */
+export const huyQuyMuon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "trancc");
+  const id = req.data?.Id;
+  if (typeof id !== "string" || !id) throw new HttpsError("invalid-argument", "Thiếu phiếu.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do huỷ.");
+  await db().runTransaction(async (tx) => {
+    const ref = db().collection("QuyMuonNCC").doc(id);
+    const p = (await tx.get(ref)).data();
+    if (!p) throw new HttpsError("not-found", "Không tìm thấy phiếu.");
+    if (p.Huy === true) throw new HttpsError("failed-precondition", "Phiếu này đã huỷ rồi.");
+    const nccId = String(p.NCCId), muon = await docMuon(tx, [nccId]), moi = { ...muon[nccId] };
+    for (const d of p.Dong as { SanPhamId: string; SoLuong: number }[]) moi[d.SanPhamId] = (moi[d.SanPhamId] ?? 0) + d.SoLuong;
+    ghiMuon(tx, nccId, String(p.TenNCC ?? ""), muon[nccId], gonHang(moi));
+    tx.update(ref, { Huy: true, LyDoHuy: lyDo, HuyBoi: nguoi.uid, TenNguoiHuy: nguoi.HoTen, HuyLuc: FieldValue.serverTimestamp() });
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "huy", BoSuuTap: "QuyMuonNCC", MaDoiTuong: id, TenDoiTuong: `${String(p.TenNCC ?? "")} · ${String(p.Ngay ?? "")}`,
+      MoTa: "Huỷ phiếu quy hàng mượn ra tiền", ThayDoi: soSanh({ Dong: p.Dong, SoTien: p.Tien }, {}, true), LyDo: lyDo });
+  });
+  return { ok: true };
 });
 
 // ── TẤT TOÁN VỎ (07/12/2026) — khách nghỉ: thu vỏ về kho, phần mất đền hoặc

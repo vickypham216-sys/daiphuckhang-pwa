@@ -11,7 +11,7 @@ const r = tinhCongNoNCC(ncc, [
   { NCCId: 'b', Ngay: '2026-12-06', TienMat: 100_000, ChuyenKhoan: 0 },
 ], { a: 2_000_000 })
 const a = r.find((x) => x.NCCId === 'a')!, b = r.find((x) => x.NCCId === 'b')!, c = r.find((x) => x.NCCId === 'c')!
-assert.deepEqual(a, { NCCId: 'a', Ten: 'Lavie', DauKy: 2_000_000, TienHang: 1_500_000, TienVo: 0, DaTra: 1_000_000, DaThu: 0, ConNo: 2_500_000, ThieuGia: 0, CuoiNgay: '2026-12-05' })
+assert.deepEqual(a, { NCCId: 'a', Ten: 'Lavie', DauKy: 2_000_000, TienHang: 1_500_000, TienVo: 0, TienMuon: 0, DaTra: 1_000_000, DaThu: 0, ConNo: 2_500_000, ThieuGia: 0, CuoiNgay: '2026-12-05' })
 // Trả dư → âm; phiếu thiếu giá được đếm
 assert.equal(b.ConNo, -100_000); assert.equal(b.ThieuGia, 1)
 assert.equal(c.ConNo, 0)
@@ -28,6 +28,10 @@ assert.equal(q.find((x) => x.NCCId === 'b')!.CuoiNgay, '2026-12-31')
 const t = tinhCongNoNCC(ncc, [], [], {}, [{ NCCId: 'b', Ngay: '2026-12-31', TienVo: -120_000 }], [{ NCCId: 'b', Ngay: '2027-01-02', TienMat: 100_000, ChuyenKhoan: 20_000 }])
 assert.equal(t.find((x) => x.NCCId === 'b')!.ConNo, 0)
 assert.equal(t.find((x) => x.NCCId === 'b')!.DaThu, 120_000)
+
+// Hàng mượn quy ra tiền cộng vào nợ; phiếu huỷ bỏ qua.
+const mu = tinhCongNoNCC(ncc, [], [], {}, [], [], [{ NCCId: 'a', Ngay: '2026-12-31', Tien: 1_600_000 }, { NCCId: 'a', Ngay: '2026-12-31', Tien: 9, Huy: true }]).find((x) => x.NCCId === 'a')!
+assert.deepEqual([mu.TienMuon, mu.ConNo], [1_600_000, 1_600_000])
 
 const H = '2026-12-07'
 assert.equal(kiemTraTraNCC({ Ngay: H, NCCId: '', TienMat: 1, ChuyenKhoan: 0 }, H), 'Chọn nhà cung cấp.')

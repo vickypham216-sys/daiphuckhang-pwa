@@ -3,7 +3,8 @@
 //   MƯỢN (vd Lavie B2B, Ngọc An Phát, Trường Phát): sau này trả lại BÌNH ĐẦY (nước + vỏ).
 // Dòng phiếu nhập có Muon = true: vào kho như hàng mua, nhưng không tính tiền, không trả vỏ,
 // không ghi nợ vỏ. Thay vào đó cộng sổ "đang mượn" HangMuonNCC/{ncc}.Hang = { sản phẩm: số }.
-// Trả: phiếu PhieuTraMuon — kho đầy −, đang mượn −. Hàm thuần, test: muonLogic.test.ts.
+// Trả: phiếu PhieuTraMuon — kho đầy −, đang mượn −. Trả đúng loại đã mượn.
+// Cuối tháng không có hàng trả: QuyMuonNCC — đang mượn −, nợ tiền NCC +, kho GIỮ NGUYÊN (bình thành hàng mua). Hàm thuần, test: muonLogic.test.ts.
 
 export type Hang = Record<string, number>
 export interface DongMuon { SanPhamId: string; Ten: string; SoLuong: number; Muon?: boolean }
@@ -24,7 +25,7 @@ export function apMuon(so: Record<string, Hang>, phieu: { NCCId: string; Dong: D
     h[d.SanPhamId] = (h[d.SanPhamId] ?? 0) + p.dau * d.SoLuong
   }
   for (const [ncc, h] of Object.entries(kq)) for (const [sp, n] of Object.entries(h))
-    if (n < 0 && n < (so[ncc]?.[sp] ?? 0)) return `${ten[sp] ?? sp}: đã trả lại NCC ${-n} rồi, không bớt số mượn được. Huỷ phiếu trả hàng mượn trước.`
+    if (n < 0 && n < (so[ncc]?.[sp] ?? 0)) return `${ten[sp] ?? sp}: đã trả lại NCC (hoặc quy ra tiền) ${-n} rồi, không bớt số mượn được. Huỷ phiếu trả / phiếu quy tiền trước.`
   return Object.fromEntries(Object.entries(kq).map(([k, h]) => [k, gonHang(h)]))
 }
 
@@ -52,4 +53,36 @@ export function tinhTraMuon(muon: Hang, day: Hang, dong: DongTra[]): { Muon: Han
     D[d.SanPhamId] = kho - d.SoLuong
   }
   return { Muon: gonHang(M), Day: D }
+}
+
+export interface DongQuy { SanPhamId: string; Ten: string; SoLuong: number; DonGia: number }
+
+/** Dòng quy ra tiền từ app: số bình + giá mỗi bình (gồm nước và vỏ). Dòng 0 bỏ qua. */
+export function docDongQuy(vao: unknown): DongQuy[] | string {
+  const d = docDongTra(vao)
+  if (typeof d === "string") return d === "Chưa nhập số bình trả." ? "Chưa nhập số bình quy ra tiền." : d.replace("Số trả", "Số quy")
+  const kq: DongQuy[] = []
+  for (const x of d) {
+    const g = (vao as { SanPhamId: string; DonGia?: unknown }[]).find((v) => v.SanPhamId === x.SanPhamId)!.DonGia
+    if (typeof g !== "number" || !Number.isInteger(g) || g <= 0 || g > 10_000_000) return `${x.Ten}: nhập giá mỗi bình.`
+    kq.push({ ...x, DonGia: g })
+  }
+  return kq
+}
+
+/** Quy hàng mượn còn lại ra tiền: bớt sổ mượn, tiền cộng vào nợ NCC. */
+export function tinhQuyMuon(muon: Hang, dong: DongQuy[]): { Muon: Hang; Tien: number } | string {
+  const M = { ...muon }
+  for (const d of dong) {
+    const co = M[d.SanPhamId] ?? 0
+    if (d.SoLuong > co) return `${d.Ten}: chỉ đang mượn ${Math.max(0, co)}, không quy ${d.SoLuong} được.`
+    M[d.SanPhamId] = co - d.SoLuong
+  }
+  return { Muon: gonHang(M), Tien: dong.reduce((s, d) => s + d.SoLuong * d.DonGia, 0) }
+}
+
+/** Ba ngày cuối tháng (yyyy-mm-dd) — lúc nhắc trả hàng hoặc quy ra tiền. */
+export function cuoiThang(ngay: string): boolean {
+  const [y, m, d] = ngay.split("-").map(Number)
+  return d > new Date(Date.UTC(y, m, 0)).getUTCDate() - 3
 }
