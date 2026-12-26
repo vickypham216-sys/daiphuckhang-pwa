@@ -36,4 +36,7 @@ assert.equal(s.dong[0].daySau, 30)
 assert.equal(s.vo.khoSau, 0)
 assert.deepEqual(s.dong[0].canhBao, []) // giá so với p1 (11.000): lệch 9% → không cảnh báo
 
+// Hàng mượn: không đòi giá, không tính vỏ.
+const mu = tomTatNhap([{ ...binh, SoLuong: 50, DonGia: null, VoTra: 0, Muon: true }], ton, 90, gan)
+assert.deepEqual([mu.dong[0].canhBao, mu.vo.canhBao, mu.vo.coVo, mu.vo.noThem], [[], [], 0, 0])
 console.log('kiemTraNhapKho: OK')

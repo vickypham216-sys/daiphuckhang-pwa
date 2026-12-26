@@ -1494,3 +1494,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Form thu nợ văn phòng có ô "Ngày thanh toán" (mặc định hôm nay; không cho ngày sau hôm nay, không lùi quá một năm). Lưu vào `PhieuThu.Ngay` → sổ quỹ, công nợ, báo cáo vỏ theo ngày này; `TaoLuc` = giờ nhập thật. Tài xế thu: vẫn theo ngày chuyến.
 - Phiếu văn phòng đã lưu: "Sửa tiền / ngày" (`suaTienThu` nhận `Ngay`), ghi lịch sử sửa + nhật ký + vào mục soát Kế toán.
 - Ngày trước mốc đầu kỳ sổ quỹ: vẫn trừ nợ nhưng không vào quỹ → form cảnh báo.
+
+## Hàng mượn NCC (26/12/2026, Vicky)
+- MUA (NPP Lavie…): trả vỏ rỗng mỗi lần giao, thiếu / dư vỏ dồn vào `NoVoNCC`, cuối tháng quy ra tiền ở Công nợ NCC (đã có từ trước). MƯỢN (B2B: Lavie B2B, Ngọc An Phát, Trường Phát): sau này trả lại BÌNH ĐẦY (nước + vỏ).
+- Tick "Hàng mượn" từng dòng trên phiếu nhập (`Dong[].Muon`), hoặc "Cả phiếu là hàng mượn". NCC có `HayMuon` thì tự tick. Dòng mượn: kho đầy +, không giá, không trả vỏ, không vào nợ vỏ / công nợ tiền. Sửa phiếu cũ → tick là chuyển từ mua sang mượn.
+- Sổ `HangMuonNCC/{ncc}.Hang = {sp: số}`; trả bằng `PhieuTraMuon` (`traHangMuon`, huỷ `huyTraMuon`, quyền nhaphang); Admin khai số mượn cũ (`datHangMuon`, không đụng tồn). Quy tắc `functions/src/muonLogic.ts`. Chỉ máy chủ ghi.
+- Trả phải đúng mặt hàng đã mượn, đúng NCC, không quá số đang mượn / tồn đầy. Phiếu mượn đã trả bớt thì không huỷ được, phải huỷ phiếu trả trước.
+- Thẻ kho, nhập–xuất–tồn có dòng Mượn NCC / Trả hàng mượn. Cân vỏ: hiện số đang mượn, CHƯA trừ khỏi vỏ công ty.

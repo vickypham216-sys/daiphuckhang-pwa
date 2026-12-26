@@ -63,3 +63,9 @@ const bd5 = bienDongTu([], [], [], [], [], [], [{ Ngay: '2026-12-22', Dong: [{ S
 const x5 = xnt('b', { Day: 6 }, bd5, '2026-12-22', '2026-12-22'); assert.equal(x5.banKho, 4); assert.equal(x5.dauDay, 10)
 const v5 = xnt(VO, { VoRong: 8 }, bd5, '2026-12-22', '2026-12-22'); assert.equal(v5.voBanKho, 3); assert.equal(v5.dauRong, 5)
 console.log('kiemTraBaoCaoKho (bán tại kho): OK')
+// Hàng mượn (26/12/2026): mượn 30, trả 10 (phiếu huỷ bỏ qua) — không lẫn vào hàng mua, không đụng vỏ.
+const bd6 = bienDongTu([{ Ngay: '2026-12-26', Dong: [{ SanPhamId: 'b', SoLuong: 30, Muon: true }, { SanPhamId: 'c', SoLuong: 5, VoTra: 5 }] }], [], [], [], [], [], [],
+  [{ Ngay: '2026-12-26', Dong: [{ SanPhamId: 'b', SoLuong: 10 }] }, { Ngay: '2026-12-26', Dong: [{ SanPhamId: 'b', SoLuong: 7 }], Huy: true }])
+const x6 = xnt('b', { Day: 25 }, bd6, '2026-12-26', '2026-12-26'); assert.deepEqual([x6.nhap, x6.muon, x6.traMuon, x6.dauDay], [0, 30, 10, 5])
+assert.equal(xnt(VO, { VoRong: 0 }, bd6, '2026-12-26', '2026-12-26').voTraNCC, 5)
+console.log('kiemTraBaoCaoKho (hàng mượn): OK')

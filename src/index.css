@@ -2028,3 +2028,16 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .bo-coc label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-weight: 400; border-bottom: 1px solid var(--vien-nhat); }
 .bo-coc label input { width: 20px; height: 20px; min-height: 0; margin: 0; }
 .bo-coc label small { display: block; color: var(--chu-phu); }
+
+/* Hàng mượn NCC (26/12/2026) */
+.nk-muon { display: flex; align-items: center; gap: 6px; min-height: 32px; font-weight: 400; font-size: .85rem; color: var(--chu-phu); }
+.nk-muon input { width: 18px; height: 18px; flex: none; }
+.nhan-muon { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 6px; font-size: .78rem; font-weight: 600; background: rgba(217, 119, 6, .16); }
+.hm-ds { list-style: none; margin: 8px 0; padding: 0; }
+.hm-ds > li { padding: 10px 0; border-top: 1px solid var(--vien-nhat); }
+.hm-ds > li.da-huy { opacity: .65; }
+.hm-dau { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hm-dau > span { min-width: 0; overflow-wrap: anywhere; }
+.hm-dau small { display: block; color: var(--chu-phu); }
+.hm-dau > button { flex: none; width: auto; }
+.hm-ds .form-dm, .hang-muon > .form-dm { margin-top: 12px; }

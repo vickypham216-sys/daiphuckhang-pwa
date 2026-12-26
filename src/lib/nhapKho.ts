@@ -4,7 +4,7 @@
 
 export interface DongNhapTT {
   SanPhamId: string; Ten: string; DonVi: string; CoVo: boolean
-  SoLuong: number; DonGia: number | null; VoTra: number
+  SoLuong: number; DonGia: number | null; VoTra: number; Muon?: boolean
 }
 export interface PhieuGan { id: string; Ngay: string; Dong: { SanPhamId: string; SoLuong: number; DonGia: number | null }[] }
 
@@ -44,7 +44,7 @@ function lichSu(gan: PhieuGan[], boId?: string) {
 }
 
 const tongTra = (dong: DongNhapTT[]) => dong.reduce((s, d) => s + d.VoTra, 0)
-const tongCoVo = (dong: DongNhapTT[]) => dong.reduce((s, d) => s + (d.CoVo ? d.SoLuong : 0), 0)
+const tongCoVo = (dong: DongNhapTT[]) => dong.reduce((s, d) => s + (d.CoVo && !d.Muon ? d.SoLuong : 0), 0)
 
 /** `tonDay` = hàng đầy theo sản phẩm; `voKho` = vỏ rỗng chung trong kho. */
 export function tomTatNhap(
@@ -63,7 +63,8 @@ export function tomTatNhap(
     const h = ls[d.SanPhamId]
     if (h && h.maxSL > 0 && d.SoLuong >= 3 * h.maxSL)
       canhBao.push(`Số nhập gấp ${Math.floor(d.SoLuong / h.maxSL)} lần lần nhập lớn nhất 30 ngày qua (${so(h.maxSL)}) — gõ dư số 0?`)
-    if (d.DonGia == null) canhBao.push('Chưa có giá nhập.')
+    if (d.Muon) { /* hàng mượn: không có giá */ }
+    else if (d.DonGia == null) canhBao.push('Chưa có giá nhập.')
     else if (h?.gia && Math.abs(d.DonGia - h.gia) > 0.2 * h.gia)
       canhBao.push(`Giá khác lần nhập trước (${so(h.gia)}đ) hơn 20%.`)
     return { d, thanhTien: d.SoLuong * (d.DonGia ?? 0), daySau, canhBao }

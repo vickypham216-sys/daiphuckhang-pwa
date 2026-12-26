@@ -49,4 +49,7 @@ assert.deepEqual(gon(d).map((x) => [x[0], x[1], x[3]]), [['Dỡ hàng từ xe v�
 assert.match(d.dong[2].canh!, /98.*92/)
 // Lọc theo thời gian: số đầu kỳ = số ngay trước dòng cũ nhất còn hiện.
 assert.deepEqual([lap(333, 15, { xuat: [{ id: 'c', luc: 2, Dong: [s(18)], ...xe }], huy: [{ luc: 1, Dong: [s(1)] }] }, 2)].map((x) => [x.dong.length, x.dauKho, x.dauXe]), [[1, 351, -3]])
+// Hàng mượn: mượn vào, trả ra, huỷ phiếu trả.
+const mu = lap(30, 0, { nhap: [{ id: 'n', luc: 1, Dong: [{ ...s(30), Muon: true }] }], traMuon: [{ luc: 2, lucHuy: 3, Dong: [s(10)] }] })
+assert.deepEqual(gon(mu).map((x) => [x[0], x[1]]), [['Huỷ phiếu trả hàng mượn', 10], ['Trả hàng mượn NCC', -10], ['Mượn hàng NCC', 30]]); assert.equal(mu.dauKho, 0)
 console.log('kiemTraTheKho: OK')

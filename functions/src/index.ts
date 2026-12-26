@@ -18,6 +18,7 @@ import { docTraTien, loiHuyCoTien } from "./traNccLogic";
 import { dungDongNhatKy, soSanh } from "./nhatKyLogic";
 import { tinhQuyen } from "./quyenLogic";
 import { docDongNhap, maNoVo, tinhNhap, tinhSuaNhap, tongTienNhap, type DongNhap, type Kho } from "./khoLogic";
+import { apMuon, docDongTra, gonHang, tinhTraMuon, type Hang } from "./muonLogic";
 import { TEN_VO, VO, gopVo, tongVo, voMap } from "./vo";
 import { docYeuCau, tinhTatToan } from "./tatToanVoLogic";
 import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
@@ -210,6 +211,22 @@ function ghiNoVoNcc(tx: Transaction, nccId: string, tenNcc: string, k: SoNoVoNcc
   for (const r of k.cu) tx.delete(r);
 }
 
+// Sổ hàng đang mượn NCC (muonLogic.ts). Ghi đè cả tài liệu để khoá về 0 mất hẳn.
+async function docMuon(tx: Transaction, nccIds: string[]): Promise<Record<string, Hang>> {
+  const ids = [...new Set(nccIds)];
+  const s = await Promise.all(ids.map((id) => tx.get(db().collection("HangMuonNCC").doc(id))));
+  return Object.fromEntries(ids.map((id, i) => [id, (s[i].data()?.Hang ?? {}) as Hang]));
+}
+function ghiMuon(tx: Transaction, nccId: string, tenNcc: string, cu: Hang, moi: Hang) {
+  if (JSON.stringify(gonHang(cu)) === JSON.stringify(moi)) return;
+  tx.set(db().collection("HangMuonNCC").doc(nccId), { NCCId: nccId, TenNCC: tenNcc, Hang: moi, CapNhat: FieldValue.serverTimestamp() });
+}
+/** Phiếu toàn hàng mượn thì không có tiền trả NCC. */
+const chanTienMuon = (dong: DongNhap[], tra: { TraTienMat: number; TraChuyenKhoan: number }) => {
+  if (dong.every((d) => d.Muon) && tra.TraTienMat + tra.TraChuyenKhoan > 0)
+    throw new HttpsError("failed-precondition", "Phiếu chỉ có hàng mượn — không ghi tiền trả NCC. Đưa số đã trả về 0.");
+};
+
 /**
  * Nhập hàng từ nhà cung cấp. Một transaction: đọc tồn + nợ vỏ, kiểm tra đủ
  * vỏ rỗng để trả NCC, ghi phiếu + tồn mới + nợ vỏ mới. Hai thủ kho nhập cùng
@@ -227,6 +244,7 @@ export const nhapHang = onCall(async (req) => {
   // Tiền trả NCC ngay lúc nhập (07/12/2026): chỉ Admin; Thủ kho = ghi nợ hết.
   const tra = docTraTien(req.data, nguoi.coQuyen("trancc"));
   if (typeof tra === "string") throw new HttpsError("invalid-argument", tra);
+  chanTienMuon(dong, tra);
 
   const refPhieu = db().collection("PhieuNhap").doc();
   await db().runTransaction(async (tx) => {
@@ -248,6 +266,9 @@ export const nhapHang = onCall(async (req) => {
     const kho: Kho = { Day: Object.fromEntries(dong.map((d, i) => [d.SanPhamId, snapTon[i].data()?.Day ?? 0])), Vo: vo.tong, NoVo: { [nccId]: no[nccId].tong } };
     const kq = tinhNhap(dong, nccId, kho);
     if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
+    const muon = await docMuon(tx, [nccId]);
+    const muonMoi = apMuon(muon, [{ NCCId: nccId, Dong: dong, dau: 1 }]);
+    if (typeof muonMoi === "string") throw new HttpsError("failed-precondition", muonMoi);
 
     const tenNcc = String(ncc.data()?.Ten ?? "");
     tx.set(refPhieu, {
@@ -257,6 +278,7 @@ export const nhapHang = onCall(async (req) => {
     dong.forEach((d, i) => tx.set(refTon[i], { SanPhamId: d.SanPhamId, Ten: d.Ten, CoVo: d.CoVo, Day: kq.Day[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() }, { merge: true }));
     ghiVoKho(tx, vo, kq.Vo);
     ghiNoVoNcc(tx, nccId, tenNcc, no[nccId], kq.NoVo[nccId] ?? no[nccId].tong);
+    ghiMuon(tx, nccId, tenNcc, muon[nccId], muonMoi[nccId]);
   });
   return { id: refPhieu.id };
 });
@@ -331,14 +353,21 @@ export const suaPhieuNhap = onCall(async (req) => {
       Day: Object.fromEntries(spIds.map((id, i) => [id, snapTon[i].data()?.Day ?? 0])),
       Vo: vo.tong, NoVo: Object.fromEntries(nccIds.map((id) => [id, no[id].tong])),
     };
+    if (moi) chanTienMuon(moi.Dong, tra);
     const kq = tinhSuaNhap({ NCCId: cu.NCCId, Dong: dongCu }, moi && { NCCId: moi.NCCId, Dong: moi.Dong }, kho);
     if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
+    const muon = await docMuon(tx, nccIds);
+    const muonMoi = apMuon(muon, [{ NCCId: cu.NCCId, Dong: dongCu, dau: -1 }, ...(moi ? [{ NCCId: moi.NCCId, Dong: moi.Dong, dau: 1 as const }] : [])]);
+    if (typeof muonMoi === "string") throw new HttpsError("failed-precondition", muonMoi);
 
     for (const [id, n] of Object.entries(kq.Day))
       tx.set(db().collection("TonKho").doc(id), { Day: n, CapNhat: FieldValue.serverTimestamp() }, { merge: true });
     ghiVoKho(tx, vo, kq.Vo);
-    for (const id of nccIds)
-      ghiNoVoNcc(tx, id, id === moi?.NCCId ? tenNcc : String(cu.TenNCC ?? ""), no[id], kq.NoVo[id] ?? no[id].tong);
+    for (const id of nccIds) {
+      const ten = id === moi?.NCCId ? tenNcc : String(cu.TenNCC ?? "");
+      ghiNoVoNcc(tx, id, ten, no[id], kq.NoVo[id] ?? no[id].tong);
+      ghiMuon(tx, id, ten, muon[id], muonMoi[id]);
+    }
     tx.set(db().collection("PhieuNhapSua").doc(), {
       PhieuId: phieuId, Loai: huy ? "Huy" : "Sua", Truoc: cu,
       Sau: moi ? { NCCId: moi.NCCId, TenNCC: tenNcc, Ngay: moi.Ngay, Dong: moi.Dong, TongTien: tongTienNhap(moi.Dong), ...tra, GhiChu: moi.GhiChu || null } : null,
@@ -548,6 +577,81 @@ export const datNoVoNCC = onCall(async (req) => {
       ThayDoi: soSanh({ SoVo: no.tong }, { SoVo: so }), LyDo: lyDo });
   });
   return { truoc, sau: so };
+});
+
+// ── TRẢ HÀNG MƯỢN NCC (26/12/2026) — trả bình đầy (nước + vỏ). Xem muonLogic.ts.
+export const traHangMuon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "nhaphang");
+  const nccId = req.data?.NCCId, ngay = req.data?.Ngay;
+  if (typeof nccId !== "string" || !nccId) throw new HttpsError("invalid-argument", "Chưa chọn nhà cung cấp.");
+  if (!laNgay(ngay) || ngay > new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)) throw new HttpsError("invalid-argument", "Ngày trả không hợp lệ.");
+  const dong = docDongTra(req.data?.Dong);
+  if (typeof dong === "string") throw new HttpsError("invalid-argument", dong);
+  const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
+  const ref = db().collection("PhieuTraMuon").doc();
+  await db().runTransaction(async (tx) => {
+    const refTon = dong.map((d) => db().collection("TonKho").doc(d.SanPhamId));
+    const [ncc, muon, sp, ton] = await Promise.all([tx.get(db().collection("NhaCungCap").doc(nccId)), docMuon(tx, [nccId]),
+      Promise.all(dong.map((d) => tx.get(db().collection("SanPham").doc(d.SanPhamId)))), Promise.all(refTon.map((r) => tx.get(r)))]);
+    if (!ncc.exists) throw new HttpsError("not-found", "Không tìm thấy nhà cung cấp.");
+    dong.forEach((d, i) => { d.Ten = String(sp[i].data()?.Ten ?? d.Ten); });
+    const kq = tinhTraMuon(muon[nccId], Object.fromEntries(dong.map((d, i) => [d.SanPhamId, Number(ton[i].data()?.Day ?? 0)])), dong);
+    if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
+    const ten = String(ncc.data()?.Ten ?? "");
+    tx.set(ref, { Ngay: ngay, NCCId: nccId, TenNCC: ten, Dong: dong, GhiChu: ghiChu || null, TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp() });
+    dong.forEach((d, i) => tx.set(refTon[i], { SanPhamId: d.SanPhamId, Day: kq.Day[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() }, { merge: true }));
+    ghiMuon(tx, nccId, ten, muon[nccId], kq.Muon);
+  });
+  return { id: ref.id };
+});
+
+/** Huỷ phiếu trả ghi nhầm: bình về lại kho, số đang mượn tăng lại. Phiếu giữ để còn vết. */
+export const huyTraMuon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "nhaphang");
+  const id = req.data?.Id;
+  if (typeof id !== "string" || !id) throw new HttpsError("invalid-argument", "Thiếu phiếu.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do huỷ.");
+  await db().runTransaction(async (tx) => {
+    const ref = db().collection("PhieuTraMuon").doc(id);
+    const p = (await tx.get(ref)).data();
+    if (!p) throw new HttpsError("not-found", "Không tìm thấy phiếu.");
+    if (p.Huy === true) throw new HttpsError("failed-precondition", "Phiếu này đã huỷ rồi.");
+    if (nguoi.VaiTro !== "Admin" && Date.now() - (p.TaoLuc?.toMillis?.() ?? 0) > THU_KHO_SUA_TRONG_MS) throw new HttpsError("permission-denied", "Phiếu đã quá 7 ngày — nhờ Admin huỷ.");
+    const nccId = String(p.NCCId), dong = p.Dong as { SanPhamId: string; SoLuong: number }[];
+    const muon = await docMuon(tx, [nccId]);
+    const moi = { ...muon[nccId] };
+    for (const d of dong) {
+      moi[d.SanPhamId] = (moi[d.SanPhamId] ?? 0) + d.SoLuong;
+      tx.set(db().collection("TonKho").doc(d.SanPhamId), { Day: FieldValue.increment(d.SoLuong), CapNhat: FieldValue.serverTimestamp() }, { merge: true });
+    }
+    ghiMuon(tx, nccId, String(p.TenNCC ?? ""), muon[nccId], gonHang(moi));
+    tx.update(ref, { Huy: true, LyDoHuy: lyDo, HuyBoi: nguoi.uid, TenNguoiHuy: nguoi.HoTen, HuyLuc: FieldValue.serverTimestamp() });
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "huy", BoSuuTap: "PhieuTraMuon", MaDoiTuong: id, TenDoiTuong: `${String(p.TenNCC ?? "")} · ${String(p.Ngay ?? "")}`,
+      MoTa: "Huỷ phiếu trả hàng mượn", ThayDoi: soSanh({ Dong: p.Dong }, {}, true), LyDo: lyDo });
+  });
+  return { ok: true };
+});
+
+/** Khai số đang mượn THẬT (trước khi có tính năng, hoặc theo biên bản đối chiếu). Không đụng tồn kho, tiền, vỏ. */
+export const datHangMuon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "nhaphang");
+  if (nguoi.VaiTro !== "Admin") throw new HttpsError("permission-denied", "Chỉ Admin khai số đang mượn.");
+  const { NCCId: nccId, SanPhamId: spId, SoLuong: so } = (req.data ?? {}) as Record<string, unknown>;
+  if (typeof nccId !== "string" || !nccId || typeof spId !== "string" || !spId) throw new HttpsError("invalid-argument", "Chọn nhà cung cấp và mặt hàng.");
+  if (typeof so !== "number" || !Number.isInteger(so) || so < 0 || so > 100_000) throw new HttpsError("invalid-argument", "Số đang mượn phải là số nguyên không âm.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do.");
+  await db().runTransaction(async (tx) => {
+    const [ncc, sp, muon] = await Promise.all([tx.get(db().collection("NhaCungCap").doc(nccId)), tx.get(db().collection("SanPham").doc(spId)), docMuon(tx, [nccId])]);
+    if (!ncc.exists || !sp.exists) throw new HttpsError("not-found", "Không tìm thấy nhà cung cấp hoặc mặt hàng.");
+    const ten = String(ncc.data()?.Ten ?? ""), cu = muon[nccId][spId] ?? 0;
+    if (cu === so) throw new HttpsError("failed-precondition", `Đang là ${so} sẵn rồi.`);
+    ghiMuon(tx, nccId, ten, muon[nccId], gonHang({ ...muon[nccId], [spId]: so }));
+    ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "HangMuonNCC", MaDoiTuong: nccId, TenDoiTuong: `${ten} · ${String(sp.data()?.Ten ?? "")}`,
+      MoTa: "Khai số hàng đang mượn NCC", ThayDoi: soSanh({ SoLuong: cu }, { SoLuong: so }), LyDo: lyDo });
+  });
+  return { ok: true };
 });
 
 // ── XUẤT HUỶ / VỠ (Admin, 07/12/2026) ──────────────────────────────────

@@ -9,7 +9,7 @@ import { useQuyen } from '../lib/quyen'
 import { dinhDangSo } from '../lib/so'
 import { ngayVN } from '../lib/donHang'
 import { taiXlsx } from '../lib/xuatExcel'
-import { lapTheKho, type NguonThe, type PDieuChinh, type PDoiSoat, type PGiao, type PGiaoSua, type PHuy, type PNhap, type PNhapSua, type PXuat } from '../lib/theKho'
+import { lapTheKho, type NguonThe, type PDieuChinh, type PDoiSoat, type PGiao, type PGiaoSua, type PHuy, type PNhap, type PNhapSua, type PTraMuon, type PXuat } from '../lib/theKho'
 import type { BangTon } from '../../functions/src/tonTheo'
 
 const so = (n: number) => (n < 0 ? '−' : '') + dinhDangSo(Math.abs(n))
@@ -36,7 +36,9 @@ export default function TheKho({ sp, ten, dvt, kho, xe, bang, dong }: { sp: stri
   const doiSoat = useNghe<PDoiSoat & L>(...tuLuc<PDoiSoat>('DoiSoatChuyen', 'Luc'))
   const dieuChinh = useNghe<PDieuChinh & L>(...tuLuc<PDieuChinh>('DieuChinhTon', 'Luc'))
   const huy = useNghe<PHuy & L>(...tuLuc<PHuy>('PhieuHuy'))
-  const cac = [nhap, nhapSua, xuat, xuatHuy, giao, giaoSua, doiSoat, dieuChinh, huy]
+  const traMuon = useNghe<PTraMuon & L & { Huy?: boolean; HuyLuc?: unknown }>(...tuLuc<PTraMuon>('PhieuTraMuon'))
+  const traMuonHuy = useNghe<PTraMuon & L & { HuyLuc?: unknown }>(...tuLuc<PTraMuon>('PhieuTraMuon', 'HuyLuc'))
+  const cac = [traMuon, traMuonHuy, nhap, nhapSua, xuat, xuatHuy, giao, giaoSua, doiSoat, dieuChinh, huy]
   const loi = cac.find((c) => c.loi)?.loi
   const xong = cac.every((c) => c.ds)
 
@@ -51,6 +53,7 @@ export default function TheKho({ sp, ten, dvt, kho, xe, bang, dong }: { sp: stri
       doiSoat: doiSoat.ds!.map((p) => ({ ...p, luc: ms(p.Luc) })),
       dieuChinh: dieuChinh.ds!.map((p) => ({ ...p, luc: ms(p.Luc) })),
       huy: huy.ds!.map((p) => ({ ...p, luc: ms(p.TaoLuc) })),
+      traMuon: [...traMuon.ds!.filter((p) => !p.Huy), ...traMuonHuy.ds!].map((p) => ({ ...p, luc: ms(p.TaoLuc), ...('HuyLuc' in p ? { lucHuy: ms(p.HuyLuc) } : {}) })),
     }
     return lapTheKho(sp, bang, { kho, xe }, n, tu.toMillis())
   }, [xong, ...cac.map((c) => c.ds), sp, bang, kho, xe, xemSua, tu]) // eslint-disable-line react-hooks/exhaustive-deps
