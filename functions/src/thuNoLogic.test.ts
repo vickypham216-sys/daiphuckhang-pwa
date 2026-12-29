@@ -26,6 +26,12 @@ const no2: CongNo = { NoTien: 0, NoVo: { a: 3, b: 4 }, CocVo: {}, TienCoc: 0 }
 assert.equal(kiemTraPhieuThu(p({ TraVo: { VO: 6 } }), no2, {}), null)
 assert.match(kiemTraPhieuThu(p({ TraVo: { VO: 8 } }), no2, {})!, /chỉ đang nợ 7 vỏ/)
 assert.deepEqual(apPhieuThu(no2, p({ TraVo: { VO: 6 } })).NoVo, { VO: 1 })
+// Sổ cọc âm (28/12/2026: khách nợ 79 vỏ, cọc −28): vẫn thu tiền / thu vỏ được, chỉ chặn hoàn cọc.
+const am: CongNo = { NoTien: 4876000, NoVo: { VO: 79 }, CocVo: { VO: -28 }, TienCoc: -1400000 }
+assert.equal(kiemTraPhieuThu(p({ ChuyenKhoan: 4876000 }), am, {}), null)
+assert.equal(kiemTraPhieuThu(p({ TraVo: { VO: 79 } }), am, {}), null)
+assert.match(kiemTraPhieuThu(p({ HoanCocVo: { VO: 1 } }), am, {})!, /0 vỏ đang cọc/)
+assert.deepEqual(apPhieuThu(am, p({ ChuyenKhoan: 4876000 })), { NoTien: 0, NoVo: { VO: 79 }, CocVo: { VO: -28 }, TienCoc: -1400000 })
 // Phân bổ vào hoá đơn (người thu chọn).
 assert.deepEqual(docPhanBo(null, 100), [])
 assert.deepEqual(docPhanBo([{ HoaDonId: "h1", Ma: "HD1", SoTien: 60 }, { HoaDonId: "", Ma: "Nợ đầu kỳ", SoTien: 40 }, { HoaDonId: "h3", SoTien: 0 }], 100),

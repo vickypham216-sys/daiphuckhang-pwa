@@ -40,7 +40,9 @@ export function kiemTraPhieuThu(p: PhieuThuSo, no: CongNo | null, giaCoc: TheoSp
   if (p.TienMat + p.ChuyenKhoan > Math.max(0, n.NoTien)) return `Khách chỉ đang nợ ${Math.max(0, n.NoTien).toLocaleString('vi-VN')}đ.`
   const dangNo = Math.max(0, tongVo(n.NoVo))
   if (tong(p.TraVo) > dangNo) return `Khách chỉ đang nợ ${dangNo} vỏ.`
-  if (tong(p.HoanCocVo) > tongVo(n.CocVo)) return `Khách chỉ có ${tongVo(n.CocVo)} vỏ đang cọc.`
+  // Sổ cọc có thể ÂM (đã hoàn cọc nhiều hơn số từng cọc) — không được chặn phiếu chỉ thu tiền.
+  const dangCoc = Math.max(0, tongVo(n.CocVo))
+  if (tong(p.HoanCocVo) > dangCoc) return `Khách chỉ có ${dangCoc} vỏ đang cọc.`
   // Hoàn cọc = số vỏ × giá cọc hiện hành, không vượt tổng tiền cọc đang giữ.
   const hoan = tienHoanCoc(p.HoanCocVo, giaCoc, n.TienCoc)
   if (p.TienHoanCoc !== hoan) return `Tiền hoàn cọc phải là ${hoan.toLocaleString('vi-VN')}đ.`

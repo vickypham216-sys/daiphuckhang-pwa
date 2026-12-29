@@ -1502,3 +1502,5 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Trả phải đúng mặt hàng đã mượn, đúng NCC, không quá số đang mượn / tồn đầy. Phiếu mượn đã trả bớt thì không huỷ được, phải huỷ phiếu trả trước.
 - Thẻ kho, nhập–xuất–tồn có dòng Mượn NCC / Trả hàng mượn. Cân vỏ: hiện số đang mượn, CHƯA trừ khỏi vỏ công ty.
 - Mượn loại nào trả loại đó (Vicky chốt 26/12/2026). Cuối tháng không có hàng trả → quy ra tiền: Công nợ NCC → bấm NCC → "Quy hàng mượn ra tiền" (`quyMuonNCC`, huỷ `huyQuyMuon`, quyền trancc). Số bình × giá nhập tay (gồm nước + vỏ) cộng vào nợ NCC, sổ mượn giảm, tồn kho giữ nguyên. Sổ `QuyMuonNCC`. App KHÔNG tự quy; ba ngày cuối tháng chỉ nhắc.
+
+- 28/12/2026: sổ cọc vỏ của khách âm (đã hoàn cọc nhiều hơn số từng cọc) từng chặn nhầm mọi phiếu thu nợ ("Khách chỉ có -28 vỏ đang cọc"). `kiemTraPhieuThu` nay coi số âm như 0: thu tiền / thu vỏ bình thường, chỉ chặn hoàn cọc.
