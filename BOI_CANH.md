@@ -1504,3 +1504,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Mượn loại nào trả loại đó (Vicky chốt 26/12/2026). Cuối tháng không có hàng trả → quy ra tiền: Công nợ NCC → bấm NCC → "Quy hàng mượn ra tiền" (`quyMuonNCC`, huỷ `huyQuyMuon`, quyền trancc). Số bình × giá nhập tay (gồm nước + vỏ) cộng vào nợ NCC, sổ mượn giảm, tồn kho giữ nguyên. Sổ `QuyMuonNCC`. App KHÔNG tự quy; ba ngày cuối tháng chỉ nhắc.
 
 - 28/12/2026: sổ cọc vỏ của khách âm (đã hoàn cọc nhiều hơn số từng cọc) từng chặn nhầm mọi phiếu thu nợ ("Khách chỉ có -28 vỏ đang cọc"). `kiemTraPhieuThu` nay coi số âm như 0: thu tiền / thu vỏ bình thường, chỉ chặn hoàn cọc.
+
+## Link cài app (29/12/2026, Vicky)
+- <https://daiphuckhang.web.app/cai-dat> (`src/CaiDat.tsx`, chọn ở `main.tsx`, xem được khi chưa đăng nhập). Tự nhận iPhone / Android / đang mở trong Zalo (`src/lib/caiDat.ts`). Android: nút "Cài app ngay". iPhone: Apple không cho nút cài từ web, chỉ có Safari → Chia sẻ → Thêm vào MH chính.
+- Mã QR `public/qr-cai-dat.svg` trỏ đúng link trên; đổi tên miền thì phải tạo lại.
+- Lối vào: màn đăng nhập, menu tài khoản. Bản build hỗ trợ từ Safari 15 (iPhone 6s / 7).

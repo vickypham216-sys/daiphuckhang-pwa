@@ -22,6 +22,7 @@ import HangHoa from './screens/HangHoa'
 import MenuNgang, { BangMenu, UU_TIEN_TAB, MOI_MUC, duongMuc, locMenu, moTabMoi, mucTuDuong, type MucMenu } from './components/MenuNgang'
 import { KHACH_HANG, NHA_CUNG_CAP, SAN_PHAM, XE } from './screens/cauHinhDanhMuc'
 import { TEN_VAI_TRO } from './types'
+import { dangLaApp } from './lib/caiDat'
 
 function ManDangNhap() {
   const [tenDN, setTenDN] = useState('')
@@ -100,6 +101,7 @@ function ManDangNhap() {
             <button type="submit" className="dn-nut" disabled={dangGui}>{dangGui ? 'Đang vào…' : 'Vào hệ thống'}</button>
             <button type="button" className="dn-quen" onClick={quenMatKhau}>Quên mật khẩu?</button>
           </form>
+          {!dangLaApp() && <a className="dn-cai" href="/cai-dat">📲 Cài app vào điện thoại</a>}
           <p className="dn-chan">Lần đầu cần có mạng. Sau đó app nhớ phiên đăng nhập và dùng được cả khi mất sóng.</p>
         </div>
       </div>
@@ -237,6 +239,7 @@ export default function App() {
                   <p className="tk-dau"><b>{phien.hoSo.HoTen}</b><small>{TEN_VAI_TRO[vaiTro] ?? vaiTro} · {coMang ? 'Có mạng' : 'Mất mạng'}</small></p>
                   <button role="menuitem" onClick={() => setChuTo(!chuTo)} aria-pressed={chuTo}>{chuTo ? '✓ Chữ to (đang bật)' : 'Chữ to'}</button>
                   <button role="menuitem" onClick={() => { setMoTk(false); window.print() }}>In trang này</button>
+                  <button role="menuitem" onClick={() => location.assign('/cai-dat')}>Cài app / gửi link cài</button>
                   <button role="menuitem" onClick={() => dangXuat()}>Đăng xuất</button>
                 </div>
               )}
