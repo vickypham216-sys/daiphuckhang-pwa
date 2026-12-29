@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // iPhone cũ dừng ở iOS 15 (6s, 7…): mặc định của Vite chỉ hỗ trợ từ Safari 16.4.
+  build: { target: ['es2020', 'chrome87', 'safari15'] },
   plugins: [
     react(),
     VitePWA({
@@ -17,7 +19,9 @@ export default defineConfig({
         theme_color: '#1e40af',
         background_color: '#f5f7fc',
         display: 'standalone',
+        id: '/',
         start_url: '/',
+        scope: '/',
         lang: 'vi',
         // Icon sinh từ logo tạm bằng scripts/taoIcon.mjs. Maskable phải là
         // file riêng (Android cắt theo hình của hãng).

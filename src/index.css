@@ -2042,3 +2042,22 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .hm-dau > button { flex: none; width: auto; }
 .hm-ds .form-dm, .hang-muon > .form-dm { margin-top: 12px; }
 .qm-dong { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 12px; align-items: end; }
+
+/* Trang cài app /cai-dat (29/12/2026) */
+.dn-cai { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 12px; font-weight: 600; color: inherit; text-decoration: underline; }
+.cd-khung { display: block; max-width: 480px; }
+.cd-the { margin-top: 16px; }
+.cd-the p { margin: 8px 0; }
+.cd-nut { display: flex; align-items: center; justify-content: center; text-decoration: none; width: 100%; margin: 12px 0; }
+.cd-chan { margin: 12px 0; padding: 12px; border-radius: 12px; background: rgba(217, 119, 6, .14); }
+.cd-chan ol { margin: 8px 0; padding-left: 20px; }
+.cd-chan small { display: block; }
+.cd-chon { margin: 16px 0 8px; }
+.cd-buoc { margin: 0; padding-left: 22px; }
+.cd-buoc li { padding: 6px 0; line-height: 1.5; }
+.cd-icon { vertical-align: -5px; color: var(--chinh); }
+.cd-gui { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--vien-nhat); }
+.cd-link { display: block; margin: 6px 0; font-size: 1.05rem; font-weight: 600; color: var(--chinh); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.cd-qr { display: block; margin: 12px auto 4px; }
+.cd-qr + small { display: block; text-align: center; }
+.cd-ve { display: block; text-align: center; margin-top: 12px; }
