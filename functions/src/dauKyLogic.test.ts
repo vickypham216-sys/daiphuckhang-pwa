@@ -38,4 +38,5 @@ assert.deepEqual(timKhach({ Ten: "Khác", SoDienThoai: "0912345678" }, ds), { id
 assert.deepEqual(timKhach({ Ten: " cty c ", SoDienThoai: null }, ds), { id: "4" })
 assert.deepEqual(timKhach({ Ten: "Quán B", SoDienThoai: null }, ds), { nhieu: true })
 assert.equal(timKhach({ Ten: "Mới", SoDienThoai: null }, ds), null)
+assert.deepEqual(timKhach({ Ten: "Duy", SoDienThoai: null }, [{ id: "1", Ten: "DUY" }, { id: "2", Ten: "Duy", GopVao: "1" }]), { id: "1" })
 console.log("dauKyLogic: OK")

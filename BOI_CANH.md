@@ -1514,3 +1514,9 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Tình huống: xe đã đi, hàng đã chất, nhưng đơn lên hệ thống thiếu. Máy chủ `themDonChuyenDangChay` (quyền dieuphoi): đơn chờ gán, cùng ngày với chuyến, chuyến DaXuatKho / DangGiao.
 - `LayKho` true (mặc định): trừ TonKho (được âm + cảnh báo), cộng TrenXe + PhieuXuat. false: hàng dư đã ghi trên xe → chỉ gán, chặn nếu sổ không đủ dư (còn trên xe − đơn chưa giao). Quy tắc `themVaoXuat`, `thieuHangDu` (xuatLogic.ts).
 - Lối vào: Điều phối (chọn đơn chờ → "+ Thêm N đơn vào chuyến đang giao"); form Đặt hàng, ô Xe giao có dòng "ĐANG GIAO" (`g:<id>`, luôn lấy kho). Chuyến đã xong giao: không thêm được, tạo chuyến mới.
+
+## Gộp khách trùng (30/12/2026, Vicky: KH000021 ĐỨC DUY và KH000060 ĐỨC HUY QUẢNG BIÊN là một)
+- Danh sách khách hàng → mở khách → "Gộp khách trùng" (chỉ Admin) → tìm khách kia → chọn khách GIỮ → xem trước → gộp. Máy chủ `gopKhach`, quy tắc `functions/src/gopKhachLogic.ts`, giao diện `components/GopKhach.tsx`.
+- Một transaction: đổi KhachHangId + TenKhach trên mọi bộ trong `NOI_CO_KHACH` (giữ dấu ở `KhachCu`), cộng CongNoKhach (cả đầu kỳ), chép vị trí / ảnh nhà / ô trống; khách bỏ → Inactive + `GopVao`, sổ nợ về 0. Bộ sưu tập mới có KhachHangId phải thêm vào `NOI_CO_KHACH`.
+- Chặn khi khách bỏ còn đơn DaGan trên chuyến DaXuatKho / DangGiao, hoặc hai bên khác nhau ở KhongCocVo. Không có nút tách lại.
+- Chứng từ về muộn (máy mất sóng): mở khách đã gộp → "Gộp nốt" (gọi lại cùng cặp). Nhập đầu kỳ theo tên cũ tự vào khách giữ (`timKhach` theo GopVao).

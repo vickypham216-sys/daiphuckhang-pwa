@@ -14,6 +14,7 @@ import { tomTatXuatHD, TEN_LOAI_NGUOI_MUA, type LoaiNguoiMua, type XuatHD } from
 import type { BanGhi } from './DanhMuc'
 import { gomDiemGiao } from '../lib/viTri'
 import NhaKhach, { DsNhaDiemGiao, useViTriKhach } from '../components/NhaKhach'
+import GopKhach from '../components/GopKhach'
 import BoCocVo from '../components/BoCocVo'
 import FormThuNo from './ThuNo'
 import SuaTienThu from '../components/SuaTienThu'
@@ -76,7 +77,9 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
     return r.sort((a, b) => b.ngay.localeCompare(a.ngay) || b.thuTu - a.thuTu)
   }, [dsHd, dsPt, pb, daChot])
 
-  const duocThu = useQuyen().co('thuno')
+  const { co, laAdmin } = useQuyen()
+  const duocThu = co('thuno')
+  const [gop, setGop] = useState(false)
   const [thuNo, setThuNo] = useState(false)
   const [tinThu, setTinThu] = useState<string | null>(null)
   const [locSo, setLocSo] = useState<LocSo>('tat')
@@ -149,7 +152,12 @@ export default function ChiTietKhach({ kh, sua, tenToi }: { kh: BanGhi & { id: s
             <div className="ctk-rong"><dt>Xuất hoá đơn</dt><dd>{xuat ? <>{kh.LoaiNguoiMua ? `${TEN_LOAI_NGUOI_MUA[kh.LoaiNguoiMua as LoaiNguoiMua]}: ` : ''}{xuat}</> : <i>Chưa khai{sua ? ' — bấm Chỉnh sửa → tab Thông tin xuất hoá đơn' : ''}</i>}</dd></div>
             {kh.GhiChu ? <div className="ctk-rong"><dt>Ghi chú cho tài xế</dt><dd>📝 {String(kh.GhiChu)}</dd></div> : null}
           </dl>
-          {sua && <div className="hang-nut ctk-nut"><button type="button" onClick={() => setDangSua(true)}>✎ Chỉnh sửa</button></div>}
+          {kh.GopVao ? <p className="ghi-chu">Khách này đã được gộp vào khách khác. Nếu còn hoá đơn, công nợ gửi lên muộn thì bấm "Gộp nốt".</p> : null}
+          {gop ? <GopKhach kh={kh} huy={() => setGop(false)} xong={() => setGop(false)} />
+            : (sua || laAdmin) && <div className="hang-nut ctk-nut">
+              {sua && <button type="button" onClick={() => setDangSua(true)}>✎ Chỉnh sửa</button>}
+              {laAdmin && <button type="button" className="nut-vien" onClick={() => { setTinThu(null); setGop(true) }}>{kh.GopVao ? 'Gộp nốt' : 'Gộp khách trùng'}</button>}
+            </div>}
         </div>
       ))}
 

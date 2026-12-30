@@ -1162,7 +1162,7 @@ a.mn-muc { color: var(--chu); }
 .ctk-luoi dt { font-size: 0.8rem; color: var(--chu-phu); }
 .ctk-luoi dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .ctk-luoi dd i { color: var(--chu-phu); font-style: normal; opacity: .75; }
-.ctk-nut { justify-content: flex-end; }
+.ctk-nut { justify-content: flex-start; }
 .ctk-nut button { width: auto; padding-left: 18px; padding-right: 18px; }
 .ctk-thoi { width: auto; margin-top: 8px; }
 .ctk-bang { max-height: 60vh; overflow: auto; }
@@ -2066,3 +2066,10 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .them-dang-chay { display: grid; gap: 4px; margin-top: 8px; padding: 12px; border: 1px dashed var(--chinh); border-radius: 8px; }
 .them-dang-chay .o-tick small { display: block; }
 .them-dang-chay .o-tick input { flex: none; }
+
+/* Gộp khách trùng (30/12/2026) */
+.gop-khach { display: grid; gap: 8px; max-width: 560px; margin: 12px 0; padding: 12px; border: 1px solid var(--vien); border-radius: var(--bo-o); }
+.gop-khach ul { margin: 0; padding-left: 20px; }
+.gop-khach .o-tick input { flex: none; }
+.gop-khach .o-tick small, .gop-chon small { display: block; font-weight: 400; }
+.gop-khach .gop-chon { width: 100%; text-align: left; border-radius: 8px; }
