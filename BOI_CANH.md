@@ -1520,3 +1520,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Một transaction: đổi KhachHangId + TenKhach trên mọi bộ trong `NOI_CO_KHACH` (giữ dấu ở `KhachCu`), cộng CongNoKhach (cả đầu kỳ), chép vị trí / ảnh nhà / ô trống; khách bỏ → Inactive + `GopVao`, sổ nợ về 0. Bộ sưu tập mới có KhachHangId phải thêm vào `NOI_CO_KHACH`.
 - Chặn khi khách bỏ còn đơn DaGan trên chuyến DaXuatKho / DangGiao, hoặc hai bên khác nhau ở KhongCocVo. Không có nút tách lại.
 - Chứng từ về muộn (máy mất sóng): mở khách đã gộp → "Gộp nốt" (gọi lại cùng cặp). Nhập đầu kỳ theo tên cũ tự vào khách giữ (`timKhach` theo GopVao).
+
+## Gửi hoá đơn: chép được trên mọi máy; cảnh báo khách trùng tên (31/12/2026, Vicky)
+- `NutAnhHoaDon`: ảnh + PDF vẽ SẴN khi mở menu; bấm Chia sẻ gọi `navigator.share` ngay, không await gì trước (iPhone từ chối nếu hết lượt bấm). Chữ ký tải quá 5 giây thì vẽ không có chữ ký. "Chép ảnh" và "Chép nội dung chữ" hiện trên cả điện thoại (trước chỉ máy tính). Chép / chia sẻ lỗi → hiện ảnh để nhấn giữ.
+- `lib/chuHoaDon.ts`: hoá đơn, đơn đặt dạng chữ. Chi tiết đơn đặt có nút "Chép gửi Zalo".
+- `lib/trungKhach.ts` (`soTrung`, `tenGon`): trùng hẳn hoặc gần giống (bỏ dấu, bỏ chữ chung, lệch 1–2 chữ cái, tên này nằm trong tên kia; số khác nhau thì không tính). Chỉ CẢNH BÁO + hỏi lại, không chặn. Dùng ở: form thêm / đổi tên khách (`ch.giong`), thêm khách khi lên đơn (nút "Chọn khách này"), nhập Excel (mặc định bỏ qua dòng gần giống), bộ lọc "Trùng tên" ở Danh sách khách hàng.

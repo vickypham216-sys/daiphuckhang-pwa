@@ -2,6 +2,7 @@
 // scripts/kiemTraNhapKhach.ts. Đoán dòng tiêu đề + cột, làm sạch tên / SĐT,
 // đánh dấu trùng trong file và trùng với khách đã có (so tên bỏ dấu).
 import type { O } from './docExcel'
+import { soTrung } from './trungKhach'
 
 const boDau = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 /** Khoá so trùng: bỏ dấu, gộp khoảng trắng, bỏ ký tự lạ. */
@@ -49,7 +50,7 @@ export function chuanSdt(v: O): string | null {
 }
 
 export type TrangThaiNhap = 'moi' | 'trungFile' | 'daCo'
-export interface DongNhap { dong: number; Ten: string; SoDienThoai: string | null; DiaChi: string; Nhom: string | null; MaKH: string | null; KhuVuc: string | null; tt: TrangThaiNhap; trungVoi?: string }
+export interface DongNhap { dong: number; Ten: string; SoDienThoai: string | null; DiaChi: string; Nhom: string | null; MaKH: string | null; KhuVuc: string | null; tt: TrangThaiNhap; /** Mới nhưng tên gần giống khách này. */ giongVoi?: string; trungVoi?: string }
 
 export function chuanBiNhap(
   dong: O[][], dauBang: number, cot: Partial<Record<CotKhach, number>>,
@@ -59,6 +60,7 @@ export function chuanBiNhap(
   if (cot.ten == null) return []
   const coTen = new Map(daCo.map((k) => [khoaTen(String(k.Ten ?? '')), String(k.MaKH ?? k.Ten ?? '')]))
   const coMa = new Set(daCo.map((k) => String(k.MaKH ?? '')).filter(Boolean))
+  const timGiong = soTrung(daCo)
   const thay = new Set<string>()
   const kq: DongNhap[] = []
   const lay = (h: O[], c?: number) => (c == null ? '' : chu(h[c] ?? null))
@@ -80,6 +82,10 @@ export function chuanBiNhap(
     if (coTen.has(k)) { d.tt = 'daCo'; d.trungVoi = coTen.get(k) }
     else if (ma && coMa.has(ma)) { d.tt = 'daCo'; d.trungVoi = ma }
     else if (thay.has(k)) d.tt = 'trungFile'
+    if (d.tt === 'moi') {
+      const g = timGiong(ten)[0]?.k
+      if (g) d.giongVoi = [g.MaKH, g.Ten].filter(Boolean).join(' ')
+    }
     thay.add(k)
     kq.push(d)
   }

@@ -33,6 +33,7 @@ import { ganDonVaoChuyen, themDonDangChay } from '../lib/ganDon'
 import { Icon } from '../components/BieuTuong'
 import { useNghe, useNgheMot } from '../lib/nghe'
 import { soVoiHienTai, xemDonChep, xoaDonChep } from '../lib/chepDon'
+import { chepChu, chuDonHang } from '../lib/chuHoaDon'
 import ChonDiemCu from '../components/ChonDiemCu'
 import DsDiemGiao from '../components/DsDiemGiao'
 import { taiXlsx } from '../lib/xuatExcel'
@@ -67,7 +68,7 @@ function ThemKhachNhanh({ tenDau, khach, uid, xong, dong }: { tenDau: string; kh
           <h2 id="tk-tieu-de">Thêm khách hàng</h2>
           <button type="button" className="hop-dong" aria-label="Đóng" onClick={dong}>✕</button>
         </div>
-        <FormBanGhi ch={KHACH_HANG} dau={/^[\d\s.+-]{6,}$/.test(tenDau) ? { SoDienThoai: tenDau.replace(/[\s.-]/g, '') } : { Ten: tenDau }} tatCa={khach} nutLuu="Lưu và chọn khách" huy={dong}
+        <FormBanGhi ch={KHACH_HANG} dau={/^[\d\s.+-]{6,}$/.test(tenDau) ? { SoDienThoai: tenDau.replace(/[\s.-]/g, '') } : { Ten: tenDau }} tatCa={khach} nutLuu="Lưu và chọn khách" huy={dong} dungLai={(k) => xong(k as CoId<BanGhi>)}
           luu={async (du) => {
             const { id } = await taoKhach(du, khach, uid)
             xong({ ...(du as BanGhi), id })
@@ -772,6 +773,7 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
   sua?: () => void; huy?: () => void; saoChep?: () => void; uid: string; tenToi: string
 }) {
   const { co } = useQuyen()
+  const [tinChep, setTinChep] = useState<string | null>(null)
   const dong = dongChiTiet(d, sp, giao)
   const tongSL = dong.reduce((s, r) => s + r.x.SoLuong, 0)
   const tongNY = dong.reduce((s, r) => s + r.niemYet * r.x.SoLuong, 0)
@@ -837,11 +839,13 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
         <dt>Khách cần trả</dt><dd><b>{dinhDangSo(canTra)}</b></dd>
         <dt>Khách đã trả</dt><dd className={daTra != null && daTra !== canTra ? 'so-am' : ''}>{dinhDangSo(daTra ?? 0)}</dd>
       </dl>
+      {tinChep && <p className="tin-tot" role="status">{tinChep}</p>}
       <div className="ctd-nut">
         {sua && <button className="ctd-sua chi-dien-thoai" onClick={sua}>Sửa đơn</button>}
         <div>
           {huy && <button className="nut-vien nut-nguy-vien" onClick={huy}>Huỷ đơn</button>}
           {saoChep && <button className="nut-vien" onClick={saoChep}>Sao chép</button>}
+          <button className="nut-vien" onClick={async () => setTinChep((await chepChu(chuDonHang(d))) ? 'Đã chép đơn. Mở Zalo rồi dán.' : 'Máy không cho chép.')}>Chép gửi Zalo</button>
           <button className="nut-vien" onClick={xuat}>Xuất file</button>
         </div>
         <div>

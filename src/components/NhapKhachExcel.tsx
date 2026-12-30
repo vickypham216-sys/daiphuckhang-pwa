@@ -26,7 +26,9 @@ export default function NhapKhachExcel({ tatCa, uid, xong, huy }: {
   const tieuDe = sh && dauBang >= 0 ? sh.dong[dauBang] : []
   const ds = useMemo(() => (sh && dauBang >= 0 ? chuanBiNhap(sh.dong, dauBang, cot, tatCa, { diaChi: diaChi.trim() || 'Chưa cập nhật', nhom: nhom.trim() }) : []),
     [sh, dauBang, cot, tatCa, diaChi, nhom])
-  const moi = ds.filter((d) => d.tt === 'moi')
+  const [boGiong, setBoGiong] = useState(true)
+  const soGiong = ds.filter((d) => d.giongVoi).length
+  const moi = ds.filter((d) => d.tt === 'moi' && !(boGiong && d.giongVoi))
 
   function chonSh(i: number, all = sheets) {
     setChonSheet(i)
@@ -106,14 +108,15 @@ export default function NhapKhachExcel({ tatCa, uid, xong, huy }: {
           {dauBang >= 0 && (
             <>
               <p><b>{ds.length}</b> dòng · <b className="chu-tot">{moi.length} mới</b> · {ds.filter((d) => d.tt === 'trungFile').length} trùng trong file · {ds.filter((d) => d.tt === 'daCo').length} đã có trong app</p>
+              {soGiong > 0 && <label className="o-tick"><input type="checkbox" checked={boGiong} disabled={!!dangNhap} onChange={(e) => setBoGiong(e.target.checked)} /><span>Bỏ qua {soGiong} dòng tên gần giống khách đã có. Bỏ tích nếu chắc là khách khác.</span></label>}
               <div className="nhap-kh-bang">
                 <table>
                   <thead><tr><th>Dòng</th><th>Tên</th><th>SĐT</th><th>Địa chỉ</th><th>Nhóm</th><th>Kết quả</th></tr></thead>
                   <tbody>
                     {ds.map((d) => (
-                      <tr key={d.dong} className={d.tt === 'moi' ? '' : 'nhap-kh-bo'}>
+                      <tr key={d.dong} className={d.tt === 'moi' && !(boGiong && d.giongVoi) ? '' : 'nhap-kh-bo'}>
                         <td>{d.dong}</td><td>{d.Ten}</td><td>{d.SoDienThoai ?? ''}</td><td>{d.DiaChi}</td><td>{d.Nhom ?? ''}</td>
-                        <td>{TEN_TT[d.tt]}{d.trungVoi ? ` (${d.trungVoi})` : ''}</td>
+                        <td>{d.giongVoi ? `⚠ Gần giống ${d.giongVoi}` : TEN_TT[d.tt]}{d.trungVoi ? ` (${d.trungVoi})` : ''}</td>
                       </tr>
                     ))}
                   </tbody>

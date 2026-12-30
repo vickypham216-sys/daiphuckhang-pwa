@@ -3,7 +3,8 @@
 // Mỗi danh mục chỉ khai báo các TRƯỜNG; thêm / sửa / ngưng / tìm kiếm dùng
 // chung một chỗ. KHÔNG có nút xoá: chứng từ cũ còn trỏ tới xe, sản phẩm,
 // khách — xoá đi là chứng từ cũ mồ côi. Thay bằng "Ngưng dùng".
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { KhachGiong } from '../lib/trungKhach'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { addDoc, collection, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore'
 import { laLoiMatMang, taoCoMa } from '../lib/maSo'
 import { db } from '../lib/firebase'
@@ -45,6 +46,8 @@ export interface CauHinhDanhMuc {
   phu: (d: BanGhi) => ReactNode
   /** Kiểm tra thêm ngoài "bắt buộc"; trả lỗi tiếng Việt hoặc null. */
   kiemTra?: (d: BanGhi, tatCa: BanGhi[]) => string | null
+  /** Bản ghi trùng / gần giống tên: cảnh báo khi thêm hoặc đổi tên, không chặn. */
+  giong?: (tatCa: BanGhi[]) => (ten: string, boId?: string) => KhachGiong<BanGhi>[]
   coTimKiem?: boolean
   macDinh?: BanGhi
   /** Bản ghi có sẵn (id cố định): người được sửa mở màn mà chưa có → tự tạo để sửa / ngưng được. */
@@ -153,7 +156,10 @@ export function FormBanGhi({
   huy,
   nutLuu,
   chiTruong,
+  dungLai,
 }: {
+  /** Có = hiện nút chọn luôn bản ghi đã có thay vì tạo mới. */
+  dungLai?: (x: BanGhi) => void
   /** Chỉ hiện / sửa các trường này (vd chỉ GiaBan với quyền 'suagia'). */
   chiTruong?: string[]
   ch: CauHinhDanhMuc
@@ -170,6 +176,12 @@ export function FormBanGhi({
   const [tab, setTab] = useState(tabs[0] ?? '')
   const tabCua = (t: Truong) => t.tab ?? tabs[0] ?? ''
 
+  const tenMoi = String(d.Ten ?? '')
+  const timGiong = useMemo(() => ch.giong?.(tatCa), [ch, tatCa])
+  // Sửa mà không đổi tên thì không nhắc.
+  const giong = useMemo(() => (timGiong && !(dau.id && vietHoa(tenMoi) === vietHoa(String(dau.Ten ?? ''))) ? timGiong(tenMoi, dau.id) : []), [timGiong, tenMoi, dau.id, dau.Ten])
+  const nhanGiong = (x: BanGhi) => [x.MaKH, x.Ten].filter(Boolean).join(' · ')
+
   async function gui() {
     setLoi(null)
     const kq = lamSach(ch, d, tatCa)
@@ -181,6 +193,7 @@ export function FormBanGhi({
       if (t && tabs.length) setTab(tabCua(t))
       return setLoi(kq.loi)
     }
+    if (giong.length && !confirm(`${giong[0].trung ? 'Đã có' : 'Có'} ${ch.tenMot} tên ${giong[0].trung ? 'giống hệt' : 'gần giống'}:\n${giong.slice(0, 5).map((g) => '• ' + nhanGiong(g.k)).join('\n')}\n\n${dau.id ? 'Vẫn đổi tên' : 'Vẫn tạo mới'} "${vietHoa(tenMoi)}"?`)) return
     setBan(true)
     try {
       await luu(kq.du)
@@ -191,6 +204,19 @@ export function FormBanGhi({
       setBan(false)
     }
   }
+
+  const canhBaoGiong = giong.length > 0 && (
+        <div className="kh-giong" role="status">
+          <b>⚠ {giong[0].trung ? 'Đã có khách trùng tên' : 'Có khách tên gần giống'}</b>
+          {giong.slice(0, 5).map(({ k }) => (
+            <div key={k.id}>
+              <span>{nhanGiong(k)}<small>{[k.SoDienThoai, k.DiaChi, k.TrangThai === 'Inactive' && 'ngưng dùng'].filter(Boolean).join(' · ')}</small></span>
+              {dungLai && <button type="button" className="nut-vien" onClick={() => dungLai(k)}>Chọn khách này</button>}
+            </div>
+          ))}
+          {giong.length > 5 && <small>và {giong.length - 5} khách nữa</small>}
+        </div>
+      )
 
   return (
     <div className={'form-dm' + (tabs.length ? ' co-tab' : '')}>
@@ -206,7 +232,10 @@ export function FormBanGhi({
         .filter((t) => !t.hienKhi || t.hienKhi(d))
         .filter((t) => !chiTruong || chiTruong.includes(t.ma))
         .map((t) => (
-          <OTruong key={t.ma} t={t.luaChonDong ? { ...t, luaChon: t.luaChonDong(tatCa, dau.id) } : t} gt={d[t.ma]} doi={(v) => setD({ ...d, [t.ma]: v })} />
+          <Fragment key={t.ma}>
+            <OTruong t={t.luaChonDong ? { ...t, luaChon: t.luaChonDong(tatCa, dau.id) } : t} gt={d[t.ma]} doi={(v) => setD({ ...d, [t.ma]: v })} />
+            {t.ma === 'Ten' && canhBaoGiong}
+          </Fragment>
         ))}
       {loi && <p className="loi" role="alert">{loi}</p>}
       <div className="hang-nut">
