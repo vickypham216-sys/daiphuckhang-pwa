@@ -9,14 +9,14 @@ import { docBang, tieuDe, timKhach } from '../../functions/src/dauKyLogic'
 import { tongVo } from '../../functions/src/vo'
 
 export default function NhapDauKy({ dong: dongForm }: { dong: () => void }) {
-  const { ds: kh } = useNghe<{ Ten: string; SoDienThoai?: string | null }>(() => collection(db, 'KhachHang'), [])
+  const { ds: kh } = useNghe<{ Ten: string; SoDienThoai?: string | null; GopVao?: string | null }>(() => collection(db, 'KhachHang'), [])
   const [text, setText] = useState('')
   const [tin, setTin] = useState<string | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
   const [ban, setBan] = useState(false)
 
   const bang = useMemo(() => docBang(text), [text])
-  const khach = (kh ?? []).map((k) => ({ id: k.id, Ten: k.Ten, SoDienThoai: k.SoDienThoai ?? null }))
+  const khach = (kh ?? []).map((k) => ({ id: k.id, Ten: k.Ten, SoDienThoai: k.SoDienThoai ?? null, GopVao: k.GopVao }))
   const xem = bang.dong.map((d) => ({ d, tim: timKhach(d, khach) }))
   const soNhieu = xem.filter((x) => x.tim && 'nhieu' in x.tim).length
   const tieuDeTab = tieuDe().join('\t')

@@ -10,7 +10,7 @@
 // tiếp thì khoá Auth và ghi hồ sơ trong cùng một lượt.
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore, FieldValue, type DocumentReference, type Transaction } from "firebase-admin/firestore";
+import { FieldPath, type DocumentSnapshot, type QuerySnapshot, getFirestore, FieldValue, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { kiemTraNhanVienMoi, MAT_KHAU_TOI_THIEU } from "./nhanVienLogic";
@@ -30,6 +30,7 @@ import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonT
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
 import { ghiDem, nhanTien } from "./nhanTienLogic";
 import { boCoc, chenhCongNo, coTinhCoc } from "./boCocVoLogic";
+import { NOI_CO_KHACH, dienKhach, gopCongNo, loiGopKhach } from "./gopKhachLogic";
 import { chiaNopBu, type ChuyenThieu, type PhanBu } from "./nopBuLogic";
 import { tinhSuaThu, type NopTien, type PhanBoThu } from "./suaThuLogic";
 import { TEN_TAI_KHO, XE_KHO, chuanSoVAT, docBanKho, docCanVAT, doiKhoKhiSua, idQuay, lapBanKho, nopTienQuay, tinhHuyBanKho, type SpBan } from "./banKhoLogic";
@@ -1308,7 +1309,7 @@ export const nhapCongNoDauKy = onCall(async (req) => {
   };
 
   const khSnap = await db().collection("KhachHang").get();
-  const dsKh: { id: string; Ten: string; SoDienThoai: string | null }[] = khSnap.docs.map((d) => ({ id: d.id, Ten: String(d.data().Ten ?? ""), SoDienThoai: (d.data().SoDienThoai as string) ?? null }));
+  const dsKh: { id: string; Ten: string; SoDienThoai: string | null; GopVao?: string | null }[] = khSnap.docs.map((d) => ({ id: d.id, Ten: String(d.data().Ten ?? ""), SoDienThoai: (d.data().SoDienThoai as string) ?? null, GopVao: (d.data().GopVao as string) ?? null }));
   const kq = { capNhat: 0, taoMoi: 0, loi: [] as { dong: number; loi: string }[] };
   const daGhi = new Set<string>(); // một khách hai dòng → dòng sau đọc số chưa ghi của dòng trước
 
@@ -1819,6 +1820,67 @@ export const nhanTienNop = onCall(async (req) => {
         MoTa: `Nhận tiền tài xế${kq.ChenhLech ? (kq.ChenhLech < 0 ? " — THIẾU" : " — DƯ") : " — khớp sau khi đếm lại"}`,
         ThayDoi: soSanh({}, { "Phải nộp": nt!.PhaiNop, "Đếm lần đầu": dem.LanDau, "Đã nhận": kq.SoNhan, "Chênh lệch": kq.ChenhLech }), LyDo: lyDo });
     return { ChenhLech: kq.ChenhLech };
+  });
+});
+
+/**
+ * Gộp khách trùng (30/12/2026, Vicky): chỉ Admin. Dồn đơn, hoá đơn, phiếu thu, tất toán, công nợ của
+ * BoId vào GiuId; BoId ngưng dùng, ghi GopVao. Chứng từ giữ dấu khách cũ ở KhachCu. XemTruoc: chỉ đếm.
+ * Gọi lại với cùng cặp = gộp nốt chứng từ về muộn (máy tài xế mất sóng). Quy tắc: gopKhachLogic.ts.
+ */
+export const gopKhach = onCall({ timeoutSeconds: 120, memory: "512MiB" }, async (req) => {
+  const uid = await batBuocLaAdmin(req);
+  const { GiuId: giuId, BoId: boId } = (req.data ?? {}) as Record<string, unknown>;
+  const xem = req.data?.XemTruoc === true;
+  if (typeof giuId !== "string" || !giuId || typeof boId !== "string" || !boId) throw new HttpsError("invalid-argument", "Chưa chọn đủ hai khách.");
+  const C = (t: string) => db().collection(t);
+  return db().runTransaction(async (tx) => {
+    const [giu, bo, cnGiu, cnBo] = await Promise.all([tx.get(C("KhachHang").doc(giuId)), tx.get(C("KhachHang").doc(boId)), tx.get(C("CongNoKhach").doc(giuId)), tx.get(C("CongNoKhach").doc(boId))]);
+    const g = giu.data(), b = bo.data();
+    const loi = loiGopKhach(giuId, g, boId, b);
+    if (loi) throw new HttpsError("failed-precondition", loi);
+    const ct = await Promise.all(NOI_CO_KHACH.map((t) => tx.get(C(t).where("KhachHangId", "==", boId))));
+    const [don, hd, thu] = ct;
+    if (ct.reduce((s, x) => s + x.size, 0) > 3000) throw new HttpsError("failed-precondition", "Khách có hơn 3.000 chứng từ, chưa gộp được trong một lần.");
+    // Đơn đang trên xe: tài xế có thể đang mất sóng, phiếu giao gửi lên sau sẽ mang mã khách cũ.
+    const chIds = [...new Set(don.docs.filter((d) => d.data().TrangThai === "DaGan").map((d) => String(d.data().ChuyenId ?? "")).filter(Boolean))];
+    for (const c of await Promise.all(chIds.map((id) => tx.get(C("Chuyen").doc(id)))))
+      if (["DaXuatKho", "DangGiao"].includes(c.data()?.TrangThai)) throw new HttpsError("failed-precondition", `${String(b!.Ten)} còn đơn đang trên xe ${c.data()!.BienSo} · C${c.data()!.SoChuyen}. Giao xong rồi gộp.`);
+    const [vt, anh, diemVT, diemAnh, daGop] = await Promise.all([
+      Promise.all([giuId, boId].map((id) => tx.get(C("ViTriKhach").doc(id)))),
+      Promise.all([giuId, boId].map((id) => tx.get(C("AnhNhaKhach").doc(id)))),
+      ...["ViTriKhach", "AnhNhaKhach"].map((t) => tx.get(C(t).orderBy(FieldPath.documentId()).startAt(`${boId}__`).endAt(`${boId}__~`))),
+      tx.get(C("KhachHang").where("GopVao", "==", boId)),
+    ] as const) as [DocumentSnapshot[], DocumentSnapshot[], QuerySnapshot, QuerySnapshot, QuerySnapshot];
+    const diemGiu = await Promise.all([diemVT, diemAnh].map((s) => Promise.all(s.docs.map((d) => tx.get(d.ref.parent.doc(giuId + d.id.slice(boId.length)))))));
+    const no = gopCongNo(cnGiu.data(), cnBo.data());
+    const kq = { Don: don.size, HoaDon: hd.size, PhieuThu: thu.size, NoGiu: Number(cnGiu.data()?.NoTien ?? 0), NoBo: Number(cnBo.data()?.NoTien ?? 0), NoTien: no.NoTien,
+      VoGiu: tongVo(cnGiu.data()?.NoVo), VoBo: tongVo(cnBo.data()?.NoVo), NoVo: tongVo(no.NoVo) };
+    if (xem) return kq;
+
+    const luc = FieldValue.serverTimestamp(), ten = String(g!.Ten ?? ""), tenBo = String(b!.Ten ?? "");
+    for (const s of ct) for (const d of s.docs) tx.update(d.ref, { KhachHangId: giuId, TenKhach: ten, KhachCu: { id: boId, Ten: String(d.data().TenKhach ?? tenBo) } });
+    if (cnBo.exists) {
+      tx.set(cnGiu.ref, { ...(cnGiu.data() ?? {}), KhachHangId: giuId, TenKhach: ten, ...no, CapNhat: luc });
+      tx.set(cnBo.ref, { KhachHangId: boId, TenKhach: tenBo, NoTien: 0, NoVo: {}, CocVo: {}, TienCoc: 0, GopVao: giuId, CapNhat: luc });
+    }
+    const chep = (nguon: DocumentSnapshot, dich: DocumentSnapshot, khoa: string) => {
+      const v = nguon.data();
+      if (v && v[khoa] != null && dich.data()?.[khoa] == null) { const { NhatKyId: _, ...x } = v; tx.set(dich.ref, x); }
+    };
+    chep(vt[1], vt[0], "Lat"); chep(anh[1], anh[0], "Anh");
+    diemVT.docs.forEach((d, i) => chep(d, diemGiu[0][i], "Lat")); diemAnh.docs.forEach((d, i) => chep(d, diemGiu[1][i], "Anh"));
+    const dien = dienKhach(g!, b!);
+    tx.update(giu.ref, { ...dien, SuaLuc: luc, SuaBoi: uid });
+    tx.update(bo.ref, { TrangThai: "Inactive", GopVao: giuId, SuaLuc: luc, SuaBoi: uid });
+    for (const d of daGop.docs) tx.update(d.ref, { GopVao: giuId });
+    const ma = (k: Record<string, unknown>) => `${k.MaKH ? `${String(k.MaKH)} ` : ""}${String(k.Ten ?? "")}`;
+    const dem = `${don.size} đơn, ${hd.size} hoá đơn, ${thu.size} phiếu thu`;
+    ghiNhatKy(tx, { NguoiSua: uid, HanhDong: "sua", BoSuuTap: "KhachHang", MaDoiTuong: giuId, TenDoiTuong: ten, MoTa: `Nhận gộp từ ${ma(b!)}: ${dem}`,
+      ThayDoi: [{ Truong: "NoTien", Cu: String(kq.NoGiu), Moi: String(kq.NoTien) }, ...Object.entries(dien).map(([k, v]) => ({ Truong: k, Cu: "", Moi: String(v) }))] });
+    ghiNhatKy(tx, { NguoiSua: uid, HanhDong: "trangthai", BoSuuTap: "KhachHang", MaDoiTuong: boId, TenDoiTuong: tenBo, MoTa: `Gộp vào ${ma(g!)}: ${dem}`,
+      ThayDoi: [{ Truong: "GopVao", Cu: "", Moi: ma(g!) }, { Truong: "NoTien", Cu: String(kq.NoBo), Moi: "0" }] });
+    return kq;
   });
 });
 

@@ -82,15 +82,17 @@ export function apDauKy(hienTai: Partial<SoDauKy> | undefined, cu: SoDauKy | und
 /** Tìm khách: SĐT trùng trước, rồi tên trùng (không phân biệt hoa thường) và DUY NHẤT. */
 export function timKhach(
   d: Pick<DongDauKy, 'Ten' | 'SoDienThoai'>,
-  ds: { id: string; Ten: string; SoDienThoai?: string | null }[],
+  /** GopVao: khách đã gộp → trả về khách được giữ. */
+  ds: { id: string; Ten: string; SoDienThoai?: string | null; GopVao?: string | null }[],
 ): { id: string } | { nhieu: true } | null {
   if (d.SoDienThoai) {
     const k = ds.find((x) => x.SoDienThoai === d.SoDienThoai)
-    if (k) return { id: k.id }
+    if (k) return { id: k.GopVao ?? k.id }
   }
   const t = d.Ten.trim().toLowerCase()
   const cung = ds.filter((x) => x.Ten.trim().toLowerCase() === t)
-  if (cung.length === 1) return { id: cung[0].id }
-  if (cung.length > 1) return { nhieu: true }
+  const ma = new Set(cung.map((x) => x.GopVao ?? x.id))
+  if (ma.size === 1) return { id: [...ma][0] }
+  if (ma.size > 1) return { nhieu: true }
   return null
 }
