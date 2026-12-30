@@ -3,6 +3,7 @@
 // bị từ chối. Dùng chung cho màn Điều phối và form Đơn hàng.
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { db } from './firebase'
+import { goi, loiMayChu } from './goiMayChu'
 import { nhanChuyen, type Chuyen } from './dieuPhoi'
 import type { DonHang } from './donHang'
 
@@ -24,4 +25,9 @@ export async function ganDonVaoChuyen(chuyenId: string, donIds: string[], uid: s
     tx.update(refC, { DonIds: [...c.DonIds, ...donIds], SuaLuc: serverTimestamp(), SuaBoi: uid })
     return nhan
   })
+}
+
+/** Thêm đơn vào chuyến ĐANG CHẠY (hàng đã trên xe). layKho: trừ kho và cộng lên xe; không thì dùng hàng dư trên xe. */
+export async function themDonDangChay(chuyenId: string, donIds: string[], layKho: boolean): Promise<{ Nhan: string; canhBao: string[] }> {
+  try { return await goi('themDonChuyenDangChay', { ChuyenId: chuyenId, DonIds: donIds, LayKho: layKho }) as { Nhan: string; canhBao: string[] } } catch (e) { throw new Error(loiMayChu(e)) }
 }

@@ -36,7 +36,8 @@ assert.equal(toXeGanNhat([ch('2026-11-18', 1, 'a')], 'x2'), null)
     { id: 'c1', XeId: 'a', BienSo: '51C-1', SoChuyen: 1, TrangThai: 'LapKeHoach' as const, TaiXe: { HoTen: 'Tư' } },
     { id: 'c3', XeId: 'b', BienSo: '51D-1', SoChuyen: 1, TrangThai: 'DaXuatKho' as const, TaiXe: { HoTen: 'Năm' } },
   ]
-  assert.deepEqual(luaChonXe(xe, cs, true).map((o) => o.gt), ['c:c1', 'c:c2', 'x:b'])
+  assert.deepEqual(luaChonXe(xe, cs, true).map((o) => o.gt), ['c:c1', 'c:c2', 'x:b', 'g:c3'])
+  assert.equal(luaChonXe(xe, cs, true)[3].nhan, '51D-1 · C1 · Năm · ĐANG GIAO')
   assert.equal(luaChonXe(xe, cs, true)[0].nhan, '51C-1 · C1 · Tư')
   // Sales không được gán → chỉ xe dự kiến.
   assert.deepEqual(luaChonXe(xe, cs, false).map((o) => o.gt), ['x:a', 'x:b'])

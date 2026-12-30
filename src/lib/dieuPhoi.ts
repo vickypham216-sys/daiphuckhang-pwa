@@ -112,7 +112,7 @@ export function toXeGanNhat<C extends Pick<Chuyen, 'XeId' | 'Ngay' | 'SoChuyen' 
 /**
  * Lựa chọn "Xe giao" trong form đơn. Xe có chuyến đang xếp (LapKeHoach) trong
  * ngày → mỗi chuyến một lựa chọn "c:<id>" (đơn vào thẳng chuyến, chỉ khi người
- * lên đơn được gán). Xe chưa có chuyến đang xếp → "x:<xeId>" (ghi xe dự kiến).
+ * lên đơn được gán). Chuyến đang chạy → "g:<id>" (thêm đơn đã chất lên xe, 30/12/2026). Xe chưa có chuyến đang xếp → "x:<xeId>" (ghi xe dự kiến).
  */
 export function luaChonXe(
   xe: { id: string; BienSo: string; TenXe?: string | null }[],
@@ -124,8 +124,10 @@ export function luaChonXe(
     const cx = duocGan
       ? chuyen.filter((c) => c.XeId === x.id && c.TrangThai === 'LapKeHoach').sort((a, b) => a.SoChuyen - b.SoChuyen)
       : []
+    const chay = duocGan ? chuyen.filter((c) => c.XeId === x.id && ['DaXuatKho', 'DangGiao'].includes(c.TrangThai)).sort((a, b) => a.SoChuyen - b.SoChuyen) : []
     if (cx.length) for (const c of cx) kq.push({ gt: `c:${c.id}`, nhan: `${nhanChuyen(c)} · ${c.TaiXe.HoTen}` })
-    else kq.push({ gt: `x:${x.id}`, nhan: `${x.BienSo}${x.TenXe ? ` · ${x.TenXe}` : ''} (chưa có chuyến)` })
+    else kq.push({ gt: `x:${x.id}`, nhan: `${x.BienSo}${x.TenXe ? ` · ${x.TenXe}` : ''} (${chay.length ? 'chuyến sau' : 'chưa có chuyến'})` })
+    for (const c of chay) kq.push({ gt: `g:${c.id}`, nhan: `${nhanChuyen(c)} · ${c.TaiXe.HoTen} · ĐANG GIAO` })
   }
   return kq
 }
