@@ -13,6 +13,7 @@ import {
 import BieuDoCot from '../components/BieuDoCot'
 import BaoCaoKho from './BaoCaoKho'
 import BaoCaoKhach from './BaoCaoKhach'
+import BaoCaoKhachThang from './BaoCaoKhachThang'
 import HoaDon from './HoaDon'
 
 const KY: MaKy[] = ['homnay', 'homqua', '7ngay', 'thangnay', 'thangtruoc']
@@ -165,7 +166,7 @@ function BaoCaoDoanhThu() {
 export default function BaoCao({ mucBanDau, chiMuc, uid, tenToi }: { mucBanDau?: string; chiMuc?: boolean; uid: string; tenToi: string }) {
   const { co } = useQuyen()
   const xemDoanhThu = co('ketoan')
-  const [muc, setMuc] = useState<'dt' | 'hd' | 'bankho' | 'kho' | 'khach'>((mucBanDau as 'dt') ?? (xemDoanhThu ? 'dt' : 'kho'))
+  const [muc, setMuc] = useState<'dt' | 'hd' | 'bankho' | 'kho' | 'khach' | 'khachthang'>((mucBanDau as 'dt') ?? (xemDoanhThu ? 'dt' : 'kho'))
   return (
     <>
       {xemDoanhThu && !chiMuc && (
@@ -174,11 +175,12 @@ export default function BaoCao({ mucBanDau, chiMuc, uid, tenToi }: { mucBanDau?:
           <button className={muc === 'hd' ? '' : 'nut-vien'} onClick={() => setMuc('hd')}>Hoá đơn</button>
           <button className={muc === 'kho' ? '' : 'nut-vien'} onClick={() => setMuc('kho')}>Tồn kho & vỏ</button>
           <button className={muc === 'khach' ? '' : 'nut-vien'} onClick={() => setMuc('khach')}>Khách</button>
+          <button className={muc === 'khachthang' ? '' : 'nut-vien'} onClick={() => setMuc('khachthang')}>Khách lấy theo tháng</button>
         </div>
       )}
       {/* Thủ kho (không có quyền xem sổ sách tiền): chỉ thấy hoá đơn bán tại kho. */}
       {(muc === 'hd' || muc === 'bankho') && (xemDoanhThu || co('xuatkho')) ? <HoaDon uid={uid} tenToi={tenToi} chiTaiKho={!xemDoanhThu} moTao={muc === 'bankho'} />
-        : !xemDoanhThu || muc === 'kho' ? <BaoCaoKho /> : muc === 'khach' ? <BaoCaoKhach /> : <BaoCaoDoanhThu />}
+        : !xemDoanhThu || muc === 'kho' ? <BaoCaoKho /> : muc === 'khach' ? <BaoCaoKhach /> : muc === 'khachthang' ? <BaoCaoKhachThang /> : <BaoCaoDoanhThu />}
     </>
   )
 }

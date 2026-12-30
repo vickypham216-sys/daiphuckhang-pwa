@@ -2082,3 +2082,9 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .kh-giong button { flex: none; width: auto; min-height: 40px; padding: 6px 14px; background: var(--the); }
 .hop-anh-hd img { display: block; width: 100%; height: auto; border: 1px solid var(--vien); -webkit-touch-callout: default; user-select: auto; }
 .nut-hd-menu button:disabled { opacity: .55; }
+
+/* Khách lấy theo tháng: cột tên đứng yên khi kéo ngang (30/12/2026) */
+.bc-thang th:first-child, .bc-thang tr:not(.dong-mo-rong) > td:first-child { position: sticky; left: 0; z-index: 1; min-width: 130px; max-width: 240px; background: var(--the); }
+.bc-thang tr.dong-tong > td:first-child, .bc-thang th:first-child { background: #e6effc; }
+.bc-thang .dong-mo-rong > td { text-align: left; white-space: normal; }
+.bc-thang .bc-thang-ct { margin: 0; padding: 4px 10px; list-style: none; display: grid; gap: 4px; max-width: min(100%, calc(100vw - 72px)); }
