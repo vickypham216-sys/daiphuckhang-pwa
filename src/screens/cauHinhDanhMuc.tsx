@@ -1,4 +1,5 @@
 // Khai báo trường của từng danh mục. Xem DanhMuc.tsx.
+import { soTrung } from '../lib/trungKhach'
 import type { BanGhi, CauHinhDanhMuc } from './DanhMuc'
 import { dinhDangSo } from '../lib/so'
 import { chuanHoaSdt } from '../../functions/src/nhanVienLogic'
@@ -96,6 +97,7 @@ const TAB_HD = 'Thông tin xuất hoá đơn'
 export const KHACH_HANG: CauHinhDanhMuc = {
   boSuuTap: 'KhachHang',
   tenMot: 'khách hàng',
+  giong: soTrung,
   coTimKiem: true,
   truong: [
     // Theo mẫu "Thêm khách hàng" KiotViet (Vicky 09/12/2026). Mã để trống → tự cấp KH000001.
