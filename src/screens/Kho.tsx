@@ -255,7 +255,10 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
           {laAdmin && <details><summary>Kết nối máy kho</summary>
           <button type="button" onClick={()=>manageTH('rotate')}>Cấp mã mới</button>
           <button type="button" onClick={()=>manageTH('off')}>Thu hồi mã</button>
-          {code && <><input readOnly value={code} onFocus={e=>e.target.select()}/><button type="button" onClick={()=>keySet('')}>Ẩn mã</button></>}</details>}
+          {code && <><input readOnly value={code} onFocus={e=>e.target.select()}/><button type="button" onClick={async()=>{
+            try { await navigator.clipboard.writeText(code); msg('Đã sao chép mã. Bấm Dán mã ở cửa sổ Nối app.') }
+            catch { msg('Trình duyệt chặn sao chép. Chọn ô mã rồi nhấn Ctrl+C.') }
+          }}>Sao chép mã</button><button type="button" onClick={()=>keySet('')}>Ẩn mã</button></>}</details>}
           {listTH.map(d=><div key={d.id}><button type="button" onClick={()=>loadTH(d.id)}>{d.meta.slice(0,3).join(' · ')} · {d.id.slice(0,6)}</button>
           <button type="button" onClick={()=>loadTH(d.id,true)}>Bỏ nháp</button></div>)}</>}
         {notice}
