@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore'
 import { laQuayKho } from '../../functions/src/banKhoLogic'
 import { db } from '../lib/firebase'
-import { ganDonVaoChuyen } from '../lib/ganDon'
+import { ganDonVaoChuyen, themDonDangChay } from '../lib/ganDon'
 import { goi } from '../lib/goiMayChu'
 import { useQuyen } from '../lib/quyen'
 import { dinhDangSo } from '../lib/so'
@@ -322,6 +322,20 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     }, `Đã gán ${ids.length} đơn vào ${nhanChuyen(c)}.`)
   }
 
+  // Chuyến đang chạy: hàng đã chất lên xe mà đơn lên thiếu (30/12/2026) — qua máy chủ.
+  const [them, setThem] = useState<string | null>(null)
+  const [layKho, setLayKho] = useState(true)
+  const themVao = async (c: CoId<Chuyen>) => {
+    const ids = donCho.map((d) => d.id).filter((id) => chon.has(id))
+    setLoi(null); setTin(null); setBan(true)
+    try {
+      const kq = await themDonDangChay(c.id, ids, layKho)
+      setChon(new Set()); setThem(null); setLayKho(true)
+      setTin(`Đã thêm ${ids.length} đơn vào ${kq.Nhan}. Gọi báo tài xế ${c.TaiXe.HoTen} mở app để thấy đơn mới.${kq.canhBao.length ? ` ⚠ Sổ kho thiếu: ${kq.canhBao.join('; ')}. Kiểm lại tồn kho.` : ''}`)
+    } catch (e) { setLoi((e as Error).message) }
+    setBan(false)
+  }
+
   const boRa = (c: CoId<Chuyen>, donId: string) =>
     lam(async () => {
       await runTransaction(db, async (tx) => {
@@ -465,7 +479,7 @@ export default function DieuPhoi({ uid }: { uid: string }) {
         </ul>
         {chon.size > 0 && (
           <div className="dp-da-chon">
-            <span>Đã chọn <b>{chon.size}</b> đơn — bấm <b>Gán</b> ở chuyến muốn giao.</span>
+            <span>Đã chọn <b>{chon.size}</b> đơn — bấm <b>Gán</b> ở chuyến muốn giao, hoặc <b>Thêm</b> ở chuyến đang giao.</span>
             <button type="button" className="nut-lien" onClick={() => setChon(new Set())}>Bỏ chọn</button>
           </div>
         )}
@@ -548,6 +562,21 @@ export default function DieuPhoi({ uid }: { uid: string }) {
                 </button>
               </div>
             )}
+            {['DaXuatKho', 'DangGiao'].includes(c.TrangThai) && chon.size > 0 && (them !== c.id ? (
+              <div className="hang-nut">
+                <button className="nut-vien" disabled={ban} onClick={() => { setThem(c.id); setLayKho(true); setLoi(null); setTin(null) }}>+ Thêm {chon.size} đơn vào chuyến đang giao</button>
+              </div>
+            ) : (
+              <div className="them-dang-chay">
+                <b>Thêm {chon.size} đơn: {donCho.filter((d) => chon.has(d.id)).map((d) => `${d.TenKhach} (${tomTatDong(d.Dong)})`).join('; ')}</b>
+                <label className="o-tick"><input type="radio" name={'tdc' + c.id} checked={layKho} onChange={() => setLayKho(true)} /><span>Lấy thêm từ kho<small>Đơn lên thiếu nên kho chưa trừ số này. App trừ kho và cộng lên xe.</small></span></label>
+                <label className="o-tick"><input type="radio" name={'tdc' + c.id} checked={!layKho} onChange={() => setLayKho(false)} /><span>Dùng hàng dư đã ghi trên xe<small>Kho đã xuất dư cho xe rồi. App chỉ gán đơn, không trừ kho nữa.</small></span></label>
+                <div className="hang-nut">
+                  <button disabled={ban} onClick={() => themVao(c)}>{ban ? 'Đang thêm…' : 'Hàng đã trên xe, thêm đơn'}</button>
+                  <button className="nut-vien" disabled={ban} onClick={() => setThem(null)}>Thôi</button>
+                </div>
+              </div>
+            ))}
             {mo && (
               <div className="hang-nut nho">
                 <button className="nut-vien" onClick={() => { setForm(c); setTin(null); setLoi(null) }}>Sửa tổ xe</button>

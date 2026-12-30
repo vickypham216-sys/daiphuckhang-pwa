@@ -1509,3 +1509,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - <https://daiphuckhang.web.app/cai-dat> (`src/CaiDat.tsx`, chọn ở `main.tsx`, xem được khi chưa đăng nhập). Tự nhận iPhone / Android / đang mở trong Zalo (`src/lib/caiDat.ts`). Android: nút "Cài app ngay". iPhone: Apple không cho nút cài từ web, chỉ có Safari → Chia sẻ → Thêm vào MH chính.
 - Mã QR `public/qr-cai-dat.svg` trỏ đúng link trên; đổi tên miền thì phải tạo lại.
 - Lối vào: màn đăng nhập, menu tài khoản. Bản build hỗ trợ từ Safari 15 (iPhone 6s / 7).
+
+## Thêm đơn vào chuyến đang chạy (30/12/2026, Vicky)
+- Tình huống: xe đã đi, hàng đã chất, nhưng đơn lên hệ thống thiếu. Máy chủ `themDonChuyenDangChay` (quyền dieuphoi): đơn chờ gán, cùng ngày với chuyến, chuyến DaXuatKho / DangGiao.
+- `LayKho` true (mặc định): trừ TonKho (được âm + cảnh báo), cộng TrenXe + PhieuXuat. false: hàng dư đã ghi trên xe → chỉ gán, chặn nếu sổ không đủ dư (còn trên xe − đơn chưa giao). Quy tắc `themVaoXuat`, `thieuHangDu` (xuatLogic.ts).
+- Lối vào: Điều phối (chọn đơn chờ → "+ Thêm N đơn vào chuyến đang giao"); form Đặt hàng, ô Xe giao có dòng "ĐANG GIAO" (`g:<id>`, luôn lấy kho). Chuyến đã xong giao: không thêm được, tạo chuyến mới.

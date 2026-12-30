@@ -102,3 +102,28 @@ export function apChinhXuat(dong: DongXuat[], chinh: Record<string, number>, ten
 export function chuyenNenTuHuy(trangThai: string, trangThaiDon: (string | undefined)[], soPhieuGiao: number): boolean {
   return trangThai === "LapKeHoach" && trangThaiDon.length > 0 && soPhieuGiao === 0 && trangThaiDon.every((t) => t === "Huy")
 }
+
+/**
+ * Thêm đơn vào chuyến ĐANG CHẠY (30/12/2026, Vicky): thủ kho lên thiếu đơn nhưng hàng đã chất lên xe.
+ * `can` = số cần theo mã tồn gốc. layKho = true: hàng lấy thêm từ kho (phiếu xuất + , TheoDon +).
+ * false: hàng đã nằm trong số xuất cho xe (hàng dư) — chỉ TheoDon +.
+ */
+export function themVaoXuat(dong: DongXuat[], can: Record<string, number>, layKho: boolean, tenSp: (id: string) => { Ten: string; DonVi: string; CoVo: boolean }): DongXuat[] {
+  const kq = dong.map((d) => ({ ...d }))
+  for (const [id, n] of Object.entries(can)) {
+    if (n <= 0) continue
+    const d = kq.find((x) => x.SanPhamId === id)
+    if (d) { d.TheoDon = (d.TheoDon ?? 0) + n; if (layKho) d.SoLuong += n }
+    else if (layKho) kq.push({ SanPhamId: id, ...tenSp(id), SoLuong: n, TheoDon: n })
+  }
+  return kq
+}
+
+/** Hàng dư trên xe = còn trên xe − các đơn trong chuyến chưa giao. Thiếu mặt hàng nào thì trả về lỗi. */
+export function thieuHangDu(con: Record<string, number>, chuaGiao: Record<string, number>, can: Record<string, number>, ten: (id: string) => string): string | null {
+  for (const [id, n] of Object.entries(can)) {
+    const du = Math.max(0, (con[id] ?? 0) - (chuaGiao[id] ?? 0))
+    if (n > du) return `${ten(id)}: sổ chỉ ghi dư ${du} trên xe, đơn cần ${n}. Nếu hàng đã chất thêm từ kho thì chọn "Lấy thêm từ kho".`
+  }
+  return null
+}

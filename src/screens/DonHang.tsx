@@ -29,7 +29,7 @@ import { KHACH_HANG, SAN_PHAM } from './cauHinhDanhMuc'
 import { coNoiDung, docNhap, ghiNhap, xoaNhap } from '../lib/nhapDon'
 import { useQuyen } from '../lib/quyen'
 import { luaChonXe, type Chuyen } from '../lib/dieuPhoi'
-import { ganDonVaoChuyen } from '../lib/ganDon'
+import { ganDonVaoChuyen, themDonDangChay } from '../lib/ganDon'
 import { Icon } from '../components/BieuTuong'
 import { useNghe, useNgheMot } from '../lib/nghe'
 import { soVoiHienTai, xemDonChep, xoaDonChep } from '../lib/chepDon'
@@ -435,8 +435,12 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
         id = ref.id
         tinXong = `Đã tạo đơn ${ma ?? '(chưa có mã — mất mạng)'} cho ${kh!.Ten}, giao ${hienNgay(ngay)}`
       }
-      if (!suaDaGan && xeHien.startsWith('c:')) {
+      if (!suaDaGan && /^[cg]:/.test(xeHien)) {
         try {
+          if (xeHien.startsWith('g:')) {
+            const kq = await themDonDangChay(xeHien.slice(2), [id], true)
+            return xong(`${tinXong}, đã thêm vào chuyến đang giao ${kq.Nhan}. Báo tài xế mở app để thấy đơn.${kq.canhBao.length ? ` ⚠ Sổ kho thiếu: ${kq.canhBao.join('; ')}.` : ''}`, tiep)
+          }
           const nhan = await ganDonVaoChuyen(xeHien.slice(2), [id], uid)
           return xong(`${tinXong}, đã vào chuyến ${nhan}.`, tiep)
         } catch (e) {
@@ -639,6 +643,7 @@ function FormDon({ sanPham, xe, duocGan, khach, dau, saoChep, uid, tenToi, tinTr
                   {luaChon.map((o) => <option key={o.gt} value={o.gt}>{o.nhan}</option>)}
                 </select>
                 {xeHien.startsWith('x:') && <small className="ghi-chu">Xe chưa có chuyến ngày {hienNgay(ngay)} — đơn tự vào khi điều phối tạo chuyến.</small>}
+                {xeHien.startsWith('g:') && <small className="canh-bao-chu">⚠ Chỉ chọn khi hàng của đơn này đã nằm trên xe. App trừ tồn kho và cộng hàng lên xe.</small>}
               </label>
             )}
             </>}

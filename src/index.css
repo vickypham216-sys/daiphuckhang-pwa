@@ -2061,3 +2061,8 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .cd-qr { display: block; margin: 12px auto 4px; }
 .cd-qr + small { display: block; text-align: center; }
 .cd-ve { display: block; text-align: center; margin-top: 12px; }
+
+/* Thêm đơn vào chuyến đang chạy (30/12/2026) */
+.them-dang-chay { display: grid; gap: 4px; margin-top: 8px; padding: 12px; border: 1px dashed var(--chinh); border-radius: 8px; }
+.them-dang-chay .o-tick small { display: block; }
+.them-dang-chay .o-tick input { flex: none; }

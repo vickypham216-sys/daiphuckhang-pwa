@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { apChinhXuat, chuyenNenTuHuy, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham } from "./xuatLogic"
+import { apChinhXuat, chuyenNenTuHuy, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham, themVaoXuat, thieuHangDu } from "./xuatLogic"
 
 assert.deepEqual(docDongXuat([{ SanPhamId: "b", SoLuong: 30 }, { SanPhamId: "t", SoLuong: 0 }]), [{ SanPhamId: "b", SoLuong: 30 }])
 assert.match(docDongXuat([{ SanPhamId: "b", SoLuong: 0 }]) as string, /chưa có hàng/)
@@ -23,6 +23,17 @@ assert.match(tinhXuat([{ SanPhamId: "x", Ten: "Mới", SoLuong: 1 }], {}) as str
 
 assert.deepEqual(congLenXe({ b: 3 }, [{ SanPhamId: "b", SoLuong: 20 }, { SanPhamId: "t", SoLuong: 2 }]), { b: 23, t: 2 })
 assert.deepEqual(congLenXe({ b: 23, t: 2 }, [{ SanPhamId: "b", SoLuong: 20 }], -1), { b: 3, t: 2 })
+// Thêm đơn vào chuyến đang chạy.
+{
+  const dong = [{ SanPhamId: "b", Ten: "B", DonVi: "Bình", CoVo: true, SoLuong: 30, TheoDon: 30 }]
+  const ten = (id: string) => ({ Ten: id, DonVi: "", CoVo: false })
+  assert.deepEqual(themVaoXuat(dong, { b: 10, t: 2 }, true, ten).map((d) => [d.SanPhamId, d.SoLuong, d.TheoDon]), [["b", 40, 40], ["t", 2, 2]])
+  assert.deepEqual(themVaoXuat(dong, { b: 10 }, false, ten).map((d) => [d.SoLuong, d.TheoDon]), [[30, 40]])
+  assert.equal(dong[0].SoLuong, 30)
+  assert.equal(thieuHangDu({ b: 25 }, { b: 15 }, { b: 10 }, (x) => x), null)
+  assert.match(thieuHangDu({ b: 25 }, { b: 15 }, { b: 11 }, (x) => x)!, /dư 10 trên xe, đơn cần 11/)
+  assert.match(thieuHangDu({ b: -3 }, {}, { b: 1 }, (x) => x)!, /dư 0/)
+}
 console.log("xuatLogic: OK")
 
 // ── Xuất tự động (10/12/2026) ──
