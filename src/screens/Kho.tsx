@@ -106,7 +106,42 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
     })
     .filter((d) => d.SoLuong > 0)
 
+  type TH = {id:string,meta:string[],image:string,lines:string[][]}
+  const [listTH,listSet]=useState<TH[]>([])
+  const [th,pick]=useState<TH|null>(null)
+  const [notice,msg]=useState('')
+  const [code,keySet]=useState('')
+  const [so,numberSet]=useState('')
+  const [review,check]=useState(false)
+  async function loadTH(id='',reject=false){
+    try{
+      if(id && !reject && (chon.length || ghiChu || traTM || traCK)) return msg('Mở phiếu nhập trống trước khi chọn nháp.')
+      if(reject && !confirm('Bỏ bản nháp này khỏi danh sách chờ?'))return
+      msg('Đang tải…')
+      if(id && !reject){
+        const d=await goi<TH>('dsNhapTanHoa',{id})
+        pick(d); numberSet(d.meta[2]);check(false)
+        const [day,month,year]=d.meta[1].split('/')
+        if(/^\d{2}\/\d{2}\/\d{4}$/.test(d.meta[1])) setNgay(year+'-'+month+'-'+day)
+        setNccId(ncc.find(x=>x.Ten===d.meta[0])?.id??'')
+        msg('')
+      }else{
+        if(reject) await goi('dsNhapTanHoa',{id,reject})
+        const l=await goi<TH[]>('dsNhapTanHoa',{})
+        listSet(l);msg(l.length?'':'Không có phiếu chờ.')
+      }
+    }catch(e){msg(loiMayChu(e))}
+  }
+  async function manageTH(action:string){
+    if(!confirm('Mã cũ sẽ ngừng hoạt động ngay. Tiếp tục?'))return
+    try{
+      keySet('')
+      const r=await goi<{key:string}>('quanLyBotTanHoa',{action})
+      keySet(r.key);msg(r.key?'Sao chép mã một lần vào Nối app trên máy kho.':'Đã ngắt máy kho.')
+    }catch(e){msg(loiMayChu(e))}
+  }
   async function gui() {
+    if(th && (!review || !so.trim())) return setLoi('Kiểm tra ảnh và số phiếu NCC trước khi nhập.')
     setLoi(null)
     if (!nccId) return setLoi('Chưa chọn nhà cung cấp.')
     if (dong.length === 0) return setLoi('Chưa nhập số lượng sản phẩm nào.')
@@ -127,7 +162,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
         await goi('suaPhieuNhap', { PhieuId: phieu.id, NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: ghiChu, LyDo: lyDo, ...tra })
         return xong('Đã sửa phiếu nhập — tồn kho và nợ vỏ NCC đã tính lại.')
       }
-      await goi('nhapHang', { NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: ghiChu, ...tra })
+      await goi('nhapHang', { ...(th?{NylId:th.id,SoPhieuNyl:so.trim()}:{}), NCCId: nccId, Ngay: ngay, Dong: dong, GhiChu: ghiChu, ...tra })
       xong(`Đã nhập ${dong.map((d) => `${d.Ten} × ${d.SoLuong}`).join(', ')}.`)
     } catch (e) {
       setLoi(loiMayChu(e))
@@ -214,6 +249,26 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
   return (
     <section className="the the-rong nhap-kv">
       <div className="nhap-kv-trai">
+      {!phieu && <div style={{background:'#eef7ff',padding:12,overflowWrap:'anywhere'}}>
+        <b>Phiếu Zalo · Tân Hòa</b>
+        {!th && <><button type="button" onClick={()=>loadTH()}>Tải phiếu chờ</button>
+          {laAdmin && <details><summary>Kết nối máy kho</summary>
+          <button type="button" onClick={()=>manageTH('rotate')}>Cấp mã mới</button>
+          <button type="button" onClick={()=>manageTH('off')}>Thu hồi mã</button>
+          {code && <><input readOnly value={code} onFocus={e=>e.target.select()}/><button type="button" onClick={()=>keySet('')}>Ẩn mã</button></>}</details>}
+          {listTH.map(d=><div key={d.id}><button type="button" onClick={()=>loadTH(d.id)}>{d.meta.slice(0,3).join(' · ')} · {d.id.slice(0,6)}</button>
+          <button type="button" onClick={()=>loadTH(d.id,true)}>Bỏ nháp</button></div>)}</>}
+        {notice}
+        {th && <div>
+          <img style={{width:'100%'}} src={'data:image/jpeg;base64,'+th.image} alt="Phiếu gốc"/>
+          <p>{th.meta[0]} · {th.meta[1]} · Vỏ trả {th.meta[3]||'?'} · Tiền hàng {th.meta[4]||'?'} · Thuế {th.meta[5]||'?'} · Tổng {th.meta[6]||'?'}</p>
+          {th.lines.map((r,i)=><div key={i} style={{background:'#fff1bc'}}>{r[0]||'?'} · {r[1]} · Mua {r[2]||'?'} · Tặng {r[3]||'?'}</div>)}
+          <label>Số phiếu NCC <input value={so} maxLength={80} onChange={e=>numberSet(e.target.value)}/></label>
+          <p>Chọn đúng sản phẩm và nhập số thực nhận, giá, vỏ trả ở dưới. Đối chiếu hàng tặng và thuế với tổng tiền.</p>
+          <label><input type="checkbox" checked={review} onChange={e=>check(e.target.checked)}/> Đã đối chiếu với ảnh gốc</label>
+          <button type="button" onClick={()=>{pick(null);setNccId('');setNgay(ngayVN())}} disabled={!!chon.length}>Bỏ chọn khi biểu mẫu trống</button>
+        </div>}
+      </div>}
         <div className="nhap-kv-dau">
           {phieu && <h2>{`Sửa phiếu nhập ${hienNgay(phieu.Ngay)} · ${phieu.TenNCC}`}</h2>}
           <div className="nhap-kv-tim">

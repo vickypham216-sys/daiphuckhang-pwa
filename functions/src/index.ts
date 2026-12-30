@@ -272,7 +272,18 @@ export const nhapHang = onCall(async (req) => {
     if (typeof muonMoi === "string") throw new HttpsError("failed-precondition", muonMoi);
 
     const tenNcc = String(ncc.data()?.Ten ?? "");
+    const nyl=req.data?.NylId;
+    if(nyl!==undefined){
+      const draft=thBox().doc(thId(nyl));
+      const so=String(req.data.SoPhieuNyl??"").trim().toUpperCase();
+      if(!so||so.length>80||(await tx.get(draft)).data()?.status!=="cho") throw new HttpsError("failed-precondition","Số phiếu trống hoặc nháp đã xử lý");
+      const idx=db().collection("SoNhapTanHoa").doc(thHash(JSON.stringify([nccId,so])));
+      if((await tx.get(idx)).exists) throw new HttpsError("already-exists","Trùng số phiếu Zalo của nhà cung cấp");
+      tx.create(idx,{phieu:refPhieu.id});
+      tx.update(draft,{status:"nhap",phieu:refPhieu.id,so});
+    }
     tx.set(refPhieu, {
+      ...(nyl ? {NylId:nyl,SoPhieuNyl:req.data.SoPhieuNyl}:{}),
       Ngay: ngay, NCCId: nccId, TenNCC: tenNcc, Dong: dong, TongTien: tongTienNhap(dong), ...tra,
       GhiChu: ghiChu || null, TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp(),
     });
@@ -2352,5 +2363,50 @@ export const kiemKho = onCall(async (req) => {
       Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc,
     });
     return { MaPhieu: ma, SoLech: dong.filter((d) => d.Lech !== 0).length + (voDong && voDong.Lech !== 0 ? 1 : 0) };
+  });
+});
+
+import {createHash, randomBytes} from "node:crypto";
+const thHash = (s:string) => createHash("sha256").update(s).digest("hex");
+const thCfg = () => db().doc("CauHinhBot/TanHoa");
+const thBox = () => db().collection("NhapZaloTanHoa");
+function thId(id:unknown):string {
+  if(typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id)) throw new HttpsError("invalid-argument","Mã không hợp lệ");
+  return id;
+}
+export const quanLyBotTanHoa = onCall(async req=>{
+  const user = await batBuocQuyen(req,"nhaphang");
+  if(user.VaiTro !== "Admin" || !["rotate","off"].includes(req.data?.action)) throw new HttpsError("permission-denied","Cần quyền Admin");
+  const key = req.data.action === "rotate" ? randomBytes(32).toString("hex") : "";
+  await thCfg().set({hash:key ? thHash(key) : "",uid:user.uid});
+  return {key};
+});
+export const nhanNhapTanHoa = onCall({maxInstances:2},async req=>{
+  const {key,id,meta,lines,image} = req.data ?? {};
+  const hash = thHash(thId(key));
+  thId(id);
+  const row = (r:unknown,n:number) => Array.isArray(r) && r.length===n && r.every(x=>typeof x==="string" && x.length<=300);
+  if(!row(meta,7)||!Array.isArray(lines)||lines.length>80||!lines.every(l=>row(l,4))||
+     typeof image!=="string"||image.length>680000||!image.startsWith("/9j/")||!Buffer.from(image,"base64").subarray(-2).equals(Buffer.from([255,217])))
+    throw new HttpsError("invalid-argument","Kiểm tra định dạng phiếu");
+  await db().runTransaction(async tx=>{
+    if((await tx.get(thCfg())).data()?.hash!==hash) throw new HttpsError("permission-denied","Mã đã tắt hoặc sai");
+    const ref=thBox().doc(id);
+    if(!(await tx.get(ref)).exists) tx.create(ref,{meta,rows:JSON.stringify(lines),image,status:"cho",created:Date.now()});
+  });
+  return {id};
+});
+export const dsNhapTanHoa = onCall(async req=>{
+  const user=await batBuocQuyen(req,"nhaphang");
+  if(!req.data?.id) {
+    const list=await thBox().where("status","==","cho").select("meta").limit(50).get();
+    return list.docs.map(d=>({id:d.id,meta:d.get("meta")}));
+  }
+  const ref=thBox().doc(thId(req.data.id));
+  return db().runTransaction(async tx=>{
+    const d=(await tx.get(ref)).data();
+    if(d?.status!=="cho") throw new HttpsError("failed-precondition","Phiếu đã xử lý hoặc không tồn tại");
+    if(req.data.reject===true){tx.set(ref,{status:"bo",uid:user.uid});return {id:ref.id};}
+    return {id:ref.id,meta:d.meta,image:d.image,lines:JSON.parse(d.rows)};
   });
 });
