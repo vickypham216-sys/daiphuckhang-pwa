@@ -77,6 +77,7 @@ export const NHOM_MENU: NhomMenu[] = [
   { ten: 'Báo cáo', cot: [
     { ten: 'Báo cáo', muc: [
       { ten: 'Doanh thu', mo: 'Theo ngày, xe, khách, sản phẩm', man: 'baocao', con: 'dt', icon: 'doanhthu', q: ['baocao'] },
+      { ten: 'Khách lấy theo tháng', mo: 'Mỗi khách lấy bao nhiêu, từng tháng', man: 'baocao', con: 'khachthang', icon: 'khachbc', q: ['baocao'] },
       { ten: 'Khách lâu không mua / đang nợ', mo: 'Báo cáo khách: cần gọi lại, cần thu nợ', man: 'baocao', con: 'khach', icon: 'khachbc', q: ['baocao'] },
       { ten: 'Tồn kho & vỏ', mo: 'Nhập – xuất – tồn, cân vỏ, hao hụt', man: 'baocao', con: 'kho', icon: 'baocao', q: ['baocao'] },
     ] },
