@@ -18,6 +18,7 @@ import { dinhDangSo } from '../lib/so'
 import type { TaiKhoanNhan } from '../lib/vietQR'
 import type { BanGhi } from './DanhMuc'
 import FormGiao from './GiaoHang'
+import AnhPhieu from '../components/AnhPhieu'
 import FormThuNo from './ThuNo'
 import { conThieu } from '../../functions/src/nopBuLogic'
 import type { PhieuThuSo } from '../../functions/src/thuNoLogic'
@@ -100,6 +101,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
   const [loi, setLoi] = useState<string | null>(null)
   const [tin, setTin] = useState<string | null>(null)
   const [moGiao, setMoGiao] = useState<string | 'taicho' | 'thuno' | null>(null)
+  const [moXong, setMoXong] = useState(false)
   const phieuThu = usePhieuThu(c.id, dangGiao || c.TrangThai === 'VeKho' || c.TrangThai === 'HoanThanh')
 
   // Hàng còn trên xe chưa giao = xuất − đã giao (theo phiếu của chuyến này).
@@ -247,7 +249,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
 
       {/* Khách đã ghi: gọn một dòng, xếp xuống dưới; bấm vào để xem / gửi hoá đơn. */}
       {daGiao.length > 0 && (
-        <details className="cx-xong" open={conGiao.length === 0}>
+        <details className="cx-xong" open={conGiao.length === 0} onToggle={(e) => setMoXong(e.currentTarget.open)}>
           <summary>Đã ghi {daGiao.length} khách</summary>
           <ul>
             {daGiao.map((d) => {
@@ -262,6 +264,7 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
                   </small>
                   {pg.GhiChuGiao && <small className="ghi-chu-don">🚚 {pg.GhiChuGiao}</small>}
                   {!pg.KhongGiao && <span className="hang-nut nho"><NutAnhHoaDon id={pg.id} h={pg as unknown as HoaDon} ma={maHoaDon(d.id, d.MaDon)} nho /></span>}
+                  {!pg.KhongGiao && moXong && <AnhPhieu phieuId={pg.id} ten={`${d.TenKhach} · ${c.Ngay}`} tenToi={chung.tenToi} duocThem />}
                 </li>
               )
             })}

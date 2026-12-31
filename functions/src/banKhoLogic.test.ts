@@ -1,11 +1,14 @@
 import assert from "node:assert/strict"
-import { chuanSoVAT, docCanVAT, docBanKho, doiKhoKhiSua, lapBanKho, nopTienQuay, tinhHuyBanKho, type BanKhoVao } from "./banKhoLogic"
+import { chuanSoVAT, docCanVAT, docNgayBan, docBanKho, doiKhoKhiSua, lapBanKho, nopTienQuay, tinhHuyBanKho, type BanKhoVao } from "./banKhoLogic"
 
 const sp = { b: { Ten: "Bình", DonVi: "Bình", CoVo: true, GiaBan: 50000 }, t: { Ten: "Thùng", DonVi: "Thùng", CoVo: false, GiaBan: 90000 } }
 const o = { sp, khachId: "k", dangNoVo: 0, giaCoc: 50000, duocTangGia: false }
 const vao = (x: Partial<BanKhoVao>): BanKhoVao => ({ Dong: [{ SanPhamId: "b", SoLuong: 4, DonGia: 50000 }], VoThu: 4, KhachNoVo: false, TT: { TienMat: 200000, ChuyenKhoan: 0, GhiNo: 0 }, LyDoGiamGia: null, ...x })
 const lap = (x: Partial<BanKhoVao>, y: Partial<typeof o> | { khachId: null } = {}) => { const r = lapBanKho(vao(x), { ...o, ...y }); assert.ok(typeof r !== "string", String(r)); return r }
 
+// Ngày bán: trống = hôm nay, lùi tối đa 31 ngày, không tương lai
+for (const [v, kq] of [[undefined, "2027-01-01"], [null, "2027-01-01"], ["2027-01-01", "2027-01-01"], ["2026-12-30", "2026-12-30"], ["2026-12-01", "2026-12-01"], ["2026-11-30", null], ["2027-01-02", null], ["2026-02-30", null], ["30/12/2026", null], [5, null]] as const)
+  assert.equal(docNgayBan(v, "2027-01-01"), kq)
 // Đọc dữ liệu vào
 assert.equal(typeof docBanKho({ Dong: [] }), "string")
 assert.equal(typeof docBanKho({ ...vao({}), Dong: [{ SanPhamId: "b", SoLuong: 0, DonGia: 1 }] }), "string")

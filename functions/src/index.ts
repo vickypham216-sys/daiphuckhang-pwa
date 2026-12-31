@@ -34,7 +34,7 @@ import { boCoc, chenhCongNo, coTinhCoc } from "./boCocVoLogic";
 import { NOI_CO_KHACH, dienKhach, gopCongNo, loiGopKhach } from "./gopKhachLogic";
 import { chiaNopBu, type ChuyenThieu, type PhanBu } from "./nopBuLogic";
 import { tinhSuaThu, type NopTien, type PhanBoThu } from "./suaThuLogic";
-import { TEN_TAI_KHO, XE_KHO, chuanSoVAT, docBanKho, docCanVAT, doiKhoKhiSua, idQuay, lapBanKho, nopTienQuay, tinhHuyBanKho, type SpBan } from "./banKhoLogic";
+import { TEN_TAI_KHO, XE_KHO, chuanSoVAT, docBanKho, docCanVAT, docNgayBan, doiKhoKhiSua, idQuay, lapBanKho, nopTienQuay, tinhHuyBanKho, type SpBan } from "./banKhoLogic";
 import { GIA_COC_MAC_DINH, coGiamGia, coGiaoThieu, coTangGia, kiemTraPhieuGiao, tienCoc, tienHang, type DongGiao, type VoGiao } from "./giaoLogic";
 import { buXeAm, tinhDoHangXe, batBuocDem, chenhLech, cong, congNoTuPhieu, soPhaiCo, type PhieuTinh, type TheoSp } from "./ketThucLogic";
 
@@ -1592,7 +1592,9 @@ export const banTaiKho = onCall(async (req) => {
   const ghiChu = typeof req.data?.GhiChu === "string" ? req.data.GhiChu.trim().slice(0, 300) : "";
   const ky = req.data?.ChuKy;
   if (ky != null && (typeof ky !== "string" || !ky.startsWith("data:image/png;base64,") || ky.length > 150000)) throw new HttpsError("invalid-argument", "Ảnh chữ ký không hợp lệ.");
-  const ngay = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  // Lùi ngày (31/12/2026, Vicky): doanh thu, công nợ, quầy tiền theo ngày bán; tồn kho trừ ngay lúc ghi.
+  const ngay = docNgayBan(req.data?.Ngay, new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10));
+  if (!ngay) throw new HttpsError("invalid-argument", "Ngày bán không hợp lệ (không sau hôm nay, lùi tối đa 31 ngày).");
 
   return db().runTransaction(async (tx) => {
     const ref = db().collection("PhieuGiao").doc(id);
@@ -1627,7 +1629,7 @@ export const banTaiKho = onCall(async (req) => {
       throw new HttpsError("failed-precondition", `Sổ kho không đủ: ${thieu.map((k) => `${sp[k]?.Ten ?? k} còn ${Number(snapTon[refTon.findIndex((r) => r.id === k)].data()?.Day ?? 0)}`).join(", ")}.`);
     const voThu = p.Vo.reduce((n, x) => n + x.VoThu, 0);
     const voKho = voThu ? await docVoKho(tx) : null;
-    // Quầy của người bán hôm nay: quầy đã nộp tiền thì mở số kế tiếp.
+    // Quầy của người bán trong ngày bán: quầy đã nộp tiền thì mở số kế tiếp.
     let so = 1;
     let quay = await tx.get(db().collection("Chuyen").doc(idQuay(ngay, nguoi.uid, so)));
     while (quay.exists && quay.data()?.NopTien?.TrangThai === "DaNop") quay = await tx.get(db().collection("Chuyen").doc(idQuay(ngay, nguoi.uid, ++so)));
@@ -2097,6 +2099,7 @@ export const huyHoaDon = onCall(async (req) => {
     const refDon = cu.DonId ? db().collection("DonHang").doc(String(cu.DonId)) : null;
     const don = refDon ? await tx.get(refDon) : null;
     if (don?.data()?.GiaoLaiDon) throw new HttpsError("failed-precondition", "Đơn này đã được lên đơn giao lại — huỷ phiếu thì khách có hai đơn. Sửa / huỷ ở đơn giao lại.");
+    const anhPhieu = await tx.get(db().collection("AnhPhieuGiao").where("PhieuId", "==", id).select());
     const luc = FieldValue.serverTimestamp();
     const ck = cu.CK as { TrangThai: string } | null | undefined;
     const ckDaXuLy = !!ck && ck.TrangThai !== "ChoXacNhan" && (cu.TT?.ChuyenKhoan ?? 0) > 0;
@@ -2133,6 +2136,7 @@ export const huyHoaDon = onCall(async (req) => {
       CongNo: dNo, TraKho: traKho, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
     tx.delete(ref);
     tx.delete(db().collection("ChuKy").doc(id));
+    for (const a of anhPhieu.docs) tx.delete(a.ref);
     if (traTienMat) tx.update(c.ref, { NopTien: nopTienQuay(Number(c.data()?.NopTien?.PhaiNop ?? 0) - traTienMat), SuaLuc: luc, SuaBoi: nguoi.uid });
     if (voKho) ghiVoKho(tx, voKho, voKho.tong - voTra);
     if (refCn && (dNo.NoTien || dNo.NoVo || dNo.CocVo || dNo.TienCoc))

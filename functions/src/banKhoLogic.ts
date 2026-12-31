@@ -114,3 +114,14 @@ export function chuanSoVAT(v: unknown): string | null {
   const s = v.trim().toUpperCase()
   return s === '' || /^[0-9A-Z][0-9A-Z/ .-]{0,29}$/.test(s) ? s : null
 }
+
+/** Ngày bán (31/12/2026): bỏ trống = hôm nay; cho lùi để ghi bù, không cho ngày sau hôm nay. null = sai. */
+export const LUI_NGAY_BAN = 31
+export function docNgayBan(v: unknown, homNay: string): string | null {
+  if (v == null || v === '') return homNay
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null
+  const n = Date.parse(v + 'T00:00:00Z')
+  if (Number.isNaN(n) || new Date(n).toISOString().slice(0, 10) !== v) return null
+  const lui = (Date.parse(homNay + 'T00:00:00Z') - n) / 86_400_000
+  return lui >= 0 && lui <= LUI_NGAY_BAN ? v : null
+}

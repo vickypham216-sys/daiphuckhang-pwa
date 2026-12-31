@@ -3,7 +3,7 @@
 import { dinhDangSo } from './so'
 import { DONG_CONG_TY } from './congTy'
 import { hienNgay, diemGiaoCua } from './donHang'
-import { soSanh, thanhToanHD, type HoaDon } from './hoaDon'
+import { ghiKhacNgay, soSanh, thanhToanHD, type HoaDon } from './hoaDon'
 
 const TEN_CTY = 'Đại Phúc Khang'
 
@@ -65,7 +65,7 @@ export async function veCanvasHoaDon(h: HoaDon, ma: string, chuKy: string | null
   for (const t of DONG_CONG_TY) { y += 20; chu(t, L, y, { size: 14, mau: '#4b5563' }) }
   y += 12; ke(y)
   y += 36
-  chu(ma, L, y, { size: 20, dam: true }); chu(`${hienNgay(h.Ngay)}${h.GioMay ? ' ' + new Date(h.GioMay).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : ''}`, R, y, { can: 'right', mau: '#4b5563' })
+  chu(ma, L, y, { size: 20, dam: true }); chu(`${hienNgay(h.Ngay)}${h.GioMay && !ghiKhacNgay(h) ? ' ' + new Date(h.GioMay).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : ''}`, R, y, { can: 'right', mau: '#4b5563' })
   y += 32; chu('Khách: ' + cat(h.TenKhach, R - L - 70), L, y, { dam: true })
   y += 26; if (h.DiaChi) chu(cat(h.DiaChi, R - L), L, y, { size: 16, mau: '#4b5563' })
   y += 26; chu(h.TaiKho ? `Người bán: ${h.TenNguoiTao} · Nhận tại kho` : `Người giao: ${h.TenNguoiTao} · Xe ${h.BienSo}`, L, y, { size: 16, mau: '#4b5563' })

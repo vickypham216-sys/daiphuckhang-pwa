@@ -28,13 +28,13 @@ export function layGPS(): Promise<{ Lat: number; Lng: number; SaiSo: number }> {
 
 export const ANH_TOI_DA = 200_000 // khớp firestore.rules
 /** Thu nhỏ ảnh còn cạnh dài 900px, JPEG; vẽ lại nên mất luôn thông tin máy / vị trí trong tệp gốc. */
-export async function nenAnh(tep: File): Promise<string> {
+export async function nenAnh(tep: File, buoc = [[900, 0.65], [900, 0.45], [640, 0.5], [480, 0.4]], toiDa = ANH_TOI_DA): Promise<string> {
   const url = URL.createObjectURL(tep)
   try {
     const anh = new Image()
     anh.src = url
     await anh.decode().catch(() => { throw new Error('Không đọc được ảnh này. Chọn ảnh JPG / PNG khác.') })
-    for (const [canh, cl] of [[900, 0.65], [900, 0.45], [640, 0.5], [480, 0.4]]) {
+    for (const [canh, cl] of buoc) {
       const tl = Math.min(1, canh / Math.max(anh.naturalWidth, anh.naturalHeight))
       const c = document.createElement('canvas')
       c.width = Math.max(1, Math.round(anh.naturalWidth * tl))
@@ -44,10 +44,14 @@ export async function nenAnh(tep: File): Promise<string> {
       g.fillRect(0, 0, c.width, c.height)
       g.drawImage(anh, 0, 0, c.width, c.height)
       const d = c.toDataURL('image/jpeg', cl)
-      if (d.length <= ANH_TOI_DA) return d
+      if (d.length <= toiDa) return d
     }
     throw new Error('Ảnh quá nặng, chụp lại giúp.')
   } finally {
     URL.revokeObjectURL(url)
   }
 }
+
+/** Ảnh phiếu giấy: giữ nét hơn ảnh nhà để đọc được chữ viết tay và chữ ký. */
+export const ANH_PHIEU_TOI_DA = 400_000 // khớp firestore.rules AnhPhieuGiao
+export const nenAnhPhieu = (tep: File) => nenAnh(tep, [[1500, 0.6], [1500, 0.45], [1200, 0.45], [1000, 0.35]], ANH_PHIEU_TOI_DA)
