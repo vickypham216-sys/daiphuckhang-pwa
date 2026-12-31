@@ -1,3 +1,4 @@
+import {QuyDoiNcc} from './QuyDoiNcc'
 // Danh sách hàng hóa (09/12/2026, theo mẫu Vicky gửi): bộ lọc bên trái, bảng
 // một dòng / sản phẩm: giá bán, giá vốn (giá nhập gần nhất), tồn kho, trên xe,
 // khách đặt, bán TB/ngày, dự kiến hết hàng. Dòng tổng ở đầu bảng.
@@ -107,6 +108,7 @@ export default function HangHoa() {
           <h2>Hàng hóa <small className="ghi-chu">· {ds.length} mặt hàng</small></h2>
           {xemGiaVon && <p className="ghi-chu">Giá trị tồn ≈ <b>{dinhDangSo(giaTriTon)}đ</b>{thieuGia ? ` · ${thieuGia} mặt hàng chưa có giá nhập` : ''}</p>}
         </div>
+        {co('nhaphang') && <QuyDoiNcc/>}
         {loi && <p className="loi">{loi}</p>}
         {!spRaw ? <p className="ghi-chu">Đang tải…</p> : (
           <div className="bang-cuon">

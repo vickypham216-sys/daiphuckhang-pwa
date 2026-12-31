@@ -278,9 +278,25 @@ export const nhapHang = onCall(async (req) => {
       if(req.data.TongNyl!==undefined && (!Number.isSafeInteger(req.data.TongNyl)||req.data.TongNyl!==tongTienNhap(dong))) throw new HttpsError("invalid-argument","Tổng phiếu Zalo không khớp.");
       const draft=thBox().doc(thId(nyl));
       const so=String(req.data.SoPhieuNyl??"").trim().toUpperCase();
-      if(!so||so.length>80||(await tx.get(draft)).data()?.status!=="cho") throw new HttpsError("failed-precondition","Số phiếu trống hoặc nháp đã xử lý");
+      const source=await tx.get(draft);
+      if(!so||so.length>80||source.data()?.status!=="cho") throw new HttpsError("failed-precondition","Số phiếu trống hoặc nháp đã xử lý");
       const idx=db().collection("SoNhapTanHoa").doc(thHash(JSON.stringify([nccId,so])));
       if((await tx.get(idx)).exists) throw new HttpsError("already-exists","Trùng số phiếu Zalo của nhà cung cấp");
+      if(req.data.QuyDoi!==undefined){
+        let plans;
+        try{plans=qdPlan(nccId,JSON.parse(source.get("rows")),req.data.QuyDoi,dong);}
+        catch(e){throw new HttpsError("invalid-argument",e instanceof Error?e.message:"Kiểm tra quy đổi");}
+        const entries=[...plans].map(([key,v])=>({...v,ref:qdBox().doc(thHash(key))}));
+        const current=await Promise.all(entries.map(x=>tx.get(x.ref)));
+        entries.forEach(({id,prev,row,ref},i)=>{
+          const old=current[i].data();
+          if(old?.product===id)return;
+          if((old?.version??"")!==prev)throw new HttpsError("aborted","Quy đổi vừa thay đổi. Mở lại phiếu để đối chiếu.");
+          const prod=sp.find(x=>x.id===id);
+          if(!prod||prod.get("TrangThai")==="Inactive")throw new HttpsError("failed-precondition","Sản phẩm đã ngừng.");
+          tx.set(ref,{ncc:nccId,supplier:tenNcc,name:row[0],unit:row[1],code:row[4]??"",product:id,title:prod.get("Ten")??id,version:refPhieu.id,uid:nguoi.uid,updated:Date.now()});
+        });
+      }
       tx.create(idx,{phieu:refPhieu.id});
       tx.update(draft,{status:"nhap",phieu:refPhieu.id,so});
     }
@@ -2437,7 +2453,7 @@ export const nhanNhapTanHoa = onCall({maxInstances:2},async req=>{
   const hash = thHash(thId(key));
   thId(id);
   const row = (r:unknown,n:number) => Array.isArray(r) && r.length===n && r.every(x=>typeof x==="string" && x.length<=300);
-  if(!row(meta,7)||!Array.isArray(lines)||lines.length>80||!lines.every(l=>row(l,4))||
+  if(!row(meta,7)||!Array.isArray(lines)||lines.length>80||!lines.every(l=>row(l,4)||row(l,5))||
      typeof image!=="string"||image.length>680000||!image.startsWith("/9j/")||!Buffer.from(image,"base64").subarray(-2).equals(Buffer.from([255,217])))
     throw new HttpsError("invalid-argument","Kiểm tra định dạng phiếu");
   await db().runTransaction(async tx=>{
@@ -2460,4 +2476,34 @@ export const dsNhapTanHoa = onCall(async req=>{
     if(req.data.reject===true){tx.set(ref,{status:"bo",uid:user.uid});return {id:ref.id};}
     return {id:ref.id,meta:d.meta,image:d.image,lines:JSON.parse(d.rows)};
   });
+});
+
+import {qdKey,qdPlan} from "./quyDoiNcc";
+const qdBox=()=>db().collection("QuyDoiNhapNcc");
+export const quyDoiNhapNcc=onCall(async req=>{
+ const u=await batBuocQuyen(req,"nhaphang");
+ const {ncc,id,action,version}=req.data??{};
+ if(action==="list"){
+  const docs=await qdBox().get();
+  return docs.docs.map(d=>({...d.data(),id:d.id,admin:u.VaiTro==="Admin"}));
+ }
+ if(action==="forget"){
+  if(u.VaiTro!=="Admin")throw new HttpsError("permission-denied","Chỉ quản trị viên được gỡ quy đổi.");
+  const ref=qdBox().doc(thId(id));
+  await db().runTransaction(async tx=>{
+   const doc=await tx.get(ref);
+   if(!doc.exists||doc.get("version")!==version)throw new HttpsError("aborted","Quy đổi đã thay đổi. Tải lại danh sách.");
+   tx.delete(ref);
+  });
+  return {ok:true};
+ }
+ if(typeof ncc!=="string"||!ncc||ncc.length>300||ncc.includes("/"))throw new HttpsError("invalid-argument","Chọn nhà cung cấp.");
+ const d=(await thBox().doc(thId(id)).get()).data();
+ if(d?.status!=="cho")throw new HttpsError("failed-precondition","Phiếu không còn chờ duyệt.");
+ const rows:string[][]=JSON.parse(d.rows);
+ return Promise.all(rows.map(async r=>{
+  const key=qdKey(ncc,r);
+  const data=key?(await qdBox().doc(thHash(key)).get()).data():undefined;
+  return {product:data?.product??"",version:data?.version??"",valid:!!key};
+ }));
 });

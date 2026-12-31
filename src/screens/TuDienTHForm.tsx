@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {goi,loiMayChu} from '../lib/goiMayChu'
 import {calcTH,supplierTH,matchTH,numTH,type RefTH} from './tuDienTH'
 
@@ -9,7 +9,28 @@ export function TuDienTH({d,products,suppliers,stock,back,done}:{
 }){
  const [supplier,setSupplier]=useState(()=>supplierTH(d.meta[0],suppliers,d.lines.map(r=>r[0])))
  const [meta,setMeta]=useState(()=>[...d.meta])
- const [rows,setRows]=useState(()=>d.lines.map(([raw,unit,buy,gift])=>({raw,unit,buy,gift,id:matchTH(raw,products,unit)})))
+ type MapTH={product:string,version:string,valid:boolean}
+ const [learn,remember]=useState(true)
+ const [links,setLinks]=useState<MapTH[]>([])
+ const [loading,wait]=useState(false)
+ const [problem,warn]=useState('')
+ const [retry,reload]=useState(0)
+ const [chosen,choose]=useState<Record<number,string>>({})
+ const [base,setRows]=useState(()=>d.lines.map(([raw,unit,buy,gift])=>({raw,unit,buy,gift})))
+ useEffect(()=>{
+  let live=true
+  setLinks([]);choose({});warn('');wait(!!supplier)
+  if(supplier)goi<MapTH[]>('quyDoiNhapNcc',{id:d.id,ncc:supplier}).then(a=>{
+   if(live)setLinks(a)
+  }).catch(e=>{if(live)warn(loiMayChu(e))}).finally(()=>{if(live)wait(false)})
+  return ()=>{live=false}
+ },[supplier,d.id,retry])
+ const rows=base.map((r,i)=>{
+  const saved=links[i]?.product
+  const id=chosen[i]??(saved?(products.some(p=>p.id===saved)?saved:''):matchTH(r.raw,products,r.unit))
+  return {...r,id}
+ })
+ const changed=rows.some((r,i)=>links[i]?.product&&links[i].product!==r.id)
  const [amounts,setAmounts]=useState<Record<string,string>>({})
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
@@ -18,7 +39,7 @@ export function TuDienTH({d,products,suppliers,stock,back,done}:{
  const [, ,invoice,v,net,tax,gross]=meta
  const total=numTH(gross),returns=numTH(v)
  const {lines,err,paid}=calcTH(rows,products,amounts,total,returns)
- const issue=!suppliers.some(x=>x.id===supplier)||!invoice.trim()||invoice.length>80||!date||isNaN(Date.parse(date))?'Chọn nhà cung cấp, kiểm tra số phiếu và ngày.':
+ const issue=loading?'Đang tra quy đổi…':supplier&&links.length!==rows.length?'Chưa tải được quy đổi. Thử lại trước khi xác nhận.':!suppliers.some(x=>x.id===supplier)||!invoice.trim()||invoice.length>80||!date||isNaN(Date.parse(date))?'Chọn nhà cung cấp, kiểm tra số phiếu và ngày.':
    numTH(net)+numTH(tax)!==total||!Number.isSafeInteger(total)?'Tiền hàng + thuế phải bằng tổng thanh toán. Điền 0 nếu không có thuế.':
    returns>stock?'Số vỏ trả vượt tồn vỏ rỗng.':err
  function field(i:number,label:string){
@@ -30,6 +51,7 @@ export function TuDienTH({d,products,suppliers,stock,back,done}:{
   try{
    const Dong=lines.map(x=>({SanPhamId:x.id,Ten:String(x.p!.Ten),DonVi:String(x.p!.DonVi??''),CoVo:x.p!.CoVo===true,SoLuong:x.qty,DonGia:x.price,VoTra:x.vo}))
    await goi('nhapHang',{NylId:d.id,SoPhieuNyl:invoice.trim(),NCCId:supplier,Ngay:date,Dong,TongNyl:total,
+    ...(learn?{QuyDoi:rows.map((r,i)=>({id:r.id,prev:links[i].version,qty:numTH(r.buy)+numTH(r.gift)}))}:{}),
     GhiChu:['Zalo '+invoice.trim(),'Tiền hàng '+net,'Thuế '+tax,...lines.map(x=>String(x.p!.Ten)+' mua '+x.buy+' tặng '+x.gift)].join(' · ').slice(0,300)})
    done('Đã nhập kho phiếu '+invoice+' · '+money(total))
   }catch(e){setError(loiMayChu(e));setBusy(false)}
@@ -40,11 +62,17 @@ export function TuDienTH({d,products,suppliers,stock,back,done}:{
  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,380px),1fr))',gap:18}}>
  <div><img style={{width:'100%'}} src={'data:image/jpeg;base64,'+d.image} alt="Phiếu gốc"/></div>
  <fieldset disabled={busy} style={{border:0,minWidth:0,display:'grid',gap:10}} onChange={()=>{check(false);setError('')}}>
- <label>Nhà cung cấp · {meta[0]}<select style={yellow} value={supplier} onChange={e=>setSupplier(e.target.value)}><option value="">Chọn nhà cung cấp</option>{suppliers.map(x=><option key={x.id} value={x.id}>{String(x.Ten)}</option>)}</select></label>
+ <label>Nhà cung cấp · {meta[0]}<select style={yellow} value={supplier} onChange={e=>{setLinks([]);choose({});setAmounts({});setSupplier(e.target.value)}}><option value="">Chọn nhà cung cấp</option>{suppliers.map(x=><option key={x.id} value={x.id}>{String(x.Ten)}</option>)}</select></label>
+ {loading&&<p>Đang tra quy đổi theo nhà cung cấp…</p>}
+ {problem&&<p role="alert">{problem} <button type="button" onClick={()=>reload(retry+1)}>Thử lại</button></p>}
+ <label><input type="checkbox" checked={learn} onChange={e=>remember(e.target.checked)}/> Ghi nhớ quy đổi cho nhà cung cấp này sau khi nhập thành công</label>
+ {changed&&learn&&<p style={yellow}>Bạn đang thay quy đổi đã lưu. Lần sau app sẽ dùng sản phẩm vừa chọn.</p>}
  {field(2,'Số phiếu NCC')}<label>Ngày nhập<input type="date" style={yellow} value={date} onChange={e=>setDate(e.target.value)}/></label>
  {rows.map((r,i)=><div key={i} style={{borderTop:'1px solid #ccc',paddingTop:8}}>
- <label>{r.raw||'Chưa rõ sản phẩm'} · {r.unit}<select style={r.id && matchTH(r.raw,products,r.unit)===r.id?{...yellow,background:"white",border:"1px solid #aac5cc"}:yellow} value={r.id} onChange={e=>setRows(rows.map((x,j)=>i===j?{...x,id:e.target.value}:x))}><option value="">Chọn đúng sản phẩm</option>{products.map(x=><option key={x.id} value={x.id}>{String(x.Ten)} · {String(x.DonVi??'')}</option>)}</select></label>
- <div style={{display:'flex',gap:8}}>{(['buy','gift'] as const).map(k=><label key={k}>{k==='buy'?'Mua':'Tặng'}<input inputMode="numeric" style={yellow} value={r[k]} onChange={e=>setRows(rows.map((x,j)=>i===j?{...x,[k]:e.target.value}:x))}/></label>)}</div>
+ {links[i]?.product&&<small>{products.some(p=>p.id===links[i].product)?'Đã học · '+String(products.find(p=>p.id===links[i].product)?.Ten):'Hàng đã ngừng hoặc không còn trong danh mục. Chọn lại.'}</small>}
+ {links[i]?.valid===false&&<small>Thiếu tên hoặc đơn vị nên không ghi nhớ dòng này.</small>}
+ <label>{d.lines[i][4]||''} {r.raw||'Chưa rõ sản phẩm'} · {r.unit}<select style={r.id && (links[i]?.product||matchTH(r.raw,products,r.unit))===r.id?{...yellow,background:"white",border:"1px solid #aac5cc"}:yellow} disabled={loading} value={r.id} onChange={e=>{choose({...chosen,[i]:e.target.value});setAmounts({})}}><option value="">Chọn đúng sản phẩm</option>{products.map(x=><option key={x.id} value={x.id}>{String(x.Ten)} · {String(x.DonVi??'')}</option>)}</select></label>
+ <div style={{display:'flex',gap:8}}>{(['buy','gift'] as const).map(k=><label key={k}>{k==='buy'?'Mua':'Tặng'}<input inputMode="numeric" style={yellow} value={r[k]} onChange={e=>setRows(base.map((x,j)=>i===j?{...x,[k]:e.target.value}:x))}/></label>)}</div>
  </div>)}
  {field(3,'Vỏ trả NCC · ghi 0 nếu không trả')}{field(4,'Tiền hàng')}{field(5,'Thuế GTGT')}{field(6,'Tổng thanh toán')}
  {lines.map(x=>x.p&&<div key={x.id}>{paid>1&&x.buy>0&&<label>Thành tiền gồm thuế · {String(x.p.Ten)}<input style={yellow} inputMode="numeric" value={amounts[x.id]??''} onChange={e=>setAmounts({...amounts,[x.id]:e.target.value})}/></label>}
