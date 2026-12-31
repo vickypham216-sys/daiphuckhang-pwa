@@ -14,7 +14,8 @@ import {
 } from 'firebase/firestore'
 import { laQuayKho } from '../../functions/src/banKhoLogic'
 import { db } from '../lib/firebase'
-import { ganDonVaoChuyen, themDonDangChay } from '../lib/ganDon'
+import { boGiaoLai, donSangNgay, ganDonVaoChuyen, themDonDangChay } from '../lib/ganDon'
+import { donCuChuaGiao } from '../lib/donCu'
 import { goi } from '../lib/goiMayChu'
 import { useQuyen } from '../lib/quyen'
 import { dinhDangSo } from '../lib/so'
@@ -268,6 +269,8 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     () => query(collection(db, 'DonHang'), where('NgayGiao', '==', ngay)),
     [ngay],
   )
+  // Đơn ngày trước chưa giao được (31/12/2026): còn chờ gán, hoặc tài xế báo không giao được.
+  const { ds: conCho, loi: loiCho } = useTruyVan<Don>(() => query(collection(db, 'DonHang'), where('TrangThai', 'in', ['Moi', 'KhongGiao'])), [])
   // 7 ngày gần nhất — chỉ để điền sẵn tổ xe. Lọc 1 trường nên không cần chỉ mục.
   const { ds: ganDay } = useTruyVan<Chuyen>(
     () => query(collection(db, 'Chuyen'), where('Ngay', '>=', ngayVN(-7))),
@@ -292,11 +295,15 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     .filter((d) => d.TrangThai === 'Moi')
     .sort((a, b) => a.DiaChi.localeCompare(b.DiaChi, 'vi'))
 
+  const donCu = useMemo(() => donCuChuaGiao(conCho ?? [], ngay, ngayVN()), [conCho, ngay])
+  const choHet = [...donCu, ...donCho]
+  const khachHomNay = new Set((donRaw ?? []).filter((d) => d.TrangThai !== 'Huy').map((d) => d.KhachHangId))
+
   // Bỏ chọn đơn không còn "chờ" (người khác vừa gán / Sales vừa huỷ).
   useEffect(() => {
-    const con = new Set(donCho.map((d) => d.id))
+    const con = new Set(choHet.map((d) => d.id))
     if ([...chon].some((id) => !con.has(id))) setChon(new Set([...chon].filter((id) => con.has(id))))
-  }, [donRaw]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [donRaw, donCu]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function lam(viec: () => Promise<void>, tinXong: string) {
     setLoi(null)
@@ -312,12 +319,16 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     }
   }
 
+  // Đơn đang chọn, giữ thứ tự đang hiện; đơn ngày trước phải dời ngày trước khi gán.
+  const daChon = () => ({ cu: donCu.map((d) => d.id).filter((id) => chon.has(id)), nay: donCho.map((d) => d.id).filter((id) => chon.has(id)) })
+
   // Gán: một transaction đọc chuyến + từng đơn, chỉ ghi khi chuyến còn đang
   // xếp và MỌI đơn còn "chờ" — hai người cùng gán một đơn thì người sau bị từ chối.
   const ganVao = (c: CoId<Chuyen>) => {
-    const ids = donCho.map((d) => d.id).filter((id) => chon.has(id)) // giữ thứ tự đang hiện
+    const { cu, nay } = daChon()
+    const ids = [...cu, ...nay]
     return lam(async () => {
-      await ganDonVaoChuyen(c.id, ids, uid)
+      await ganDonVaoChuyen(c.id, [...await donSangNgay(c.id, cu), ...nay], uid)
       setChon(new Set())
     }, `Đã gán ${ids.length} đơn vào ${nhanChuyen(c)}.`)
   }
@@ -326,10 +337,11 @@ export default function DieuPhoi({ uid }: { uid: string }) {
   const [them, setThem] = useState<string | null>(null)
   const [layKho, setLayKho] = useState(true)
   const themVao = async (c: CoId<Chuyen>) => {
-    const ids = donCho.map((d) => d.id).filter((id) => chon.has(id))
+    const { cu, nay } = daChon()
+    const ids = [...cu, ...nay]
     setLoi(null); setTin(null); setBan(true)
     try {
-      const kq = await themDonDangChay(c.id, ids, layKho)
+      const kq = await themDonDangChay(c.id, [...await donSangNgay(c.id, cu), ...nay], layKho)
       setChon(new Set()); setThem(null); setLayKho(true)
       setTin(`Đã thêm ${ids.length} đơn vào ${kq.Nhan}. Gọi báo tài xế ${c.TaiXe.HoTen} mở app để thấy đơn mới.${kq.canhBao.length ? ` ⚠ Sổ kho thiếu: ${kq.canhBao.join('; ')}. Kiểm lại tồn kho.` : ''}`)
     } catch (e) { setLoi((e as Error).message) }
@@ -401,7 +413,43 @@ export default function DieuPhoi({ uid }: { uid: string }) {
     if (!confirm(`Kết thúc ${nhanChuyen(c)} ngày ${hienNgay(c.Ngay)} thay tài xế ${c.TaiXe.HoTen}?\n\nTiền mặt trên phiếu của chuyến sẽ chuyển sang "Nhận tiền tài xế".`)) return
     return lam(() => goi('tuChotChuyen', { ChuyenId: c.id, KetThucThay: true }), `Đã kết thúc ${nhanChuyen(c)} ngày ${hienNgay(c.Ngay)}.`)
   }
-  const loiTai = loiChuyen || loiDon || loiNv
+  const chonNhom = (ds: CoId<Don>[], bat: boolean) => {
+    const s = new Set(chon)
+    for (const d of ds) if (bat) s.add(d.id); else s.delete(d.id)
+    setChon(s)
+  }
+  const boLai = (d: CoId<Don>) => {
+    if (!confirm(`Khách ${d.TenKhach} không lấy đơn này nữa?\n\nĐơn sẽ không hiện ở Điều phối nữa. Hoá đơn "không giao được" vẫn giữ.`)) return
+    return lam(() => boGiaoLai(d.id), `Đã bỏ đơn của ${d.TenKhach}, không giao lại.`)
+  }
+  const theDon = (d: CoId<Don>) => (
+            <li key={d.id}>
+              <label className="o-tick don-cho">
+                <input
+                  type="checkbox"
+                  checked={chon.has(d.id)}
+                  onChange={(e) => {
+                    const s = new Set(chon)
+                    if (e.target.checked) s.add(d.id)
+                    else s.delete(d.id)
+                    setChon(s)
+                  }}
+                />
+                <span>
+                  <strong>{d.TenKhach}</strong>
+                  {d.NgayGiao < ngay && <small className="dp-nhan-cu">{d.TrangThai === 'KhongGiao' ? 'Không giao được' : 'Chưa giao'} {hienNgay(d.NgayGiao)}{d.MaDon ? ` · ${d.MaDon}` : ''}</small>}
+                  {d.NgayGiao < ngay && khachHomNay.has(d.KhachHangId) && <small className="dp-nhan-cu">⚠ Khách đã có đơn khác trong ngày, kiểm lại kẻo giao hai lần</small>}
+                  {diemGiaoCua(d).length > 0 && <small>🚚 Giao hộ {diemGiaoCua(d).length} điểm: {diemGiaoCua(d).map((x) => x.Ten).join(', ')}</small>}
+                  <small>📍 {d.DiaChi}</small>
+                  <small>{tomTatDong(d.Dong)}</small>
+                  {d.XeDuKien && <small>🚚 Dự kiến xe {d.XeDuKien.BienSo}</small>}
+                </span>
+              </label>
+              {d.TrangThai === 'KhongGiao' && <button type="button" className="nut-lien" disabled={ban} onClick={() => boLai(d)}>Khách không lấy nữa</button>}
+            </li>
+  )
+
+  const loiTai = loiChuyen || loiDon || loiCho || loiNv
   // Bố cục (12/12/2026): máy tính 2 cột — đơn chờ gán (trái, dính khi cuộn) |
   // các chuyến (phải); chọn đơn bên trái rồi bấm "Gán" ở chuyến mà không cuộn.
   return (
@@ -439,44 +487,38 @@ export default function DieuPhoi({ uid }: { uid: string }) {
       <div className="dp-luoi">
       {/* Đơn chờ gán */}
       <section className="the the-rong dp-trai">
-        <h2>Đơn chờ gán xe ({donCho.length})</h2>
+        <h2>Đơn chờ gán xe ({choHet.length})</h2>
         {!donRaw && <p>Đang tải…</p>}
-        {donRaw && donCho.length === 0 && <p className="ghi-chu">Không còn đơn nào chờ gán.</p>}
+        <div className="dp-cuon">
+        {donCu.length > 0 && (
+          <div className="dp-don-cu">
+            <h3>Ngày trước chưa giao ({donCu.length})</h3>
+            {donCu.length > 1 && (
+              <label className="o-tick">
+                <input type="checkbox" checked={donCu.every((d) => chon.has(d.id))} onChange={(e) => chonNhom(donCu, e.target.checked)} />
+                Chọn tất cả đơn ngày trước
+              </label>
+            )}
+            <ul className="ds-don-cho dp-ds-cho">{donCu.map(theDon)}</ul>
+            <p className="ghi-chu">Gán vào chuyến là đơn tự đổi sang ngày {hienNgay(ngay)}. Khách không lấy nữa thì huỷ đơn ở mục Đặt hàng.</p>
+            {donCho.length > 0 && <h3>Đơn trong ngày ({donCho.length})</h3>}
+          </div>
+        )}
+        {donRaw && choHet.length === 0 && <p className="ghi-chu">Không còn đơn nào chờ gán.</p>}
         {donCho.length > 1 && (
           <label className="o-tick">
             <input
               type="checkbox"
-              checked={chon.size === donCho.length}
-              onChange={(e) => setChon(e.target.checked ? new Set(donCho.map((d) => d.id)) : new Set())}
+              checked={donCho.every((d) => chon.has(d.id))}
+              onChange={(e) => chonNhom(donCho, e.target.checked)}
             />
             Chọn tất cả
           </label>
         )}
         <ul className="ds-don-cho dp-ds-cho">
-          {donCho.map((d) => (
-            <li key={d.id}>
-              <label className="o-tick don-cho">
-                <input
-                  type="checkbox"
-                  checked={chon.has(d.id)}
-                  onChange={(e) => {
-                    const s = new Set(chon)
-                    if (e.target.checked) s.add(d.id)
-                    else s.delete(d.id)
-                    setChon(s)
-                  }}
-                />
-                <span>
-                  <strong>{d.TenKhach}</strong>
-                  {diemGiaoCua(d).length > 0 && <small>🚚 Giao hộ {diemGiaoCua(d).length} điểm: {diemGiaoCua(d).map((x) => x.Ten).join(', ')}</small>}
-                  <small>📍 {d.DiaChi}</small>
-                  <small>{tomTatDong(d.Dong)}</small>
-                  {d.XeDuKien && <small>🚚 Dự kiến xe {d.XeDuKien.BienSo}</small>}
-                </span>
-              </label>
-            </li>
-          ))}
+          {donCho.map(theDon)}
         </ul>
+        </div>
         {chon.size > 0 && (
           <div className="dp-da-chon">
             <span>Đã chọn <b>{chon.size}</b> đơn — bấm <b>Gán</b> ở chuyến muốn giao, hoặc <b>Thêm</b> ở chuyến đang giao.</span>
@@ -555,7 +597,7 @@ export default function DieuPhoi({ uid }: { uid: string }) {
                 </li>
               ))}
             </ol>
-            {mo && donCho.length > 0 && (
+            {mo && choHet.length > 0 && (
               <div className="hang-nut">
                 <button disabled={ban || chon.size === 0} onClick={() => ganVao(c)}>
                   {chon.size > 0 ? `Gán ${chon.size} đơn vào chuyến này` : 'Chọn đơn chờ để gán'}
@@ -568,7 +610,7 @@ export default function DieuPhoi({ uid }: { uid: string }) {
               </div>
             ) : (
               <div className="them-dang-chay">
-                <b>Thêm {chon.size} đơn: {donCho.filter((d) => chon.has(d.id)).map((d) => `${d.TenKhach} (${tomTatDong(d.Dong)})`).join('; ')}</b>
+                <b>Thêm {chon.size} đơn: {choHet.filter((d) => chon.has(d.id)).map((d) => `${d.TenKhach} (${tomTatDong(d.Dong)})`).join('; ')}</b>
                 <label className="o-tick"><input type="radio" name={'tdc' + c.id} checked={layKho} onChange={() => setLayKho(true)} /><span>Lấy thêm từ kho<small>Đơn lên thiếu nên kho chưa trừ số này. App trừ kho và cộng lên xe.</small></span></label>
                 <label className="o-tick"><input type="radio" name={'tdc' + c.id} checked={!layKho} onChange={() => setLayKho(false)} /><span>Dùng hàng dư đã ghi trên xe<small>Kho đã xuất dư cho xe rồi. App chỉ gán đơn, không trừ kho nữa.</small></span></label>
                 <div className="hang-nut">

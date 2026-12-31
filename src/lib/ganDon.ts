@@ -27,6 +27,16 @@ export async function ganDonVaoChuyen(chuyenId: string, donIds: string[], uid: s
   })
 }
 
+/** Đơn ngày trước chưa giao: dời sang ngày của chuyến (máy chủ), trả id đơn để gán. */
+export async function donSangNgay(chuyenId: string, donIds: string[]): Promise<string[]> {
+  if (!donIds.length) return []
+  try { return (await goi('donSangNgay', { ChuyenId: chuyenId, DonIds: donIds }) as { Ids: string[] }).Ids } catch (e) { throw new Error(loiMayChu(e)) }
+}
+/** Đơn "không giao được" mà khách không lấy nữa: thôi hiện ở Điều phối. */
+export async function boGiaoLai(donId: string) {
+  try { await goi('donSangNgay', { DonIds: [donId], Bo: true }) } catch (e) { throw new Error(loiMayChu(e)) }
+}
+
 /** Thêm đơn vào chuyến ĐANG CHẠY (hàng đã trên xe). layKho: trừ kho và cộng lên xe; không thì dùng hàng dư trên xe. */
 export async function themDonDangChay(chuyenId: string, donIds: string[], layKho: boolean): Promise<{ Nhan: string; canhBao: string[] }> {
   try { return await goi('themDonChuyenDangChay', { ChuyenId: chuyenId, DonIds: donIds, LayKho: layKho }) as { Nhan: string; canhBao: string[] } } catch (e) { throw new Error(loiMayChu(e)) }

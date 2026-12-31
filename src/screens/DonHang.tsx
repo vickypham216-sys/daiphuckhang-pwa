@@ -795,7 +795,7 @@ function ChiTietDon({ d, daTra, giao, sp, kh, sua, huy, saoChep, uid, tenToi }: 
         <dl>
           <dt>Mã đặt hàng</dt><dd><b>{d.MaDon ?? '—'}</b></dd>
           <dt>Mã KH</dt><dd>{String(kh?.MaKH ?? '—')}</dd>
-          <dt>Ngày giao</dt><dd>{hienNgay(d.NgayGiao)}</dd>
+          <dt>Ngày giao</dt><dd>{hienNgay(d.NgayGiao)}{d.NgayGiaoGoc && d.NgayGiaoGoc !== d.NgayGiao && <small> (dời từ {hienNgay(d.NgayGiaoGoc)}{d.GiaoLaiTu?.MaDon ? `, giao lại ${d.GiaoLaiTu.MaDon}` : ''})</small>}</dd>
           <dt>Xe giao</dt><dd>{d.XeGan ?? (d.XeDuKien ? `dự kiến ${d.XeDuKien.BienSo}` : 'chưa gán')}</dd>
         </dl>
         <dl>

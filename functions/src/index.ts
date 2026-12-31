@@ -25,6 +25,7 @@ import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
 import { apChinhXuat, chuyenNenTuHuy, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham, themVaoXuat, thieuHangDu, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, docNgayThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
+import { donGiaoLai, loiDonSangNgay } from "./giaoLaiLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
@@ -2067,6 +2068,7 @@ export const huyHoaDon = onCall(async (req) => {
     const cn = refCn ? (await tx.get(refCn)).data() ?? {} : {};
     const refDon = cu.DonId ? db().collection("DonHang").doc(String(cu.DonId)) : null;
     const don = refDon ? await tx.get(refDon) : null;
+    if (don?.data()?.GiaoLaiDon) throw new HttpsError("failed-precondition", "Đơn này đã được lên đơn giao lại — huỷ phiếu thì khách có hai đơn. Sửa / huỷ ở đơn giao lại.");
     const luc = FieldValue.serverTimestamp();
     const ck = cu.CK as { TrangThai: string } | null | undefined;
     const ckDaXuLy = !!ck && ck.TrangThai !== "ChoXacNhan" && (cu.TT?.ChuyenKhoan ?? 0) > 0;
@@ -2213,6 +2215,54 @@ export const doiChuyenDon = onCall(async (req) => {
       MoTa: tenMoi ? `Đổi xe: ${tenCu} → ${tenMoi}${chuyenHang ? " (chuyển cả hàng)" : ""}` : `Bỏ khỏi ${tenCu}, trả về chờ gán`,
       ThayDoi: [{ Truong: "XeGan", Cu: tenCu, Moi: tenMoi ?? "" }] });
     return { TenCu: tenCu, TenMoi: tenMoi, ChuyenHang: chuyenHang };
+  });
+});
+
+// ── Đơn ngày trước chưa giao được → ngày của chuyến mới (31/12/2026, Vicky) ──
+// Gọi ngay TRƯỚC khi gán. Đơn còn chờ: đổi ngày giao. Đơn "không giao được": phiếu cũ giữ nguyên làm
+// lịch sử, tạo đơn mới cùng nội dung (phiếu giao mang id của đơn nên đơn cũ không giao lại được).
+// Trả id đơn để gán, đúng thứ tự gửi lên. Bo = true: khách không lấy nữa, thôi hiện đơn "không giao được".
+export const donSangNgay = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "dieuphoi");
+  const chuyenId = req.data?.ChuyenId, donIds = req.data?.DonIds, bo = req.data?.Bo === true;
+  if (!Array.isArray(donIds) || !donIds.length || donIds.length > 50 || new Set(donIds).size !== donIds.length || donIds.some((x) => typeof x !== "string" || !x))
+    throw new HttpsError("invalid-argument", "Chưa chọn đơn.");
+  if (!bo && (typeof chuyenId !== "string" || !chuyenId)) throw new HttpsError("invalid-argument", "Thiếu chuyến.");
+  return db().runTransaction(async (tx) => {
+    const luc = FieldValue.serverTimestamp();
+    const ds = await Promise.all((donIds as string[]).map((id) => tx.get(db().collection("DonHang").doc(id))));
+    const ghi = (s: FirebaseFirestore.DocumentSnapshot, id: string, moTa: string, thayDoi: { Truong: string; Cu: string; Moi: string }[]) =>
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "DonHang", MaDoiTuong: id, TenDoiTuong: String(s.data()!.TenKhach ?? ""), MoTa: moTa, ThayDoi: thayDoi });
+    if (bo) {
+      for (const s of ds) if (s.data()?.TrangThai !== "KhongGiao" || s.data()?.GiaoLaiDon) throw new HttpsError("failed-precondition", "Chỉ bỏ được đơn tài xế báo không giao được. Đơn còn chờ thì huỷ ở Đặt hàng.");
+      for (const s of ds) { tx.update(s.ref, { KhongGiaoLai: true, SuaLuc: luc, SuaBoi: nguoi.uid }); ghi(s, s.id, "Khách không lấy nữa, không giao lại", []); }
+      return { Ids: [] };
+    }
+    const c = (await tx.get(db().collection("Chuyen").doc(chuyenId))).data();
+    if (!c || !["LapKeHoach", "DaXuatKho", "DangGiao"].includes(c.TrangThai)) throw new HttpsError("failed-precondition", "Chuyến này đã kết thúc hoặc đã huỷ.");
+    const ngay = String(c.Ngay);
+    for (const s of ds) { if (s.data()?.GiaoLaiDon) throw new HttpsError("failed-precondition", `Đơn của ${String(s.data()?.TenKhach)} đã được lên giao lại. Tải lại rồi thử lại.`); const l = loiDonSangNgay(s.data(), ngay); if (l) throw new HttpsError("failed-precondition", l); }
+    const refDem = db().collection("BoDem").doc("DonHang");
+    const canMa = ds.some((s) => s.data()!.TrangThai === "KhongGiao");
+    let so = canMa ? Number((await tx.get(refDem)).data()?.So ?? 0) : 0;
+    // ── ghi ──
+    const ids = ds.map((s) => {
+      const d = s.data()!;
+      const doiNgay = { Truong: "NgayGiao", Cu: String(d.NgayGiao), Moi: ngay };
+      if (d.TrangThai === "Moi") {
+        tx.update(s.ref, { NgayGiao: ngay, NgayGiaoGoc: d.NgayGiaoGoc ?? d.NgayGiao, SuaLuc: luc, SuaBoi: nguoi.uid });
+        ghi(s, s.id, "Chưa giao, dời sang ngày sau", [doiNgay]);
+        return s.id;
+      }
+      const ma = "DH" + String(++so).padStart(6, "0");
+      const ref = db().collection("DonHang").doc();
+      tx.set(ref, { ...donGiaoLai(d, s.id, ngay, ma), TaoLuc: luc });
+      tx.update(s.ref, { GiaoLaiDon: ref.id, SuaLuc: luc, SuaBoi: nguoi.uid });
+      ghi(s, ref.id, `Giao lại đơn ${String(d.MaDon ?? "")} (không giao được)`, [doiNgay]);
+      return ref.id;
+    });
+    if (canMa) tx.set(refDem, { So: so });
+    return { Ids: ids };
   });
 });
 
