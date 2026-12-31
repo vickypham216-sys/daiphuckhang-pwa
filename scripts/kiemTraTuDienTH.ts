@@ -15,3 +15,7 @@ assert(calcTH([r,{...r,id:"x"}],[p],{},4536000,0).err)
 assert(calcTH([r,{...r,buy:""}],[p],{},4536000,0).err)
 assert.equal(calcTH([r,{...r,id:"x",buy:"1"}],[p,{...p,id:"x"}],{b:"4200000",x:"45000"},4245000,0).err,"")
 console.log("OK Bidrico 192, total, gift, returns, missing, ambiguous, multiple")
+assert.equal(matchTH('Bidrico 19L',[{...p,Ten:'Nước uống Bidrico 19L'}],'Binh'),'b')
+assert.equal(matchTH('Bidrico 19L',[p,{...p,id:'c',Ten:'Nước uống Bidrico 19L'}],'Binh'),'')
+import {supplierTH} from '../src/screens/tuDienTH'
+assert.equal(supplierTH('Công ty CP Thực phẩm An toàn Long Quân',[{id:'l',Ten:'Công ty TNHH ATTP Long Quân ( Bidrico)'}],['Bidrico 19L']),'l')

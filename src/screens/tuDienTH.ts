@@ -4,7 +4,7 @@ const norm=(s:unknown)=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/
 export function matchTH(name:string,list:RefTH[],unit=''){
  const n=norm(name)
  if(!n)return ''
- const hits=list.filter(s=>norm(s.Ten)===n&&(!unit||norm(s.DonVi)===norm(unit)))
+ const hits=list.filter(s=>(norm(s.Ten)===n||!!unit&&!!productTH(n)&&productTH(s.Ten)===productTH(n))&&(!unit||norm(s.DonVi)===norm(unit)))
  return hits.length===1?hits[0].id:''
 }
 export function numTH(s:string){
@@ -31,4 +31,15 @@ export function calcTH(rows:RowTH[],products:RefTH[],amounts:Record<string,strin
  else if(lines.some(x=>!Number.isSafeInteger(x.amount)||(x.buy>0&&x.amount<=0))||lines.reduce((n,x)=>n+x.amount,0)!==total)err='Tổng tiền từng sản phẩm gồm thuế phải khớp số phải trả.'
  else if(lines.some(x=>!Number.isSafeInteger(x.price)))err='Giá vốn bình quân lẻ dưới 1 đồng. App chưa hỗ trợ phiếu này. Không tự làm tròn.'
  return {lines,err,paid:paid.length}
+}
+
+
+const productTH=(v:unknown)=>norm(v).replace(/^nuocuong/,'')
+export function supplierTH(name:string,list:RefTH[],names:string[]){
+ const exact=matchTH(name,list)
+ if(exact)return exact
+ if(norm(name)==='congtycpthucphamantoanlongquan' && names.length && names.every(n=>productTH(n).startsWith('bidrico'))){
+  return matchTH('Công ty TNHH ATTP Long Quân ( Bidrico)',list)
+ }
+ return ''
 }
