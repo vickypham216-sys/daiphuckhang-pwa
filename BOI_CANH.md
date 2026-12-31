@@ -1537,3 +1537,8 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - `donSangNgay` {DonIds, Bo:true}: khách không lấy nữa → `KhongGiaoLai`, thôi hiện. Đơn Moi thì huỷ ở Đặt hàng.
 - Đơn đã lên giao lại thì `huyHoaDon` chặn huỷ phiếu "không giao được" cũ (kẻo hai đơn).
 - Đơn cũ KHÔNG tự vào chuyến mới theo "xe dự kiến"; điều phối tự tích.
+
+## Hoá đơn bán tại kho như Đặt hàng, lùi ngày, ảnh phiếu giao (31/12/2026, Vicky)
+- Form bán tại kho (`GiaoHang.tsx`, nhánh `banKho`): chọn từng mặt hàng bằng `components/ChonSanPham.tsx` (dùng chung với Đặt hàng), bố cục 2 cột `.fd-luoi`. Form tài xế giữ thứ tự cũ; hai form dùng chung các khối oVo / oTien / oKy / oAnh.
+- `banTaiKho` nhận `Ngay` (`docNgayBan`): trống = hôm nay, lùi tối đa 31 ngày, không tương lai. Doanh thu, công nợ, quầy `KHO_{ngày}` theo ngày bán; TonKho trừ NGAY lúc ghi (kiểm kho sau ngày bán thì tồn có thể bị trừ hai lần — form có nhắc). `TaoLuc` / `GioMay` vẫn là giờ ghi thật, `ghiKhacNgay` để không ghép giờ vào ngày khác.
+- Ảnh phiếu giao giấy: `AnhPhieuGiao/{mã phiếu}__{13 số giờ máy}`, tối đa 3 ảnh (app chặn), JPEG ≤ 400 000 ký tự. Chụp trong form giao (cùng batch, mất sóng vẫn được) hoặc bổ sung ở "Đã ghi" / chi tiết hoá đơn. Chỉ thêm; xoá cần quyền suahd + nhật ký. `huyHoaDon` xoá luôn ảnh (đơn giao lại dùng cùng mã phiếu). Không bắt buộc chụp.

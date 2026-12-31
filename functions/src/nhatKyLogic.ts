@@ -48,6 +48,7 @@ export const TEN_BO_SUU_TAP: Record<string, string> = {
   VaiTro: "Quyền theo vai trò",
   ViTriKhach: "Vị trí khách",
   AnhNhaKhach: "Ảnh nhà khách",
+  AnhPhieuGiao: "Ảnh phiếu giao",
 }
 
 export const NHAN_TRUONG: Record<string, string> = {

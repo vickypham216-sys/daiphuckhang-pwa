@@ -6,6 +6,7 @@ import { collection, doc, documentId, getDocs, query, where, type Timestamp } fr
 import { useQuyen } from '../lib/quyen'
 import NutAnhHoaDon from '../components/NutAnhHoaDon'
 import LichSuDon, { NhanDaSua, chuDaSua } from '../components/LichSuDon'
+import AnhPhieu from '../components/AnhPhieu'
 import GhiChuThem from '../components/GhiChuThem'
 import SuaTienThu from '../components/SuaTienThu'
 import { FormHuyHD, FormSuaHD } from '../components/SuaHoaDon'
@@ -16,7 +17,7 @@ import { TEN_TRANG_THAI_DON, diemGiaoCua, hienNgay, ngayVN, type DonHang } from 
 import { donTuHoaDon, moDonChep } from '../lib/chepDon'
 import { TEN_KY, kyBaoCao, soNgay, type MaKy } from '../lib/baoCao'
 import {
-  TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, choVAT, maHoaDon, soSanh, thanhToanHD, theoNguoiLenDon, trangThaiHD,
+  TEN_LOC_TT, TEN_TT_HD, khopThanhToan, maDH, choVAT, ghiKhacNgay, maHoaDon, soSanh, thanhToanHD, theoNguoiLenDon, trangThaiHD,
   type HoaDon as HD, type LocThanhToan, type TrangThaiHD,
 } from '../lib/hoaDon'
 import { TEN_PTTT, type PTTT } from '../lib/dsDon'
@@ -55,7 +56,7 @@ const COT_HD: DinhNghiaCot<DongHD>[] = [
   { ma: 'maHD', ten: 'Mã hoá đơn', nhom: 'Hoá đơn', macDinh: true, lay: ({ ma }) => ma, nhan: ({ h }) => chuDaSua(h.SoLanSua) },
   { ma: 'daSua', ten: 'Số lần sửa', nhom: 'Hoá đơn', lay: ({ h }) => h.SoLanSua ?? 0 },
   { ma: 'soVat', ten: 'Hoá đơn VAT', nhom: 'Xuất hoá đơn', macDinh: true, themSau: true, lay: ({ h }) => h.HDVat?.So ?? (choVAT(h) ? 'Cần xuất' : '') },
-  { ma: 'thoiGian', ten: 'Thời gian', nhom: 'Hoá đơn', macDinh: true, lay: ({ h }) => `${ngayVNso(h.Ngay)} ${gio(h.GioMay)}`.trim() },
+  { ma: 'thoiGian', ten: 'Thời gian', nhom: 'Hoá đơn', macDinh: true, lay: ({ h }) => `${ngayVNso(h.Ngay)} ${ghiKhacNgay(h) ? '' : gio(h.GioMay)}`.trim() },
   { ma: 'maDH', ten: 'Mã đặt hàng', nhom: 'Hoá đơn', lay: ({ h, don }) => (h.DonId ? don?.MaDon ?? maDH(h.DonId) : '') },
   { ma: 'maKH', ten: 'Mã KH', nhom: 'Khách hàng', lay: ({ kh }) => chuoi(kh?.MaKH) },
   { ma: 'khach', ten: 'Khách hàng', nhom: 'Khách hàng', macDinh: true, lay: ({ h }) => h.TenKhach },
@@ -245,7 +246,7 @@ function KhoiVAT({ h, xuat }: { h: CoId<HD>; xuat: string | null }) {
 }
 
 /** Form bán tại kho — chỉ tải danh mục, khách, tồn khi mở. */
-function TaoHoaDon({ uid, tenToi, khach, xong, daTao, huy }: { uid: string; tenToi: string; khach: CoId<BanGhi>[] | null; xong: (t: string) => void; daTao: (id: string) => void; huy: () => void }) {
+function TaoHoaDon({ uid, tenToi, khach, xong, daTao, huy }: { uid: string; tenToi: string; khach: CoId<BanGhi>[] | null; xong: (t: string) => void; daTao: (id: string, ngay: string) => void; huy: () => void }) {
   const { ds: sp, loi } = useNghe<BanGhi>(() => collection(db, 'SanPham'), [])
   const { ds: ton } = useNghe<{ Day?: number }>(() => collection(db, 'TonKho'), [])
   const tk = useNgheMot<TaiKhoanNhan>(() => doc(db, 'CaiDat', 'ThanhToan'), [])
@@ -270,7 +271,7 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?:
         <dt>Khách</dt><dd>{h.TenKhach}{diemGiaoCua(h).length > 0 && <small>🚚 Giao hộ: {diemGiaoCua(h).map((x) => x.Ten).join(', ')}</small>}{h.DiaChi && <small>📍 {h.DiaChi}</small>}</dd>
         <dt>{h.TaiKho ? 'Người bán' : 'Người giao'}</dt><dd>{h.TenNguoiTao}</dd>
         {!h.TaiKho && <><dt>Xe</dt><dd>{h.BienSo} · C{h.SoChuyen}</dd></>}
-        <dt>{h.TaiKho ? 'Ngày bán' : 'Ngày giao'}</dt><dd>{hienNgay(h.Ngay)} {gio(h.GioMay)}</dd>
+        <dt>{h.TaiKho ? 'Ngày bán' : 'Ngày giao'}</dt><dd>{hienNgay(h.Ngay)} {ghiKhacNgay(h) ? <small>ghi lúc {gio(h.GioMay)} {hienNgay(ngayVN(0, new Date(h.GioMay!)))}</small> : gio(h.GioMay)}</dd>
         <dt>Mã đặt hàng</dt><dd>{h.DonId && !h.TaiCho
           ? <button type="button" className="nut-lien" onClick={() => moDon(h.DonId!)}>{don?.MaDon ?? maDH(h.DonId)}</button>
           : <span className="ghi-chu">— {h.TaiKho ? 'bán tại kho' : 'bán tại chỗ'}</span>}</dd>
@@ -363,6 +364,13 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?:
       {che === 'huy' && <FormHuyHD key={h.id} h={h} dong={xong} />}
 
       {!h.KhongGiao && <KyNhanHD h={h} ma={maHoaDon(h.id, don?.MaDon, h.MaHD)} />}
+
+      {!h.KhongGiao && (
+        <div className="hd-khoi">
+          <h3>Ảnh phiếu giao</h3>
+          <AnhPhieu key={h.id} phieuId={h.id} ten={`${h.TenKhach} · ${h.Ngay}`} tenToi={tenToi} duocThem={h.TaoBoi === uid || co('xuatkho') || co('suahd') || co('ketoan')} />
+        </div>
+      )}
 
       <KhoiVAT key={'vat' + h.id} h={h} xuat={xuat} />
 
@@ -594,7 +602,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
           {tao && (
             <section className="the the-rong">
               <TaoHoaDon uid={uid} tenToi={tenToi} khach={khach} xong={setTinHD} huy={() => setTao(false)}
-                daTao={(id) => { setTao(false); xoaLoc(); setTim(''); if (ky.den < ngayVN() || ky.tu > ngayVN()) setMa('thangnay'); setMo(id) }} />
+                daTao={(id, ngay) => { setTao(false); xoaLoc(); setTim(''); if (ngay < ky.tu || ngay > ky.den) { if (ngay.slice(0, 7) === ngayVN().slice(0, 7)) setMa('thangnay'); else { setTuyChon({ tu: ngay, den: ngayVN() }); setMa('tuy') } } setMo(id) }} />
             </section>
           )}
           <section className="the the-rong dh2-bang">

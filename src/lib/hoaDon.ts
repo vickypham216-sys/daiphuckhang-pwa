@@ -37,6 +37,7 @@ export interface HoaDon {
   LyDoGiamGia?: string | null
   LyDoGiaoThieu?: string | null
   CK?: { TrangThai: 'ChoXacNhan' | 'DaXacNhan' | 'KhongThay'; NoiDung?: string } | null
+  TaoBoi?: string
   TenNguoiTao: string
   GioMay?: number
   /** Tài xế ghi: khách báo đơn bị ghi sai so với khách đã đặt. */
@@ -48,6 +49,10 @@ export interface HoaDon {
   /** Ghi chú của tài xế lúc giao (17/12/2026). */
   GhiChuGiao?: string | null
 }
+
+/** Phiếu ghi bù cho ngày khác: giờ máy không phải giờ bán → đừng ghép giờ vào ngày của phiếu. */
+export const ghiKhacNgay = (h: { Ngay: string; GioMay?: number }) =>
+  !!h.GioMay && new Date(h.GioMay + 7 * 3600_000).toISOString().slice(0, 10) !== h.Ngay
 
 /** Mã ngắn dễ đọc. Đơn đặt và hoá đơn của nó dùng chung id → chung đuôi. */
 export const maHD = (id: string) => 'HĐ-' + id.slice(0, 6).toUpperCase()

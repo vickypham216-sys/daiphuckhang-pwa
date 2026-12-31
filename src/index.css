@@ -2095,3 +2095,31 @@ td > .nhan-sua { display: table; margin-top: 2px; }
 .dp-don-cu .don-cho { border-left: 3px solid var(--vang-chu); }
 .don-cho small.dp-nhan-cu { color: var(--vang-chu); font-weight: 600; }
 .ds-don-cho .nut-lien { min-height: 40px; }
+
+/* Hoá đơn bán tại kho theo bố cục Đặt hàng + ảnh phiếu giao (31/12/2026) */
+.ban-kho > h3, .ban-kho .fd-khoi > div > h3 { margin: 0; }
+.ban-kho .khoi-vo, .ban-kho .khoi-tien { border-top: 0; padding-top: 0; }
+.ban-kho .khoi-tien .hang-nut.nho { grid-template-columns: repeat(2, 1fr); }
+.ban-kho .fd-ben { position: static; }
+.ban-kho .o-buoc { width: 100%; }
+@media (min-width: 900px) {
+  .ban-kho .giao-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+  .ban-kho .giao-day .loi { flex: 1 1 100%; }
+  .ban-kho .giao-day-tom { flex: 1 1 auto; }
+  .ban-kho .giao-day-tom span { margin-left: 8px; }
+  .ban-kho .giao-day .hang-nut { flex: 0 0 340px; }
+}
+.ban-kho .fd-chinh, .ban-kho .fd-ben, .ban-kho .fd-khoi { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 480px) {
+  .form-giao.ban-kho { padding: 8px; border-width: 1px; }
+  .ban-kho .giao-day { margin: 0 -8px -8px; padding-left: 8px; padding-right: 8px; }
+  .ban-kho .bang-sp-dau, .ban-kho .bang-sp-dong { grid-template-columns: 80px minmax(0, 1fr) 44px; }
+  .ban-kho .chon-tra button { padding: 6px 4px; white-space: nowrap; }
+}
+.ap-ds { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.ap-ds .ap-them { flex: 1 1 130px; max-width: 260px; width: auto; min-height: 48px; }
+button.ap-anh { width: 84px; height: 84px; }
+.ap-to { max-height: 72dvh; overflow: auto; border-radius: 8px; }
+.ap-to img { display: block; width: 100%; height: auto; }
+.ap-to img { cursor: zoom-in; }
+.ap-to img.phong { width: auto; max-width: none; cursor: zoom-out; }

@@ -727,6 +727,27 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/PhieuGiao/$(id)).data.get('KyNhan', false) == true;
       allow update, delete: if false;
     }
+    // Ảnh chụp phiếu giao giấy (31/12/2026): người ghi phiếu, tổ xe của chuyến, hoặc kho /
+    // kế toán. Chỉ thêm, không sửa; xoá ảnh chụp nhầm cần quyền sửa hoá đơn, kèm nhật ký.
+    match /AnhPhieuGiao/{id} {
+      function phieuCuaAnh() {
+        return getAfter(/databases/$(database)/documents/PhieuGiao/$(request.resource.data.PhieuId)).data;
+      }
+      allow read: if laNhanVien();
+      allow create: if laNhanVien()
+        && request.resource.data.keys().hasOnly(['PhieuId', 'Anh', 'TaoBoi', 'TenNguoiTao', 'Luc'])
+        && nguoiLuuDung(request.resource.data)
+        && request.resource.data.PhieuId is string
+        && id.matches('^.+__[0-9]{13}$') && id.split('__')[0] == request.resource.data.PhieuId
+        && request.resource.data.Anh is string && request.resource.data.Anh.size() <= 400000
+        && request.resource.data.Anh.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')
+        && existsAfter(/databases/$(database)/documents/PhieuGiao/$(request.resource.data.PhieuId))
+        && (phieuCuaAnh().TaoBoi == request.auth.uid
+            || coMotQuyen(['xuatkho', 'suahd', 'ketoan'])
+            || trongToXe(chuyenCua(phieuCuaAnh().ChuyenId)));
+      allow update: if false;
+      allow delete: if coQuyen('suahd') && coNhatKyXoa('AnhPhieuGiao', id);
+    }
     // Đơn có trong chuyến → "Đã giao" / "Không giao được", CÙNG LÚC với phiếu
     // giao (một batch): phiếu phải có thật sau lần ghi này.
     function ghiDaGiao(id) {

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Timestamp } from 'firebase/firestore'
 import { dinhDangSo } from '../lib/so'
 import { hienNgay, ngayVN, tongTien, TEN_TRANG_THAI_DON } from '../lib/donHang'
-import { TEN_TT_HD } from '../lib/hoaDon'
+import { TEN_TT_HD, ghiKhacNgay } from '../lib/hoaDon'
 import { maPhieuThu, maTTHD, TEN_LOAI_NO } from '../lib/soNoKhach'
 import { MA_DAU_KY, TEN_TINH_TRANG } from '../lib/phanBoNo'
 import { inPhieu, ngayCuaPT, useNoKhach, type Phieu } from '../lib/noKhach'
@@ -386,7 +386,7 @@ function HopChungTu({ k, kh, dsHd, dsPt, pb, dsPhieu, doi }: {
             <div className="ct-ct">
               <dl className="ct-tt">
                 {dongKhach}
-                <dt>Ngày</dt><dd>{hienNgay(h.Ngay)}{h.GioMay ? ' ' + new Date(h.GioMay).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : ''}</dd>
+                <dt>Ngày</dt><dd>{hienNgay(h.Ngay)}{h.GioMay && !ghiKhacNgay(h) ? ' ' + new Date(h.GioMay).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : ''}</dd>
                 <dt>Trạng thái</dt><dd>{TEN_TT_HD[trangThai]}{h.KhongGiao ? ' · không giao được' : ''}</dd>
                 <dt>Người giao</dt><dd>{h.TenNguoiTao} · xe {h.BienSo} · C{h.SoChuyen}</dd>
               </dl>
