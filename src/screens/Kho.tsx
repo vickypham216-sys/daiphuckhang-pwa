@@ -1,3 +1,4 @@
+import {TuDienTH} from './TuDienTHForm'
 // Màn Kho — tồn kho (đầy + vỏ rỗng), nợ vỏ nhà cung cấp, nhập hàng, tồn đầu kỳ.
 // Vỏ CHUNG (07/12/2026): một số vỏ rỗng cho cả kho, nợ vỏ một số mỗi NCC.
 // Mọi con số do MÁY CHỦ ghi (functions/src/index.ts: nhapHang, datTonKho);
@@ -106,6 +107,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
     })
     .filter((d) => d.SoLuong > 0)
 
+  const [autoTH,setAutoTH]=useState(false)
   type TH = {id:string,meta:string[],image:string,lines:string[][]}
   const [listTH,listSet]=useState<TH[]>([])
   const [th,pick]=useState<TH|null>(null)
@@ -246,6 +248,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
 
   const goiY = conLai.filter((s) => (!thChon || thSp.get(s.id)?.ten === thChon) && khopTim(s))
   const ma = (s: CoId<BanGhi>) => (s.MaHang ? String(s.MaHang) : '')
+  if(autoTH && th) return <TuDienTH d={th} products={sanPham} suppliers={ncc} stock={voKho} back={()=>setAutoTH(false)} done={xong}/>
   return (
     <section className="the the-rong nhap-kv">
       <div className="nhap-kv-trai">
@@ -263,6 +266,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
           <button type="button" onClick={()=>loadTH(d.id,true)}>Bỏ nháp</button></div>)}</>}
         {notice}
         {th && <div>
+          <button type="button" disabled={!!(chon.length || ghiChu || traTM || traCK || ban)} onClick={()=>setAutoTH(true)}>Tự động điền phiếu nhập</button>
           <img style={{width:'100%'}} src={'data:image/jpeg;base64,'+th.image} alt="Phiếu gốc"/>
           <p>{th.meta[0]} · {th.meta[1]} · Vỏ trả {th.meta[3]||'?'} · Tiền hàng {th.meta[4]||'?'} · Thuế {th.meta[5]||'?'} · Tổng {th.meta[6]||'?'}</p>
           {th.lines.map((r,i)=><div key={i} style={{background:'#fff1bc'}}>{r[0]||'?'} · {r[1]} · Mua {r[2]||'?'} · Tặng {r[3]||'?'}</div>)}

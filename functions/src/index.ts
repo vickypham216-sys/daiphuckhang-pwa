@@ -275,6 +275,7 @@ export const nhapHang = onCall(async (req) => {
     const tenNcc = String(ncc.data()?.Ten ?? "");
     const nyl=req.data?.NylId;
     if(nyl!==undefined){
+      if(req.data.TongNyl!==undefined && (!Number.isSafeInteger(req.data.TongNyl)||req.data.TongNyl!==tongTienNhap(dong))) throw new HttpsError("invalid-argument","Tổng phiếu Zalo không khớp.");
       const draft=thBox().doc(thId(nyl));
       const so=String(req.data.SoPhieuNyl??"").trim().toUpperCase();
       if(!so||so.length>80||(await tx.get(draft)).data()?.status!=="cho") throw new HttpsError("failed-precondition","Số phiếu trống hoặc nháp đã xử lý");
