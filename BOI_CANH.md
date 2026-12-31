@@ -1530,3 +1530,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Menu Báo cáo → Khách lấy theo tháng (`BaoCaoKhachThang.tsx`, logic `lib/khachTheoThang.ts`). Mỗi khách một dòng, mỗi tháng một cột (3 / 6 / 12 tháng), số lượng hoặc tiền hàng, lọc đơn vị / sản phẩm, bấm khách xem từng mặt hàng, xuất Excel.
 - Nguồn: PhieuGiao đã giao. Khách đã gộp cộng vào khách được giữ. Tháng đầu chưa có hoá đơn thì bỏ cột.
 - "So cùng kỳ tháng trước" = tháng này trừ tháng trước, cùng số ngày đầu tháng.
+
+## Đơn ngày trước chưa giao được tự hiện ở Điều phối ngày sau (31/12/2026, Vicky)
+- Điều phối (hôm nay trở đi) có nhóm "Ngày trước chưa giao" (`lib/donCu.ts`): đơn Moi có ngày giao cũ hơn (không giới hạn), đơn KhongGiao trong 7 ngày. Xem ngày đã qua thì không hiện nhóm này.
+- Chỉ HIỆN. Khi gán vào chuyến, app gọi máy chủ `donSangNgay` {ChuyenId, DonIds} rồi gán như thường: đơn Moi đổi NgayGiao = ngày chuyến (giữ `NgayGiaoGoc`); đơn KhongGiao tạo đơn MỚI cùng nội dung (`GiaoLaiTu`, đơn cũ có `GiaoLaiDon`) vì phiếu giao mang id của đơn.
+- `donSangNgay` {DonIds, Bo:true}: khách không lấy nữa → `KhongGiaoLai`, thôi hiện. Đơn Moi thì huỷ ở Đặt hàng.
+- Đơn đã lên giao lại thì `huyHoaDon` chặn huỷ phiếu "không giao được" cũ (kẻo hai đơn).
+- Đơn cũ KHÔNG tự vào chuyến mới theo "xe dự kiến"; điều phối tự tích.

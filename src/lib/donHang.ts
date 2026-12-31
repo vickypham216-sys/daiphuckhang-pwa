@@ -47,6 +47,12 @@ export interface DonHang {
   TaoBoi: string
   TenNguoiTao: string
   LyDoHuy?: string
+  /** Đơn ngày trước chưa giao được, đã dời sang ngày khác (31/12/2026): ngày giao ban đầu. */
+  NgayGiaoGoc?: string | null
+  /** Đơn "không giao được": id đơn mới thay nó / khách không lấy nữa. Đơn mới: đơn gốc. */
+  GiaoLaiDon?: string | null
+  KhongGiaoLai?: boolean
+  GiaoLaiTu?: { Id: string; MaDon: string | null } | null
   /** Dòng hàng lúc mới tạo — để so với lúc giao (nhân viên có sửa đơn không). */
   DongBanDau?: DongDon[]
   /** Lần sửa nội dung đơn gần nhất (khác SuaLuc: SuaLuc đổi cả khi gán xe / giao). */
