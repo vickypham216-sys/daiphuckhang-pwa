@@ -115,12 +115,13 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
   const [code,keySet]=useState('')
   const [so,numberSet]=useState('')
   const [review,check]=useState(false)
-  async function loadTH(id='',reject=false){
+  const [loadingTH,setLoadingTH]=useState(false)
+  async function loadTH(id=''){
+    if(loadingTH)return
     try{
-      if(id && !reject && (chon.length || ghiChu || traTM || traCK)) return msg('Mở phiếu nhập trống trước khi chọn nháp.')
-      if(reject && !confirm('Bỏ bản nháp này khỏi danh sách chờ?'))return
-      msg('Đang tải…')
-      if(id && !reject){
+      if(id && (chon.length || ghiChu || traTM || traCK)) return msg('Mở phiếu nhập trống trước khi chọn nháp.')
+      setLoadingTH(true);msg('Đang tải…')
+      if(id){
         const d=await goi<TH>('dsNhapTanHoa',{id})
         pick(d); numberSet(d.meta[2]);check(false)
         const [day,month,year]=d.meta[1].split('/')
@@ -128,11 +129,21 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
         setNccId(ncc.find(x=>x.Ten===d.meta[0])?.id??'')
         msg('')
       }else{
-        if(reject) await goi('dsNhapTanHoa',{id,reject})
         const l=await goi<TH[]>('dsNhapTanHoa',{})
         listSet(l);msg(l.length?'':'Không có phiếu chờ.')
       }
-    }catch(e){msg(loiMayChu(e))}
+    }catch(e){msg(loiMayChu(e))}finally{setLoadingTH(false)}
+  }
+  async function removeTH(d:TH){
+    if(ban||loadingTH||!confirm('Xóa nháp Zalo '+(d.meta[2]||d.id.slice(0,6))+' · '+d.meta[0]+' · '+d.meta[1]+'?\nẢnh và dữ liệu nháp trên app sẽ bị xóa, không thể hoàn tác. Bản lưu trên máy Bot vẫn còn. Gửi lại cùng ảnh sẽ bị chặn trùng. Không thay đổi tồn kho hay công nợ.'))return
+    setLoadingTH(true);setBan(true)
+    const text='Đã xóa nháp '+(d.meta[2]||d.id.slice(0,6))+'.'
+    try{
+      await goi('dsNhapTanHoa',{id:d.id,reject:true})
+      if(th){xong(text);return}
+      listSet(prev=>prev.filter(x=>x.id!==d.id));msg(text)
+    }catch(e){msg(loiMayChu(e));if(autoTH)alert(loiMayChu(e))}
+    finally{setLoadingTH(false);setBan(false)}
   }
   async function manageTH(action:string){
     if(!confirm('Mã cũ sẽ ngừng hoạt động ngay. Tiếp tục?'))return
@@ -248,13 +259,13 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
 
   const goiY = conLai.filter((s) => (!thChon || thSp.get(s.id)?.ten === thChon) && khopTim(s))
   const ma = (s: CoId<BanGhi>) => (s.MaHang ? String(s.MaHang) : '')
-  if(autoTH && th) return <TuDienTH d={th} products={sanPham} suppliers={ncc} stock={voKho} back={()=>setAutoTH(false)} done={xong}/>
+  if(autoTH && th) return <TuDienTH d={th} products={sanPham} suppliers={ncc} stock={voKho} removing={loadingTH} remove={()=>removeTH(th)} back={()=>setAutoTH(false)} done={xong}/>
   return (
     <section className="the the-rong nhap-kv">
       <div className="nhap-kv-trai">
       {!phieu && <div style={{background:'#eef7ff',padding:12,overflowWrap:'anywhere'}}>
         <b>Phiếu Zalo · Tân Hòa</b>
-        {!th && <><button type="button" onClick={()=>loadTH()}>Tải phiếu chờ</button>
+        {!th && <><button type="button" disabled={loadingTH} onClick={()=>loadTH()}>Tải phiếu chờ</button>
           {laAdmin && <details><summary>Kết nối máy kho</summary>
           <button type="button" onClick={()=>manageTH('rotate')}>Cấp mã mới</button>
           <button type="button" onClick={()=>manageTH('off')}>Thu hồi mã</button>
@@ -262,11 +273,12 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
             try { await navigator.clipboard.writeText(code); msg('Đã sao chép mã. Bấm Dán mã ở cửa sổ Nối app.') }
             catch { msg('Trình duyệt chặn sao chép. Chọn ô mã rồi nhấn Ctrl+C.') }
           }}>Sao chép mã</button><button type="button" onClick={()=>keySet('')}>Ẩn mã</button></>}</details>}
-          {listTH.map(d=><div key={d.id}><button type="button" onClick={()=>loadTH(d.id)}>{d.meta.slice(0,3).join(' · ')} · {d.id.slice(0,6)}</button>
-          <button type="button" onClick={()=>loadTH(d.id,true)}>Bỏ nháp</button></div>)}</>}
+          {listTH.map(d=><div key={d.id}><button type="button" disabled={loadingTH} onClick={()=>loadTH(d.id)}>{d.meta.slice(0,3).join(' · ')} · {d.id.slice(0,6)}</button>
+          <button type="button" className="nut-vien" style={{color:"#a11"}} disabled={loadingTH} onClick={()=>removeTH(d)}>Xóa nháp</button></div>)}</>}
         {notice}
         {th && <div>
           <button type="button" disabled={!!(chon.length || ghiChu || traTM || traCK || ban)} onClick={()=>setAutoTH(true)}>Tự động điền phiếu nhập</button>
+          <button type="button" className="nut-vien" style={{color:"#a11"}} disabled={ban||loadingTH} onClick={()=>removeTH(th)}>Xóa nháp</button>
           <img style={{width:'100%'}} src={'data:image/jpeg;base64,'+th.image} alt="Phiếu gốc"/>
           <p>{th.meta[0]} · {th.meta[1]} · Vỏ trả {th.meta[3]||'?'} · Tiền hàng {th.meta[4]||'?'} · Thuế {th.meta[5]||'?'} · Tổng {th.meta[6]||'?'}</p>
           {th.lines.map((r,i)=><div key={i} style={{background:'#fff1bc'}}>{r[0]||'?'} · {r[1]} · Mua {r[2]||'?'} · Tặng {r[3]||'?'}</div>)}

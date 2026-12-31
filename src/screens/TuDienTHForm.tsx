@@ -4,8 +4,8 @@ import {calcTH,supplierTH,matchTH,numTH,type RefTH} from './tuDienTH'
 
 const money=(n:number)=>Number.isFinite(n)?n.toLocaleString('vi-VN')+' đ':'—'
 const yellow={background:'#fff1b8',color:'#483300',border:'1px solid #d6a322',padding:8,maxWidth:'100%',minWidth:0}
-export function TuDienTH({d,products,suppliers,stock,back,done}:{
- d:{id:string,meta:string[],lines:string[][],image:string},products:RefTH[],suppliers:RefTH[],stock:number,back:()=>void,done:(s:string)=>void
+export function TuDienTH({d,products,suppliers,stock,back,done,remove,removing}:{
+ d:{id:string,meta:string[],lines:string[][],image:string},products:RefTH[],suppliers:RefTH[],stock:number,remove:()=>void,removing:boolean,back:()=>void,done:(s:string)=>void
 }){
  const [supplier,setSupplier]=useState(()=>supplierTH(d.meta[0],suppliers,d.lines.map(r=>r[0])))
  const [meta,setMeta]=useState(()=>[...d.meta])
@@ -32,7 +32,8 @@ export function TuDienTH({d,products,suppliers,stock,back,done}:{
  })
  const changed=rows.some((r,i)=>links[i]?.product&&links[i].product!==r.id)
  const [amounts,setAmounts]=useState<Record<string,string>>({})
- const [busy,setBusy]=useState(false)
+ const [saving,setBusy]=useState(false)
+ const busy=saving||removing
  const [error,setError]=useState('')
  const [checked,check]=useState(false)
  const [date,setDate]=useState(()=>/^\d{2}\/\d{2}\/\d{4}$/.test(d.meta[1])?d.meta[1].split('/').reverse().join('-'):'')
@@ -58,6 +59,7 @@ export function TuDienTH({d,products,suppliers,stock,back,done}:{
  }
  return <section className="the the-rong">
  <h2>Đối chiếu phiếu Zalo · Tân Hòa</h2>
+ <button className="nut-vien" type="button" style={{color:"#a11"}} disabled={busy} onClick={remove}>{removing?'Đang xóa…':'Xóa nháp'}</button>
  <p>Kiểm tra ô vàng với ảnh gốc. Đối chiếu số lượng, tiền và vỏ trả trước khi xác nhận. Nhập số tiền bằng đồng, không dùng dấu phân cách.</p>
  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,380px),1fr))',gap:18}}>
  <div><img style={{width:'100%'}} src={'data:image/jpeg;base64,'+d.image} alt="Phiếu gốc"/></div>
@@ -82,7 +84,7 @@ export function TuDienTH({d,products,suppliers,stock,back,done}:{
  </fieldset></div>
  <label><input type="checkbox" disabled={busy||!!issue} checked={checked} onChange={e=>check(e.target.checked)}/> Đã đối chiếu ô vàng, hàng tặng, vỏ trả và công nợ với phiếu gốc</label>
  {error&&<p role="alert">{error}</p>}
- <button disabled={busy||!!issue||!checked} onClick={submit}>{busy?'Đang lưu…':'Xác nhận nhập kho'}</button>
+ <button disabled={busy||!!issue||!checked} onClick={submit}>{saving?'Đang lưu…':'Xác nhận nhập kho'}</button>
  <button className="nut-vien" disabled={busy} onClick={back}>Quay lại nhập thủ công</button>
  </section>
 }
