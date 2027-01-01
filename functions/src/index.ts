@@ -2565,21 +2565,24 @@ export const soMia=onCall(async req=>{
   const {kh,amount,bank,ref,date}=row;
   const draft=miaBox().doc(thId(row.id));
   miaRequire(row.checked===true&&typeof kh==="string"&&/^[^/]{1,128}$/.test(kh)&&
-   typeof bank==="string"&&/^[A-Z0-9]{2,30}$/.test(bank)&&typeof ref==="string"&&/^[A-Z0-9]{6,45}$/.test(ref)&&
+   typeof bank==="string"&&/^[A-Z0-9]{2,30}$/.test(bank)&&typeof ref==="string"&&(/^[A-Z0-9]{6,45}$/.test(ref)||(bank==="ACB"&&/^\d{4}$/.test(ref)))&&
    Number.isSafeInteger(amount)&&amount>0&&amount<1e12&&typeof date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&
    Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date&&date<=today,"Kiểm tra ngày, khách, ngân hàng và số tiền");
   const ngay=docNgayThu(date,today,today);
   if("loi" in ngay)throw new HttpsError("invalid-argument",ngay.loi);
-  const mark=db().collection("MiaDaThu").doc(thHash(bank+":"+ref));
+  const mark=db().collection("MiaDaThu").doc(thHash(bank+":"+ref+(ref.length===4?":"+date:"")));
   miaRequire(!seen.has(mark.path)&&!seen.has(draft.path),"Trùng phiếu hoặc mã giao dịch trong lô");
   seen.add(mark.path);seen.add(draft.path);
-  return {kh,amount,bank,ref,date,draft,mark,cn:db().collection("CongNoKhach").doc(kh),customer:db().collection("KhachHang").doc(kh),receipt:db().collection("PhieuThu").doc()};
+  const hd=row.invoice;
+  if(hd!=null)miaRequire(typeof hd==="string"&&/^[^/]{1,64}$/.test(hd)&&typeof row.ma==="string"&&/^HD[A-Z0-9-]{1,28}$/i.test(row.ma),"Invalid invoice");
+  return {hd,ma:row.ma,kh,amount,bank,ref,date,draft,mark,cn:db().collection("CongNoKhach").doc(kh),customer:db().collection("KhachHang").doc(kh),receipt:db().collection("PhieuThu").doc()};
  });
  return db().runTransaction(async tx=>{
   const balances=new Map<string,number>();
-  const docs=await Promise.all(jobs.map(j=>Promise.all([tx.get(j.draft),tx.get(j.mark),tx.get(j.cn),tx.get(j.customer)])));
+  const docs=await Promise.all(jobs.map(j=>Promise.all([tx.get(j.draft),tx.get(j.mark),tx.get(j.cn),tx.get(j.customer),j.hd?tx.get(db().collection("PhieuGiao").doc(j.hd)):undefined])));
   jobs.forEach((j,i)=>{
-   const [d,m,c,h]=docs[i];
+   const [d,m,c,h,invoice]=docs[i];
+   if(j.hd)miaRequire(invoice?.exists&&invoice.get("KhachHangId")===j.kh&&!invoice.get("KhongGiao"),"Invalid invoice owner");
    miaRequire(d.get("status")==="cho"&&d.get("blocked")===false&&!m.exists,"Phiếu đã xử lý, trùng mã hoặc trạng thái không hợp lệ");
    miaRequire(c.exists&&h.exists&&h.get("TrangThai")!=="Inactive"&&Number.isSafeInteger(c.get("NoTien")),"Kiểm tra khách và sổ nợ");
    const no={...c.data(),TienCoc:c.get("TienCoc")??0,NoTien:balances.get(j.kh)??c.get("NoTien")} as CongNo;
@@ -2589,7 +2592,7 @@ export const soMia=onCall(async req=>{
    balances.set(j.kh,apPhieuThu(no,p).NoTien);
    tx.create(j.receipt,{...p,Ngay:j.date,VoVaoKho:0,KhachHangId:j.kh,TenKhach:h.get("Ten")||c.get("TenKhach")||"",
     Nguon:"VanPhong",ChuyenId:null,CK:{TrangThai:"DaXacNhan",Boi:user.uid},DaGhiSo:true,
-    GhiChu:"Mia · "+j.bank+" · "+j.ref,PhanBo:null,TaoBoi:user.uid,TenNguoiTao:user.HoTen,TaoLuc:FieldValue.serverTimestamp()});
+    GhiChu:"Mia · "+j.bank+" · "+j.ref,PhanBo:j.hd?[{HoaDonId:j.hd,Ma:j.ma,SoTien:j.amount}]:null,TaoBoi:user.uid,TenNguoiTao:user.HoTen,TaoLuc:FieldValue.serverTimestamp()});
    const audit={by:user.uid,at:Date.now(),receipt:j.receipt.id};
    tx.create(j.mark,{...audit,draft:j.draft.id});
    tx.set(j.draft,{...audit,status:"duyet"});

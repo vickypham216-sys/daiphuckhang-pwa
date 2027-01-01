@@ -2,12 +2,21 @@ import {useState} from 'react'
 import {goi,loiMayChu} from '../lib/goiMayChu'
 import {useQuyen} from '../lib/quyen'
 type Customer={id:string;TenKhach:string;NoTien:number}
-type Row={id:string;customer:string;bank:string;date:string;amount:string;ref:string;blocked:boolean;kh:string;image?:string;checked:boolean;created:number}
+import {useNoKhach} from '../lib/noKhach'
+type Row={invoice?:string;ma?:string;limit?:number;id:string;customer:string;bank:string;date:string;amount:string;ref:string;blocked:boolean;kh:string;image?:string;checked:boolean;created:number}
 const norm=(s:string)=>s.trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/Đ/g,'D').replace(/\s+/g,' ')
 const code=(s:string)=>norm(s).replace(/[\s-]/g,'')
 const fmt=(n:number)=>n.toLocaleString('vi-VN')+'đ'
 const call=<T,>(action:string,data={})=>goi<T>('soMia',{action,...data})
 const banks=['BIDV','ACB','TECHCOMBANK','VIETCOMBANK','VIETINBANK','OCB']
+function Invoice({r,change}:{r:Row;change:(v:Partial<Row>)=>void}){
+ const {pb}=useNoKhach(r.kh)
+ const list=pb?.hoaDon.filter(h=>h.id&&h.conNo>0&&!h.choChot)??[]
+ return <label>Hóa đơn<select value={r.invoice||''} onChange={e=>{
+ const h=list.find(x=>x.id===e.target.value)
+ change({invoice:h?.id,ma:h?.ma,limit:h?.conNo})
+ }}><option value="">Tự phân bổ</option>{list.map(h=><option key={h.id} value={h.id}>{h.ma} · {fmt(h.conNo)}</option>)}</select></label>
+}
 export default function MiaLive({customers}:{customers:Customer[]}){
  const [rows,set]=useState<Row[]>([]),[busy,lock]=useState(false),[message,say]=useState(''),[key,show]=useState('')
  const {laAdmin}=useQuyen()
@@ -19,8 +28,8 @@ export default function MiaLive({customers}:{customers:Customer[]}){
   if(!r.image)return 'Mở ảnh để đối chiếu'
   if(!r.kh||!debt(r))return 'Chọn khách còn nợ'
   if(!/^[1-9]\d{0,11}$/.test(r.amount)||Number(r.amount)>debt(r))return 'Số tiền không hợp lệ hoặc vượt nợ'
-  if(!/^[A-Z0-9]{2,30}$/.test(code(r.bank))||!/^[A-Z0-9]{6,45}$/.test(code(r.ref))||!/^\d{4}-\d\d-\d\d$/.test(r.date)||r.date>new Date(Date.now()+25200000).toISOString().slice(0,10))return 'Kiểm tra ngân hàng, mã và ngày nhận'
-  if(rows.some(x=>x.id!==r.id&&code(x.bank)===code(r.bank)&&code(x.ref)===code(r.ref)))return 'Trùng mã trong danh sách'
+  if(!/^[A-Z0-9]{2,30}$/.test(code(r.bank))||(!/^[A-Z0-9]{6,45}$/.test(code(r.ref))&&!(code(r.bank)==='ACB'&&/^\d{4}$/.test(r.ref.trim())))||!/^\d{4}-\d\d-\d\d$/.test(r.date)||r.date>new Date(Date.now()+25200000).toISOString().slice(0,10))return 'Kiểm tra ngân hàng, mã và ngày nhận'
+  if(rows.some(x=>x.id!==r.id&&code(x.bank)===code(r.bank)&&code(x.ref)===code(r.ref)&&(code(r.ref).length!==4||x.date===r.date)))return 'Trùng mã trong danh sách'
   return ''
  }
  const patch=(r:Row,v:Partial<Row>)=>set(old=>old.map(x=>x.id===r.id?{...x,checked:false,...v}:x))
@@ -43,10 +52,11 @@ export default function MiaLive({customers}:{customers:Customer[]}){
  }
  function approve(){
   if(selected.length>8||!selected.length||selected.some(issue))return say('Chọn 1–8 phiếu hợp lệ.')
+  if(selected.some(r=>r.invoice&&selected.filter(t=>t.invoice===r.invoice).reduce((s,t)=>s+Number(t.amount),0)>(r.limit||0)))return say('Tổng thu vượt nợ hóa đơn')
   if(selected.some(r=>selected.filter(t=>t.kh===r.kh).reduce((s,t)=>s+Number(t.amount),0)>debt(r)))return say('Tổng thu vượt công nợ. Kiểm tra lại.')
-  if(!confirm('Ghi sổ thật và trừ công nợ '+fmt(total)+'?\n'+selected.map(r=>customers.find(c=>c.id===r.kh)?.TenKhach+' · '+fmt(+r.amount)+' · '+r.bank+' '+r.ref).join('\n')+'\nĐã đối chiếu tiền vào và kiểm tra chưa thu ở kênh khác?'))return
+  if(!confirm('Ghi sổ thật và trừ công nợ '+fmt(total)+'?\n'+selected.map(r=>customers.find(c=>c.id===r.kh)?.TenKhach+' · '+fmt(+r.amount)+' · '+r.bank+' '+r.ref+' '+(r.ma||'')).join('\n')+'\nĐã đối chiếu tiền vào và kiểm tra chưa thu ở kênh khác?'))return
   void run(async()=>{
-   const result=await call<{count:number}>('approve',{rows:selected.map(r=>({id:r.id,kh:r.kh,bank:code(r.bank),ref:code(r.ref),amount:+r.amount,date:r.date,checked:true}))})
+   const result=await call<{count:number}>('approve',{rows:selected.map(r=>({id:r.id,...(r.invoice?{invoice:r.invoice,ma:r.ma}:{}),kh:r.kh,bank:code(r.bank),ref:code(r.ref),amount:+r.amount,date:r.date,checked:true}))})
    set(rows.filter(r=>!r.checked));say('Đã thu '+result.count+' phiếu · '+fmt(total))
   })
  }
@@ -62,8 +72,9 @@ export default function MiaLive({customers}:{customers:Customer[]}){
  {r.image&&<div style={{display:'flex',flexWrap:'wrap',gap:14}}>
  <img alt="Ảnh chuyển khoản" src={'data:image/jpeg;base64,'+r.image} style={{width:'min(100%,420px)',objectFit:'contain'}}/>
  <div style={{flex:'1 1 240px',minWidth:0}}>
- <label>Khách hàng<select style={{width:'100%',background:'#fff0ad'}} value={r.kh} onChange={e=>patch(r,{kh:e.target.value})}><option value="">Chọn khách</option>{customers.map(c=><option key={c.id} value={c.id}>{c.TenKhach} · {c.id} · {fmt(c.NoTien)}</option>)}</select></label>
+ <label>Khách hàng<select style={{width:'100%',background:'#fff0ad'}} value={r.kh} onChange={e=>patch(r,{kh:e.target.value,invoice:undefined,ma:undefined,limit:undefined})}><option value="">Chọn khách</option>{customers.map(c=><option key={c.id} value={c.id}>{c.TenKhach} · {c.id} · {fmt(c.NoTien)}</option>)}</select></label>
  {(['bank','amount','ref','date'] as const).map((p,i)=><label key={p} style={{display:'block',marginTop:8}}>{['Ngân hàng nhận (mã viết tắt)','Số tiền (đ)','Mã giao dịch báo có','Ngày nhận'][i]}<input type={p==='date'?'date':'text'} list={p==='bank'?'miaBanks':undefined} style={{display:'block',width:'100%',background:'#fff0ad'}} value={r[p]} onChange={e=>patch(r,{[p]:e.target.value})}/></label>)}
+ {r.kh&&<Invoice key={r.kh} r={r} change={v=>patch(r,v)}/>}
  <p>{issue(r)||'Còn nợ sau phiếu này: '+fmt(debt(r)-Number(r.amount))}</p>
  <label><input type="checkbox" disabled={!!issue(r)} checked={r.checked} onChange={e=>patch(r,{checked:e.target.checked})}/> Đã kiểm tra báo có, đúng khách và chưa thu</label></div></div>}
  </article>)}

@@ -10,13 +10,21 @@ def norm(t):
 def parse(text,caption):
  t=norm(text)
  banks=[b for b in ('VIETCOMBANK','TECHCOMBANK','VIETINBANK','BIDV','ACB','OCB') if re.search(r'\b'+b+r'\b',t)]
+ # Mia inbound bank
+ if re.search(r'\bNGAN HANG (?:TMCP )?A CHAU\b',t) and re.search(r'TAI KHOAN NHAN|NGUOI NHAN|TOI ',t):
+  banks=['ACB']
  amounts=set()
  for line in t.splitlines():
   if re.search('SO DU|PHI GIAO|BALANCE|FEE',line): continue
+  for v in re.findall(r'\bVND\s*(\d{1,3}(?:[., ]\d{3})+|\d{4,12})(?:[.,]00)?\s*$',line):
+   amounts.add(int(re.sub(r'\D','',v)))
   for v in re.findall(r'(?<![\d.,-])(\d{1,3}(?:[., ]\d{3})+|\d{4,12})(?:[.,]00)?\s*(?:VND|VNDONG|D|₫)\b',line.replace('₫','D')):
    amounts.add(int(re.sub(r'\D','',v)))
  refs=set(re.findall(r'(?:MA (?:GIAO DICH|GD|THAM CHIEU)|TRANSACTION ID|REFERENCE|TRACE NO)\s*[:#.-]?\s*([A-Z0-9-]{6,45})\b',t))
+ if banks==['ACB']:
+  refs.update(re.findall(r'\bMA (?:GIAO DICH|GD)\s*[:#.-]?\s*(\d{4})\b',t))
  dates=set()
+ t=re.sub(r'\b(\d{1,2})\s+THG\s+(\d{1,2}),?\s+(20\d\d)\b',r'\1/\2/\3',t)
  for d,m,y in re.findall(r'\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d)\b',t):
   try:dates.add(datetime(int(y),int(m),int(d)).date().isoformat())
   except ValueError:pass

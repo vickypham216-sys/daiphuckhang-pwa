@@ -19,7 +19,7 @@ async function main(){
  await assert.rejects(call({action:'rotate'}))
  const {key}=await call({action:'rotate'},'Admin')
  const rows=[]
- for(const i of [1,2,3,4]){
+ for(const i of [1,2,3,4,5]){
   const image=Buffer.from([255,216,255,i,255,217]).toString('base64')
   const id=createHash('sha256').update(Buffer.from(image,'base64')).digest('hex')
   const data={key,id,image,amount:300,bank:'BIDV',date:new Date().toISOString().slice(0,10),ref:'123456'+i,customer:'An',blocked:i===4}
@@ -36,11 +36,19 @@ async function main(){
  await assert.rejects(approve(rows.slice(0,2)))
  assert.equal(storage.get('CongNoKhach/an').NoTien,500)
  rows[1].amount=100
+ await assert.rejects(approve([{...rows[0],ref:'5090'}]))
+ await assert.rejects(approve([{...rows[0],bank:'ACB',ref:'50AB'}]))
+ storage.set('PhieuGiao/hd',{KhachHangId:'an'})
+ for(const [i,r] of rows.slice(0,2).entries())Object.assign(r,{bank:'ACB',ref:String(5090+i),invoice:'hd',ma:'HD000111'})
+ await assert.rejects(approve([{...rows[0],invoice:'missing'}]))
+ await assert.rejects(approve([rows[0],{...rows[1],ref:'5090'}]))
  assert.equal((await approve(rows.slice(0,2))).count,2)
  assert.deepEqual(storage.get('CongNoKhach/an'),{NoTien:100,NoVo:{VO:3},CapNhat:1})
  await assert.rejects(approve([{...rows[0],amount:10}]))
- await assert.rejects(approve([{...rows[2],amount:10,ref:rows[0].ref}]))
+ await assert.rejects(approve([{...rows[2],amount:10,bank:"ACB",ref:rows[0].ref}]))
  assert.equal([...storage.keys()].filter(k=>k.startsWith('PhieuThu/')).length,2)
+ assert.deepEqual([...storage.entries()].filter(([k])=>k.startsWith('PhieuThu/')).map(([,v])=>v.PhanBo[0].SoTien),[300,100])
+ await approve([{...rows[4],bank:'ACB',ref:'5090',amount:10,date:new Date(Date.now()-86400000).toISOString().slice(0,10)}])
  await call({action:'remove',id:rows[2].id})
  await assert.rejects(approve([{...rows[2],amount:10}]))
  console.log('Mia PASS: role, keys, OCR block, batch rollback, balance, returnable containers, duplicate ref, replay, deletion')
