@@ -1,3 +1,0 @@
-const fs=require('fs')
-const js=require('esbuild').buildSync({entryPoints:['mia/demo.tsx'],bundle:true,minify:true,jsx:'automatic',write:false}).outputFiles[0].text
-fs.writeFileSync('mia/Mia.html','<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Mia | Đại Phúc Khang</title><style>body{background:#edf4f7;margin:4% auto;padding:12px;max-width:1050px;font:16px system-ui;color:#14334b}button{background:#006c69;color:white;padding:10px;border:0;border-radius:6px;cursor:pointer}button:disabled{opacity:.55}input,select{font:inherit;padding:6px;border:1px solid #bacbd4;border-radius:5px}</style><h1>Đại Phúc Khang · Mia</h1><div id=root></div><script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>')

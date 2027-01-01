@@ -1,4 +1,3 @@
-import MiaLive from './MiaLive'
 // Tab Kế toán (Admin, Kế toán):
 //  - Chuyển khoản chờ xác nhận: đối chiếu sao kê rồi bấm xác nhận.
 //  - Soát giảm giá / giao thiếu / không giao theo ngày (Vicky: Admin soát mỗi tối).
@@ -145,7 +144,6 @@ function CongNoKhach({ uid, tenToi }: { uid: string; tenToi: string }) {
           </div>
         </div>
       )}>
-      {co("thuno") && <MiaLive customers={tatCaNo.filter(c=>c.NoTien>0 && hoSo.has(c.id) && hoSo.get(c.id)?.TrangThai !== "Inactive")} />}
       {tin && <p className="tin-tot">{tin}</p>}
       <section className="the the-rong dh2-bang">
         <div className="dh2-tom"><span><b>{coNo.length}</b> khách · nợ tiền <b>{dinhDangSo(tong)}đ</b> · nợ vỏ <b>{dinhDangSo(tongNoVo)}</b></span></div>
