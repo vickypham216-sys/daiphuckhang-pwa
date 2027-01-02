@@ -10,6 +10,19 @@ export function matchTH(name:string,list:RefTH[],unit=''){
 export function numTH(s:string){
  return /^\d+$/.test(s)&&Number.isSafeInteger(+s)?+s:NaN
 }
+export function giaNhapTH(buy:number, gross:number, net?:number){
+ if(buy===0)return 'Hàng tặng · 0 đ'
+ if(!Number.isSafeInteger(buy)||buy<1||!Number.isSafeInteger(gross)||gross<=0)return 'Chưa đủ dữ liệu tính giá nhập'
+ const fmt=(sum:number)=>(sum/buy).toLocaleString('vi-VN',{maximumFractionDigits:4})+' đ'
+ const before=net!==undefined&&Number.isSafeInteger(net)&&net>0&&net<=gross?'Trước thuế '+fmt(net)+' · ':''
+ return 'Giá nhập mỗi đơn vị mua · '+before+'Gồm thuế '+fmt(gross)
+}
+export function giaDongTH(lines:string[][],meta:string[],index:number){
+ const buy=numTH(lines[index][2])
+ if(buy===0)return giaNhapTH(0,0)
+ if(lines.some((l,i)=>i!==index&&numTH(l[2])!==0))return 'Giá nhập · Điền thành tiền theo sản phẩm ở bước tự động điền'
+ return giaNhapTH(buy,numTH(meta[6]),numTH(meta[4]))
+}
 export function calcTH(rows:RowTH[],products:RefTH[],amounts:Record<string,string>,total:number,returns:number){
  const ids=[...new Set(rows.map(r=>r.id))]
  const parts=ids.map(id=>{
@@ -29,7 +42,7 @@ export function calcTH(rows:RowTH[],products:RefTH[],amounts:Record<string,strin
  if(!rows.length||rows.some(r=>!r.id||!(numTH(r.buy)+numTH(r.gift)>0))||parts.some(x=>!x.p||!Number.isSafeInteger(x.qty)))err='Kiểm tra từng sản phẩm, số mua và số tặng. Điền 0 nếu không có.'
  else if(!Number.isSafeInteger(returns)||(!ret&&returns!==0))err='Kiểm tra số vỏ trả và loại bình có vỏ.'
  else if(lines.some(x=>!Number.isSafeInteger(x.amount)||(x.buy>0&&x.amount<=0))||lines.reduce((n,x)=>n+x.amount,0)!==total)err='Tổng tiền từng sản phẩm gồm thuế phải khớp số phải trả.'
- else if(lines.some(x=>!Number.isSafeInteger(x.price)))err='Giá vốn bình quân lẻ dưới 1 đồng. App chưa hỗ trợ phiếu này. Không tự làm tròn.'
+ else if(lines.some(x=>x.qty*x.price!==x.amount))err='Đơn giá nhân số lượng không khớp thành tiền.'
  return {lines,err,paid:paid.length}
 }
 

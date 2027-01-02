@@ -42,3 +42,13 @@ assert.deepEqual((tinhSuaNhap({ NCCId: "n1", Dong: [b0] }, { NCCId: "n1", Dong: 
   { b: 0, t: 20 })
 
 console.log("khoLogic: OK")
+
+{
+ const testRows=docDongNhap([{...binh,SoLuong:192,VoTra:202,DonGia:24062.5}]) as DongNhap[]
+ assert.equal(tongTienNhap(testRows),4620000)
+ const stock={Vo:190,Day:{},NoVo:{}}
+ const ok={tra:202,ton:190,vuot:true}
+ for(const x of [undefined,null,{...ok,vuot:false},{...ok,ton:191},{...ok,tra:201}])assert.equal(typeof tinhNhap(testRows,'n',stock,x),'string')
+ assert.deepEqual(tinhNhap(testRows,'n',stock,ok),{Vo:-12,Day:{b:192},NoVo:{n:-10}})
+ assert.equal(typeof tinhNhap(testRows,'n',{...stock,Vo:202},{tra:202,ton:202,vuot:false}),'object')
+}

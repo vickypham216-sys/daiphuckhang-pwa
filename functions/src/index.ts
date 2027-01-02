@@ -266,7 +266,8 @@ export const nhapHang = onCall(async (req) => {
     const vo = await docVoKho(tx);
     const no = await docNoVoNcc(tx, [nccId]);
     const kho: Kho = { Day: Object.fromEntries(dong.map((d, i) => [d.SanPhamId, snapTon[i].data()?.Day ?? 0])), Vo: vo.tong, NoVo: { [nccId]: no[nccId].tong } };
-    const kq = tinhNhap(dong, nccId, kho);
+    const tuDong = req.data?.NylId !== undefined && req.data?.TongNyl !== undefined;
+    const kq = tinhNhap(dong, nccId, kho, tuDong ? (req.data.XacNhanVo ?? null) : undefined);
     if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
     const muon = await docMuon(tx, [nccId]);
     const muonMoi = apMuon(muon, [{ NCCId: nccId, Dong: dong, dau: 1 }]);
@@ -302,6 +303,7 @@ export const nhapHang = onCall(async (req) => {
     }
     tx.set(refPhieu, {
       ...(nyl ? {NylId:nyl,SoPhieuNyl:req.data.SoPhieuNyl}:{}),
+      ...(tuDong ? {XacNhanVo:{TonTruoc:kho.Vo,Tra:kho.Vo-kq.Vo,TonSau:kq.Vo,Nguoi:nguoi.uid,Vuot:kq.Vo<0&&kq.Vo<kho.Vo}}:{}),
       Ngay: ngay, NCCId: nccId, TenNCC: tenNcc, Dong: dong, TongTien: tongTienNhap(dong), ...tra,
       GhiChu: ghiChu || null, TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp(),
     });
