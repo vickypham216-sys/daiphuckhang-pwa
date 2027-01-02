@@ -520,6 +520,22 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
     .map((c) => { const v = c.lay?.(x); return v === '' || v == null ? null : `${c.ten}: ${typeof v === 'number' ? dinhDangSo(v) : v}` })
     .filter(Boolean)
 
+  const chonKy = (
+    <>
+      <select value={ma} onChange={(e) => setMa(e.target.value as MaKy | 'tuy')} aria-label="Thời gian">
+        {KY.map((k) => <option key={k} value={k}>{TEN_KY[k]}</option>)}
+        <option value="tuy">Tuỳ chỉnh…</option>
+      </select>
+      {ma === 'tuy' && (
+        <div className="dh2-ngay">
+          <input type="date" aria-label="Từ ngày" value={tuyChon.tu} max={ngayVN()} onChange={(e) => e.target.value && setTuyChon({ ...tuyChon, tu: e.target.value })} />
+          <input type="date" aria-label="Đến ngày" value={tuyChon.den} max={ngayVN()} onChange={(e) => e.target.value && setTuyChon({ ...tuyChon, den: e.target.value })} />
+        </div>
+      )}
+      {quaDai && <p className="loi dh-goi-y">{ky.tu > ky.den ? 'Ngày bắt đầu sau ngày kết thúc.' : 'Tối đa 93 ngày — chọn ngắn lại.'}</p>}
+    </>
+  )
+
   return (
     <>
       <div className="man man-rong dh2 hd2">
@@ -530,19 +546,10 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
             <b>Bộ lọc</b>
             <button className="hop-dong" onClick={() => setMoLoc(false)} aria-label="Đóng">✕</button>
           </div>
-          <details className="dh2-nhom" open>
+          {/* Điện thoại: ô thời gian nằm ngay dưới ô tìm, không lặp lại ở đây. */}
+          <details className="dh2-nhom chi-may-tinh" open>
             <summary>Thời gian</summary>
-            <select value={ma} onChange={(e) => setMa(e.target.value as MaKy | 'tuy')} aria-label="Thời gian">
-              {KY.map((k) => <option key={k} value={k}>{TEN_KY[k]}</option>)}
-              <option value="tuy">Tuỳ chỉnh…</option>
-            </select>
-            {ma === 'tuy' && (
-              <div className="dh2-ngay">
-                <input type="date" aria-label="Từ ngày" value={tuyChon.tu} max={ngayVN()} onChange={(e) => e.target.value && setTuyChon({ ...tuyChon, tu: e.target.value })} />
-                <input type="date" aria-label="Đến ngày" value={tuyChon.den} max={ngayVN()} onChange={(e) => e.target.value && setTuyChon({ ...tuyChon, den: e.target.value })} />
-              </div>
-            )}
-            {quaDai && <p className="loi dh-goi-y">{ky.tu > ky.den ? 'Ngày bắt đầu sau ngày kết thúc.' : 'Tối đa 93 ngày — chọn ngắn lại.'}</p>}
+            {chonKy}
           </details>
           <details className="dh2-nhom" open>
             <summary>Trạng thái hoá đơn</summary>
@@ -585,6 +592,7 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
                 <span className="an-chu">Tìm hoá đơn</span>
                 <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Mã HĐ, mã KH, tên khách, SĐT, xe, số VAT" />
               </label>
+              <div className="hd-ky chi-dien-thoai">{chonKy}</div>
               <div className="dh2-nut hd-nut">
                 {duocBan && !tao && <button className="dh-nho dh-tao" onClick={() => { setTinHD(null); setTao(true) }}>+ Tạo hoá đơn</button>}
                 <button className={'nut-vien dh-nho chi-dien-thoai' + (soLocPhu ? ' dang-loc' : '')} onClick={() => setMoLoc(true)}>
@@ -614,7 +622,12 @@ export default function HoaDon({ uid, tenToi, chiTaiKho = false, moTao = false }
             </div>
             {loi && <p className="loi">{loi}</p>}
             {!ds && !loi && <p>Đang tải…</p>}
-            {ds && hien.length === 0 && <p className="ghi-chu">Không có hoá đơn nào khớp bộ lọc.</p>}
+            {ds && hien.length === 0 && (tatCa.length > 0
+              ? <p className="ghi-chu">Không có hoá đơn nào khớp ô tìm / bộ lọc. <button type="button" className="nut-lien" onClick={() => { setTim(''); xoaLoc() }}>Bỏ tìm và lọc</button></p>
+              : !quaDai && <div className="hd-trong">
+                <p className="ghi-chu">Chưa có hoá đơn nào {ky.tu === ky.den ? `ngày ${hienNgay(ky.tu)}` : `từ ${hienNgay(ky.tu)} đến ${hienNgay(ky.den)}`}. Xem thời gian khác:</p>
+                <div className="hang-nut nho">{(['7ngay', 'thangtruoc'] as const).filter((k) => k !== ma).map((k) => <button key={k} type="button" className="nut-vien" onClick={() => setMa(k)}>{TEN_KY[k]}</button>)}</div>
+              </div>)}
             {hien.length > 0 && (
               <div className="chi-may-tinh">
                 <div className="bang-cuon dh2-cuon hd2-cuon">

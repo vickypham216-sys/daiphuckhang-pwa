@@ -2123,3 +2123,8 @@ button.ap-anh { width: 84px; height: 84px; }
 .ap-to img { display: block; width: 100%; height: auto; }
 .ap-to img { cursor: zoom-in; }
 .ap-to img.phong { width: auto; max-width: none; cursor: zoom-out; }
+
+/* Hoá đơn trên điện thoại: chọn thời gian ngay ngoài màn (02/01/2027) */
+@media (max-width: 899px) { .hd-ky { display: grid; gap: 8px; flex: 1 1 100%; min-width: 0; } .hd-ky select { width: 100%; min-height: 44px; font-weight: 600; } .hd-ky p { margin: 0; } }
+.hd-trong { display: grid; gap: 8px; justify-items: start; }
+.hd-trong p { margin: 0; }

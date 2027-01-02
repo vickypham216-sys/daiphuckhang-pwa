@@ -1542,3 +1542,7 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 - Form bán tại kho (`GiaoHang.tsx`, nhánh `banKho`): chọn từng mặt hàng bằng `components/ChonSanPham.tsx` (dùng chung với Đặt hàng), bố cục 2 cột `.fd-luoi`. Form tài xế giữ thứ tự cũ; hai form dùng chung các khối oVo / oTien / oKy / oAnh.
 - `banTaiKho` nhận `Ngay` (`docNgayBan`): trống = hôm nay, lùi tối đa 31 ngày, không tương lai. Doanh thu, công nợ, quầy `KHO_{ngày}` theo ngày bán; TonKho trừ NGAY lúc ghi (kiểm kho sau ngày bán thì tồn có thể bị trừ hai lần — form có nhắc). `TaoLuc` / `GioMay` vẫn là giờ ghi thật, `ghiKhacNgay` để không ghép giờ vào ngày khác.
 - Ảnh phiếu giao giấy: `AnhPhieuGiao/{mã phiếu}__{13 số giờ máy}`, tối đa 3 ảnh (app chặn), JPEG ≤ 400 000 ký tự. Chụp trong form giao (cùng batch, mất sóng vẫn được) hoặc bổ sung ở "Đã ghi" / chi tiết hoá đơn. Chỉ thêm; xoá cần quyền suahd + nhật ký. `huyHoaDon` xoá luôn ảnh (đơn giao lại dùng cùng mã phiếu). Không bắt buộc chụp.
+
+## Hoá đơn trên điện thoại: chọn thời gian ngay ngoài màn (02/01/2027, Vicky)
+- Ô thời gian (`chonKy` trong `HoaDon.tsx`) trên điện thoại nằm dưới ô tìm; laptop vẫn ở cột lọc trái. Trước đó nằm trong ngăn "Bộ lọc" nên đầu tháng ("Tháng này" chỉ có 1 ngày) tưởng mất hoá đơn.
+- Kỳ trống: ghi rõ từ ngày – đến ngày, có nút "7 ngày" / "Tháng trước". Có hoá đơn nhưng bị ô tìm / lọc che: nút "Bỏ tìm và lọc".
