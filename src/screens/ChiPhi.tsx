@@ -13,15 +13,18 @@ import { TEN_KY, kyBaoCao, type MaKy } from '../lib/baoCao'
 import { taiXlsx } from '../lib/xuatExcel'
 import { kiemTraChiPhi, tongChiPhi, type ChiPhi as CP, type NhomCP } from '../lib/chiPhi'
 import KhungLoc, { NhomLoc, ORadio } from '../components/KhungLoc'
+import { ChonKyNgoai, KyTrong, NhomKy, tenKhoang } from '../components/ChonKy'
 import { napNhomCoSan, useDanhMucChiPhi } from '../lib/dungChiPhi'
 
 type Ban = CoId<CP & { TenNguoiTao?: string; TaoLuc?: Timestamp }>
-const KY: MaKy[] = ['thangnay', 'thangtruoc', '7ngay', 'homnay']
+const KY: MaKy[] = ['homnay', 'homqua', '7ngay', 'thangnay', 'thangtruoc']
 
 export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string }) {
   const laAdmin = useQuyen().co('chiphi') // ghi / sửa / xoá chi phí
-  const [ma, setMa] = useState<MaKy>('thangnay')
-  const ky = kyBaoCao(ma)
+  const [ma, setMa] = useState<MaKy | 'tuy'>('thangnay')
+  const [tuyChon, setTuyChon] = useState(() => kyBaoCao('7ngay'))
+  const ky = ma === 'tuy' ? tuyChon : kyBaoCao(ma)
+  const chonKy = { ds: KY, ten: (k: MaKy) => TEN_KY[k], dang: ma, dat: setMa, khoang: tuyChon, datKhoang: setTuyChon }
   const [nhom, setNhom] = useState<string>('tatca')
   const [form, setForm] = useState<Ban | 'moi' | null>(null)
   const [tin, setTin] = useState<string | null>(null)
@@ -44,7 +47,7 @@ export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string })
   return (
     <KhungLoc nhan="Bộ lọc chi phí" xemNhan={`Xem ${ds.length} khoản`}
       loc={<>
-        <NhomLoc ten="Thời gian">{KY.map((k) => <ORadio key={k} nhom="cp-ky" gt={k} dang={ma} dat={setMa}>{TEN_KY[k]}</ORadio>)}</NhomLoc>
+        <NhomKy nhom="cp-ky" {...chonKy} />
         <NhomLoc ten="Nhóm chi phí">
           <ORadio nhom="cp-nhom" gt="tatca" dang={nhom} dat={setNhom}>Tất cả</ORadio>
           {oNhom.map((n) => <ORadio key={n.MaNhom} nhom="cp-nhom" gt={n.MaNhom} dang={nhom} dat={setNhom}>{n.Ten}{n.TrangThai !== 'Active' && ' (ngưng)'}</ORadio>)}
@@ -52,7 +55,8 @@ export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string })
       </>}
       dau={(nutLoc) => (
         <div className="dh2-hang">
-          <h2 className="dh2-tieu">Chi phí {TEN_KY[ma].toLowerCase()}</h2>
+          <h2 className="dh2-tieu">Chi phí {ma === 'tuy' ? tenKhoang(ky) : TEN_KY[ma].toLowerCase()}</h2>
+          <ChonKyNgoai {...chonKy} />
           <div className="dh2-nut">
             {nutLoc}
             {laAdmin && !form && dm.ds && dm.ds.length > 0 && <button className="dh-nho" onClick={() => { setForm('moi'); setTin(null) }}>+ Ghi chi phí</button>}
@@ -91,7 +95,9 @@ export default function ChiPhi({ uid, tenToi }: { uid: string; tenToi: string })
           <table className="bang-ton tk-bang">
             <thead><tr><th>Ngày</th><th style={{ textAlign: 'left' }}>Khoản chi</th><th>Số tiền</th></tr></thead>
             <tbody>
-              {ds.length === 0 && <tr><td colSpan={3} className="ghi-chu">Chưa có chi phí trong kỳ này.</td></tr>}
+              {ds.length === 0 && <tr><td colSpan={3}>{trongKy.length === 0
+                ? <KyTrong gi="chi phí" khoang={ky} dang={ma} dat={setMa} />
+                : <span className="ghi-chu">Không có khoản nào thuộc nhóm {tenNhom(nhom)}. <button type="button" className="nut-lien" onClick={() => setNhom('tatca')}>Bỏ lọc</button></span>}</td></tr>}
               {ds.map((c) => (
                 <tr key={c.id} className={laAdmin ? 'bam-duoc' : ''} onClick={() => laAdmin && (setForm(c), setTin(null), window.scrollTo(0, 0))}>
                   <td style={{ textAlign: 'left' }}>{hienNgay(c.Ngay)}</td>

@@ -4,7 +4,7 @@
 // tự lập phiếu xuất theo đơn (batDauGiao). Kho đếm lại lúc chốt chuyến.
 // Giao từng khách + đơn tại chỗ: GiaoHang.tsx (chạy được khi mất sóng).
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { collection, doc, onSnapshot, query, serverTimestamp, updateDoc, waitForPendingWrites, where } from 'firebase/firestore'
+import { collection, doc, getDocFromServer, onSnapshot, query, serverTimestamp, updateDoc, waitForPendingWrites, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { goi, loiMayChu } from '../lib/goiMayChu'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
@@ -159,11 +159,15 @@ function TheChuyen({ c, ...chung }: { c: CoId<Chuyen> } & ChungProps) {
     setTin(null)
     setLoi(null)
     if (!dangGiao) {
+      const som = c.Ngay > ngayVN()
+      if (som && !confirm(`Chuyến này lên lịch ${hienNgay(c.Ngay)}. Giao luôn hôm nay?\n\nChuyến, đơn và hoá đơn sẽ ghi ngày hôm nay (${hienNgay(ngayVN())}).`)) return
       setBan(true)
       try {
         // Phiếu còn trên máy phải lên trước: máy chủ có thể tự kết thúc chuyến cũ của xe.
         if (navigator.onLine) await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, 8000))])
         const kq = await goi<{ canhBao?: string[] }>('batDauGiao', { ChuyenId: c.id })
+        // Máy phải có ngày mới của chuyến trước khi ghi hoá đơn (luật kiểm ngày hoá đơn = ngày chuyến).
+        if (som) await getDocFromServer(doc(db, 'Chuyen', c.id))
         if (kq?.canhBao?.length) setTin(`Đã bắt đầu giao. Lưu ý sổ kho: ${kq.canhBao.join('; ')}`)
       } catch (e) {
         setLoi(loiMayChu(e))

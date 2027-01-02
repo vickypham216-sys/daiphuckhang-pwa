@@ -25,7 +25,7 @@ import { docYeuCauQuyVo, tinhQuyVo } from "./quyVoNccLogic";
 import { apChinhXuat, chuyenNenTuHuy, congLenXe, docDongXuat, tinhXuat, tinhXuatTuDong, tongTheoSanPham, themVaoXuat, thieuHangDu, type DongXuat } from "./xuatLogic";
 import { apDauKy, timKhach, type SoDauKy } from "./dauKyLogic";
 import { apPhieuThu, docNgayThu, docPhanBo, kiemTraPhieuThu, tacDongChuyen, type CongNo, type PhieuThuSo } from "./thuNoLogic";
-import { donGiaoLai, loiDonSangNgay } from "./giaoLaiLogic";
+import { chuyenChaySom, donGiaoLai, loiDonSangNgay } from "./giaoLaiLogic";
 import { docPhieuHuy, tinhHuy, voDoiTuHuy } from "./huyLogic";
 import { dongTheoTon, gopTheoTon, idTon, lapBangTon, type BangTon } from "./tonTheo";
 import { apDong, docDongSua, tinhHuySauChot, tinhSuaSauChot, type PhieuSua, type SpMoi } from "./suaHoaDonLogic";
@@ -958,13 +958,28 @@ export const batDauGiao = onCall(async (req) => {
     const [c, p] = await Promise.all([tx.get(refC), tx.get(refP)]);
     if (!c.exists) throw new HttpsError("not-found", "Không tìm thấy chuyến.");
     const cd = c.data()!;
+    // Chuyến lên lịch ngày sau mà chạy luôn hôm nay → chuyến, đơn, hoá đơn về đúng ngày giao thật (02/01/2027).
+    const homNay = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const som = ["LapKeHoach", "DaXuatKho"].includes(cd.TrangThai) && String(cd.Ngay) > homNay
+      ? chuyenChaySom(cd, homNay, (await tx.get(db().collection("Chuyen").where("XeId", "==", cd.XeId).where("Ngay", "==", homNay))).docs.map((x) => Number(x.data().SoChuyen) || 0)) : null;
+    const goc = { Ngay: String(cd.Ngay), SoChuyen: Number(cd.SoChuyen) };
+    if (som) Object.assign(cd, som);
+    const doiNgay = (don: FirebaseFirestore.DocumentSnapshot[]) => {
+      if (!som) return;
+      for (const d of don) if (d.exists && d.data()!.TrangThai !== "Huy")
+        tx.update(d.ref, { NgayGiao: som.Ngay, NgayGiaoGoc: d.data()!.NgayGiaoGoc ?? d.data()!.NgayGiao, SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
+      ghiNhatKy(tx, { NguoiSua: uid, HanhDong: "sua", BoSuuTap: "Chuyen", MaDoiTuong: chuyenId, TenDoiTuong: `${String(cd.BienSo ?? "")} C${som.SoChuyen} · ${som.Ngay}`,
+        MoTa: "Chạy sớm hơn lịch — đổi sang ngày giao thật", ThayDoi: soSanh(goc, { Ngay: som.Ngay, SoChuyen: som.SoChuyen }), LyDo: "" });
+    };
     const toXe = [cd.TaiXe?.uid, ...((cd.PhuXe ?? []) as { uid: string }[]).map((x) => x.uid)].filter(Boolean) as string[];
     if (!toXe.includes(uid) && !["Admin", "DieuPhoi"].includes(String(hs.VaiTro)))
       throw new HttpsError("permission-denied", "Chỉ tổ xe của chuyến này mới bắt đầu giao được.");
     if (cd.TrangThai === "DangGiao") return { ok: true, canhBao: [] as string[] };
     if (cd.TrangThai === "DaXuatKho" && p.exists && p.data()!.TrangThai === "ChoNhan") {
-      tx.update(refP, { TrangThai: "DaNhan", NhanBoi: uid, TenNguoiNhan: ten, NhanLuc: FieldValue.serverTimestamp() });
-      tx.update(refC, { TrangThai: "DangGiao", SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
+      const don = som ? await Promise.all(((cd.DonIds ?? []) as string[]).map((id) => tx.get(db().collection("DonHang").doc(id)))) : [];
+      doiNgay(don);
+      tx.update(refP, { ...(som ? { Ngay: som.Ngay, SoChuyen: som.SoChuyen } : {}), TrangThai: "DaNhan", NhanBoi: uid, TenNguoiNhan: ten, NhanLuc: FieldValue.serverTimestamp() });
+      tx.update(refC, { ...(som ?? {}), TrangThai: "DangGiao", SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
       return { ok: true, canhBao: [] as string[] };
     }
     if (cd.TrangThai !== "LapKeHoach" || p.exists)
@@ -994,6 +1009,7 @@ export const batDauGiao = onCall(async (req) => {
     ids.forEach((id, i) => (tonDay[id] = snapTon[i].data()?.Day ?? 0));
     const { ton, canhBao } = tinhXuatTuDong(dong, tonDay);
 
+    doiNgay(don);
     dong.forEach((d, i) => tx.set(snapTon[i].ref, { SanPhamId: d.SanPhamId, Ten: d.Ten, CoVo: d.CoVo, Day: ton[d.SanPhamId], CapNhat: FieldValue.serverTimestamp() }, { merge: true }));
     tx.set(refXe, {
       XeId: cd.XeId, BienSo: cd.BienSo,
@@ -1011,7 +1027,7 @@ export const batDauGiao = onCall(async (req) => {
       TaoBoi: uid, TenNguoiTao: `${ten} (tự động)`, TaoLuc: FieldValue.serverTimestamp(),
       NhanBoi: uid, TenNguoiNhan: ten, NhanLuc: FieldValue.serverTimestamp(),
     });
-    tx.update(refC, { TrangThai: "DangGiao", ToXeUids: toXe, SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
+    tx.update(refC, { ...(som ?? {}), TrangThai: "DangGiao", ToXeUids: toXe, SuaLuc: FieldValue.serverTimestamp(), SuaBoi: uid });
     chuyen?.ghi(chuyenId, Number(cd.SoChuyen));
     return { ok: true, canhBao, chuyenHangTu: truoc ? Number(truoc.data().SoChuyen) : null };
   });
@@ -2072,6 +2088,43 @@ export const suaTienThu = onCall(async (req) => {
       MoTa: (giao ? "Sửa tiền thu khi giao hàng" : "Sửa phiếu thu nợ") + (moi.DoiSoNhan && kq.nopTien ? " (đổi cả số kế toán đã nhận)" : ""),
       ThayDoi: soSanh({ TT: TTcu, Ngay: ngayCu }, { TT, ...(doiNgay ? { Ngay: ngay.ngay } : {}) }), LyDo: lyDo });
     return { NoTien: khId && daGhiSo ? (cn.NoTien ?? 0) + kq.NoTienThem : null, ChoXacNhanCK: kq.ck === "cho", nopTien: kq.nopTien ? { PhaiNop: kq.nopTien.PhaiNop, TrangThai: kq.nopTien.TrangThai } : null };
+  });
+});
+
+/**
+ * Sửa NGÀY hoá đơn ghi sai (02/01/2027, Vicky): chỉ đổi ngày của hoá đơn và ngày giao của đơn;
+ * tiền, kho, công nợ giữ nguyên. CaChuyen = mọi hoá đơn cùng chuyến đang ghi cùng ngày đó.
+ */
+export const suaNgayHoaDon = onCall(async (req) => {
+  const nguoi = await batBuocQuyen(req, "suahd");
+  const id = req.data?.PhieuId;
+  if (typeof id !== "string" || !id) throw new HttpsError("invalid-argument", "Thiếu hoá đơn.");
+  const ngay = req.data?.Ngay ? docNgayBan(req.data.Ngay, new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)) : null;
+  if (!ngay) throw new HttpsError("invalid-argument", "Ngày không đúng: chỉ được hôm nay hoặc lùi tối đa 31 ngày.");
+  const lyDo = typeof req.data?.LyDo === "string" ? req.data.LyDo.trim().slice(0, 300) : "";
+  if (!lyDo) throw new HttpsError("invalid-argument", "Cần ghi lý do sửa.");
+  return db().runTransaction(async (tx) => {
+    const goc = await tx.get(db().collection("PhieuGiao").doc(id));
+    if (!goc.exists) throw new HttpsError("not-found", "Hoá đơn không còn (có thể đã huỷ).");
+    const g = goc.data()!;
+    // Bán tại kho: tiền nằm trong quầy của đúng ngày đó → đổi ngày là lệch tiền phải nộp.
+    if (g.TaiKho === true) throw new HttpsError("failed-precondition", "Hoá đơn bán tại kho gắn với tiền quầy của ngày đó — huỷ rồi ra lại đúng ngày.");
+    if (g.Ngay === ngay) throw new HttpsError("failed-precondition", "Hoá đơn đã ghi đúng ngày này rồi.");
+    const ds = req.data?.CaChuyen === true
+      ? (await tx.get(db().collection("PhieuGiao").where("ChuyenId", "==", g.ChuyenId))).docs.filter((x) => x.data().Ngay === g.Ngay) : [goc];
+    if (ds.length > 100) throw new HttpsError("failed-precondition", "Chuyến quá nhiều hoá đơn — sửa từng cái.");
+    const don = await Promise.all(ds.map((x) => (x.data()!.DonId ? tx.get(db().collection("DonHang").doc(String(x.data()!.DonId))) : null)));
+    const luc = FieldValue.serverTimestamp();
+    ds.forEach((x, i) => {
+      const cu = x.data()!, d = don[i];
+      tx.update(x.ref, { Ngay: ngay, SuaLuc: luc, SuaBoi: nguoi.uid, TenNguoiSua: nguoi.HoTen, SoLanSua: FieldValue.increment(1) });
+      if (d?.exists) tx.update(d.ref, { NgayGiao: ngay, NgayGiaoGoc: d.data()!.NgayGiaoGoc ?? d.data()!.NgayGiao, SuaLuc: luc, SuaBoi: nguoi.uid });
+      tx.set(db().collection("PhieuGiaoSua").doc(), { PhieuId: x.id, Loai: "Sua", LaNgay: true, DaChot: false, ChoSoat: false, TraVeKho: false,
+        Truoc: cu, Sau: { Dong: cu.Dong ?? [], Vo: cu.Vo ?? [], TT: cu.TT ?? null, PhaiThu: cu.PhaiThu ?? 0, Ngay: ngay }, LyDo: lyDo, Boi: nguoi.uid, TenNguoi: nguoi.HoTen, Luc: luc });
+      ghiNhatKy(tx, { NguoiSua: nguoi.uid, HanhDong: "sua", BoSuuTap: "PhieuGiao", MaDoiTuong: x.id, TenDoiTuong: `${String(cu.TenKhach ?? "")} · ${String(cu.Ngay ?? "")}`,
+        MoTa: "Sửa ngày hoá đơn", ThayDoi: soSanh({ Ngay: cu.Ngay }, { Ngay: ngay }), LyDo: lyDo });
+    });
+    return { So: ds.length };
   });
 });
 

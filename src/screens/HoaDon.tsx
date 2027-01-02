@@ -9,6 +9,7 @@ import LichSuDon, { NhanDaSua, chuDaSua } from '../components/LichSuDon'
 import AnhPhieu from '../components/AnhPhieu'
 import GhiChuThem from '../components/GhiChuThem'
 import SuaTienThu from '../components/SuaTienThu'
+import SuaNgayHD from '../components/SuaNgayHD'
 import { FormHuyHD, FormSuaHD } from '../components/SuaHoaDon'
 import { db } from '../lib/firebase'
 import { useNghe, useNgheMot, type CoId } from '../lib/nghe'
@@ -260,7 +261,7 @@ function TaoHoaDon({ uid, tenToi, khach, xong, daTao, huy }: { uid: string; tenT
 function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?: BanGhi; don?: CoId<DonHang>; moDon: (id: string) => void; uid: string; tenToi: string; baoTin: (t: string) => void }) {
   const { co } = useQuyen()
   // Sửa / huỷ hoá đơn (17/12/2026) — quyền 'suahd' / 'huyhd'.
-  const [che, setChe] = useState<'sua' | 'tien' | 'huy' | null>(null)
+  const [che, setChe] = useState<'sua' | 'tien' | 'ngay' | 'huy' | null>(null)
   const xong = (t: string) => { setChe(null); if (t) baoTin(t) }
   const xuat = kh ? tomTatXuatHD(kh as XuatHD) : null
   const s = soSanh(h)
@@ -355,12 +356,14 @@ function ChiTiet({ h, kh, don, moDon, uid, tenToi, baoTin }: { h: CoId<HD>; kh?:
           {co('donhang') && <button onClick={() => moDonChep(donTuHoaDon(h, maHoaDon(h.id, don?.MaDon, h.MaHD), kh))}>Sao chép thành đơn mới</button>}
           {co('suahd') && !h.KhongGiao && <button className="nut-vien" onClick={() => setChe('sua')}>Sửa hoá đơn</button>}
           {co('suahd') && !h.KhongGiao && <button className="nut-vien" onClick={() => setChe('tien')}>Sửa tiền thu</button>}
+          {co('suahd') && !h.KhongGiao && !h.TaiKho && <button className="nut-vien" onClick={() => setChe('ngay')}>Sửa ngày</button>}
           {co('huyhd') && <button className="nut-vien nut-nguy-vien" onClick={() => setChe('huy')}>Huỷ hoá đơn</button>}
         </div>
       )}
       {che && h.HDVat && <p className="canh-bao">Đã xuất hoá đơn VAT {h.HDVat.So} — sửa / huỷ ở đây xong, báo kế toán điều chỉnh bên hoá đơn VAT.</p>}
       {che === 'sua' && <FormSuaHD key={h.id} h={h} dong={xong} />}
       {che === 'tien' && <SuaTienThu key={h.id} loai="PhieuGiao" id={h.id} dong={xong} />}
+      {che === 'ngay' && <SuaNgayHD key={h.id} h={h} dong={xong} />}
       {che === 'huy' && <FormHuyHD key={h.id} h={h} dong={xong} />}
 
       {!h.KhongGiao && <KyNhanHD h={h} ma={maHoaDon(h.id, don?.MaDon, h.MaHD)} />}

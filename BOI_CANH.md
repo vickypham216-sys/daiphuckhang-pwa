@@ -1546,3 +1546,10 @@ Vicky: thủ kho chưa xác nhận (chuyến "Về kho, chờ đối soát") th�
 ## Hoá đơn trên điện thoại: chọn thời gian ngay ngoài màn (02/01/2027, Vicky)
 - Ô thời gian (`chonKy` trong `HoaDon.tsx`) trên điện thoại nằm dưới ô tìm; laptop vẫn ở cột lọc trái. Trước đó nằm trong ngăn "Bộ lọc" nên đầu tháng ("Tháng này" chỉ có 1 ngày) tưởng mất hoá đơn.
 - Kỳ trống: ghi rõ từ ngày – đến ngày, có nút "7 ngày" / "Tháng trước". Có hoá đơn nhưng bị ô tìm / lọc che: nút "Bỏ tìm và lọc".
+- Cùng ngày làm cho **Sổ quỹ** và **Chi phí** (`components/ChonKy.tsx`): điện thoại có ô thời gian ngoài màn, laptop giữ ở cột trái; thêm "Hôm qua", "Tuỳ chỉnh" từ ngày – đến ngày; kỳ trống có nút xem khoảng khác. Kiểm quỹ vẫn tính từ đầu kỳ, không theo kỳ đang lọc.
+
+## Hoá đơn ghi theo ngày giao thật (02/01/2027, Vicky)
+- Lỗi: hoá đơn lấy `Chuyen.Ngay`. Chuyến lên cho 02/01 mà chạy từ 01/01 → hoá đơn ghi 02/01, xem ngày 01/01 không thấy.
+- `batDauGiao`: chuyến có ngày SAU hôm nay → chuyến, phiếu xuất, đơn (chưa huỷ) đổi về hôm nay; số chuyến nối tiếp chuyến hôm nay của xe (`chuyenChaySom` trong `giaoLaiLogic.ts`); giữ `NgayGoc` / `NgayGiaoGoc`. App hỏi lại tài xế trước khi bắt đầu. Luật "ngày hoá đơn = ngày chuyến" giữ nguyên, không nới.
+- Chuyến ngày TRƯỚC mà giờ mới chạy: giữ ngày cũ như trước (có thể là ghi bù) — chưa hỏi lại Vicky.
+- `suaNgayHoaDon` (quyền `suahd`, Hoá đơn → Sửa ngày, `SuaNgayHD.tsx`): sửa ngày hoá đơn đã lỡ ghi, một cái hoặc cả chuyến; không quá hôm nay, lùi tối đa 31 ngày; chỉ đổi ngày hoá đơn + ngày giao của đơn. Bán tại kho bị chặn vì gắn tiền quầy theo ngày.
