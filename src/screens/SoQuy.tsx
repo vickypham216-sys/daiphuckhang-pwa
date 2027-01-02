@@ -13,10 +13,11 @@ import { TEN_KY, kyBaoCao, type MaKy } from '../lib/baoCao'
 import { taiXlsx } from '../lib/xuatExcel'
 import { useDanhMucChiPhi } from '../lib/dungChiPhi'
 import KhungLoc, { NhomLoc, ORadio } from '../components/KhungLoc'
+import { ChonKyNgoai, KyTrong, NhomKy, tenKhoang } from '../components/ChonKy'
 import { TEN_LOAI, TEN_QUY, dungSoQuy, soDuHienTai, soQuyTheoKy, tinhKiemQuy, type DauKy, type NguonSoQuy, type Quy } from '../lib/soQuy'
 
 type Ky = MaKy | 'tatca'
-const KY: Ky[] = ['homnay', '7ngay', 'thangnay', 'thangtruoc', 'tatca']
+const KY: Ky[] = ['homnay', 'homqua', '7ngay', 'thangnay', 'thangtruoc', 'tatca']
 const tenKy = (k: Ky) => (k === 'tatca' ? 'Từ đầu kỳ' : TEN_KY[k])
 const tien = (n: number) => dinhDangSo(n) + 'đ'
 const coDau = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + dinhDangSo(Math.abs(n))
@@ -42,7 +43,8 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
   const nopBu = useNghe<NonNullable<NguonSoQuy['nopBu']>[number]>(tuMoc('NopBu'), [moc])
   const dm = useDanhMucChiPhi()
 
-  const [ky, setKy] = useState<Ky>('thangnay')
+  const [ky, setKy] = useState<Ky | 'tuy'>('thangnay')
+  const [tuyChon, setTuyChon] = useState(() => kyBaoCao('7ngay'))
   const [quy, setQuy] = useState<Quy | 'tatca'>('tatca')
   const [chieu, setChieu] = useState<'tatca' | 'thu' | 'chi'>('tatca')
   const [tin, setTin] = useState<string | null>(null)
@@ -52,7 +54,8 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
   const loi = chuyen.loi ?? giao.loi ?? thu.loi ?? chi.loi ?? kiem.loi ?? nhap.loi ?? traNCC.loi ?? thuNCC.loi ?? nopBu.loi
   const du = chuyen.ds && giao.ds && thu.ds && chi.ds && kiem.ds && nhap.ds && traNCC.ds && thuNCC.ds && nopBu.ds && dkDoc !== undefined
   const tatCa = du ? dungSoQuy({ chuyen: chuyen.ds!, giao: giao.ds!, thu: thu.ds!, chiPhi: chi.ds!, kiem: kiem.ds!, nhap: nhap.ds!, traNCC: traNCC.ds!, thuNCC: thuNCC.ds!, nopBu: nopBu.ds!, tenNhom: dm.ten }) : []
-  const k = ky === 'tatca' ? { tu: dk.TuNgay, den: homNay } : kyBaoCao(ky)
+  const k = ky === 'tatca' ? { tu: dk.TuNgay, den: homNay } : ky === 'tuy' ? tuyChon : kyBaoCao(ky)
+  const chonKy = { ds: KY, ten: tenKy, dang: ky, dat: setKy, khoang: tuyChon, datKhoang: setTuyChon }
   const sk = soQuyTheoKy(tatCa, dk, quy, k.tu, k.den)
   const hienCo = soDuHienTai(tatCa, dk)
   const dong = sk.dong.filter((d) => chieu === 'tatca' || (chieu === 'thu' ? d.SoTien > 0 : d.SoTien < 0))
@@ -68,13 +71,14 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
   return (
     <KhungLoc nhan="Bộ lọc sổ quỹ" xemNhan={`Xem ${dong.length} dòng`}
       loc={<>
-        <NhomLoc ten="Thời gian">{KY.map((x) => r('sq-ky', x, ky, setKy, tenKy(x)))}</NhomLoc>
+        <NhomKy nhom="sq-ky" {...chonKy} />
         <NhomLoc ten="Quỹ">{r('sq-quy', 'tatca' as Quy | 'tatca', quy, setQuy, 'Tổng quỹ')}{r('sq-quy', 'TienMat' as Quy | 'tatca', quy, setQuy, 'Tiền mặt')}{r('sq-quy', 'ChuyenKhoan' as Quy | 'tatca', quy, setQuy, 'Chuyển khoản')}</NhomLoc>
         <NhomLoc ten="Loại chứng từ">{r('sq-chieu', 'tatca' as typeof chieu, chieu, setChieu, 'Tất cả')}{r('sq-chieu', 'thu' as typeof chieu, chieu, setChieu, 'Phiếu thu')}{r('sq-chieu', 'chi' as typeof chieu, chieu, setChieu, 'Phiếu chi')}</NhomLoc>
       </>}
       dau={(nutLoc) => (
         <div className="dh2-hang">
-          <h2 className="dh2-tieu">Sổ quỹ · {tenKy(ky).toLowerCase()}</h2>
+          <h2 className="dh2-tieu">Sổ quỹ · {ky === 'tuy' ? tenKhoang(k) : tenKy(ky).toLowerCase()}</h2>
+          <ChonKyNgoai {...chonKy} />
           <div className="dh2-nut">
             {nutLoc}
             <button className="nut-vien dh-nho" disabled={dong.length === 0} onClick={xuat}>⤓ Xuất Excel</button>
@@ -103,7 +107,9 @@ export default function SoQuy({ uid, tenToi }: { uid: string; tenToi: string }) 
           <table className="bang-ton tk-bang sq-bang">
             <thead><tr><th>Ngày</th><th style={{ textAlign: 'left' }}>Diễn giải</th><th>Thu / chi</th><th>Tồn quỹ</th></tr></thead>
             <tbody>
-              {dong.length === 0 && <tr><td colSpan={4} className="ghi-chu">Không có phát sinh nào trong kỳ.</td></tr>}
+              {dong.length === 0 && <tr><td colSpan={4}>{quy !== 'tatca' || chieu !== 'tatca'
+                ? <span className="ghi-chu">Không có phát sinh nào khớp bộ lọc. <button type="button" className="nut-lien" onClick={() => { setQuy('tatca'); setChieu('tatca') }}>Bỏ lọc</button></span>
+                : <KyTrong gi="phát sinh" khoang={k} dang={ky} dat={setKy} />}</td></tr>}
               {dong.slice(0, soHien).map((d) => (
                 <tr key={`${d.Ma}-${d.Quy}-${d.Loai}-${d.SoTien}`}>
                   <td style={{ textAlign: 'left' }}>{hienNgay(d.Ngay)}</td>
