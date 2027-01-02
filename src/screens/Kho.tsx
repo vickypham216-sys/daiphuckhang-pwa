@@ -24,9 +24,10 @@ import { thuongHieuTheoSp, dsThuongHieu } from '../lib/thuongHieu'
 type CoId<T> = T & { id: string }
 interface TonKho { Ten: string; CoVo: boolean; Day: number; VoRong: number }
 interface DongNhap { SanPhamId: string; Ten: string; DonVi: string; CoVo: boolean; SoLuong: number; DonGia: number | null; VoTra: number; Muon?: boolean }
-import {giaDongTH} from './tuDienTH'
+
 const hienGia=(n:number)=>n.toLocaleString('vi-VN',{maximumFractionDigits:12})
 interface PhieuNhap {
+  GiaNhapGoc?:{SanPhamId:string;Mua:number;Tang:number;GiaNhap:number}[]
   XacNhanVo?:{TonTruoc:number;Tra:number;TonSau:number;Vuot:boolean}
   Ngay: string; NCCId: string; TenNCC: string; Dong: DongNhap[]; TongTien: number; GhiChu: string | null; TenNguoiTao: string
   TraTienMat?: number; TraChuyenKhoan?: number
@@ -284,7 +285,7 @@ function FormNhap({ sanPham: spDangDung, ncc, ton, voKho, xong, huy, phieu, phie
           <button type="button" className="nut-vien" style={{color:"#a11"}} disabled={ban||loadingTH} onClick={()=>removeTH(th)}>Xóa nháp</button>
           <img style={{width:'100%'}} src={'data:image/jpeg;base64,'+th.image} alt="Phiếu gốc"/>
           <p>{th.meta[0]} · {th.meta[1]} · Vỏ trả {th.meta[3]||'?'} · Tiền hàng {th.meta[4]||'?'} · Thuế {th.meta[5]||'?'} · Tổng {th.meta[6]||'?'}</p>
-          {th.lines.map((r,i)=><div key={i} style={{background:'#fff1bc'}}>{r[0]||'?'} · {r[1]} · Mua {r[2]||'?'} · Tặng {r[3]||'?'}<div><b>{giaDongTH(th.lines,th.meta,i)}</b></div></div>)}
+          {th.lines.map((r,i)=><div key={i} style={{background:'#fff1bc'}}>{r[0]||'?'} · {r[1]} · Mua {r[2]||'?'} · Tặng {r[3]||'?'}<div>{r[2]==='0'?'Hàng tặng · 0 đ':'Nhập giá theo phiếu ở bước Tự động điền phiếu nhập.'}</div></div>)}
           <label>Số phiếu NCC <input value={so} maxLength={80} onChange={e=>numberSet(e.target.value)}/></label>
           <p>Chọn đúng sản phẩm và nhập số thực nhận, giá, vỏ trả ở dưới. Đối chiếu hàng tặng và thuế với tổng tiền.</p>
           <label><input type="checkbox" checked={review} onChange={e=>check(e.target.checked)}/> Đã đối chiếu với ảnh gốc</label>
@@ -614,10 +615,11 @@ export default function Kho({ mucBanDau, chiMuc }: { mucBanDau?: string; chiMuc?
                   <div className="dong-nv-than">
                     {p.Dong.map((d) => (
                       <p key={d.SanPhamId} className="ghi-chu">
-                        {d.Ten}: {d.Muon ? 'mượn' : 'nhập'} {d.SoLuong}{d.DonGia != null && ` × ${hienGia(d.DonGia)}đ`}{d.CoVo && d.VoTra > 0 && ` · trả ${d.VoTra} vỏ`}
+                        {d.Ten}: {d.Muon ? 'mượn' : 'nhập'} {d.SoLuong}{!p.GiaNhapGoc && d.DonGia != null && ` × ${hienGia(d.DonGia)}đ`}{d.CoVo && d.VoTra > 0 && ` · trả ${d.VoTra} vỏ`}
                       </p>
                     ))}
                     {p.TongTien > 0 && <p>Tổng: <strong>{dinhDangSo(p.TongTien)}đ</strong>{(p.TraTienMat ?? 0) + (p.TraChuyenKhoan ?? 0) > 0 && <span className="ghi-chu"> · đã trả {dinhDangSo((p.TraTienMat ?? 0) + (p.TraChuyenKhoan ?? 0))}đ</span>}</p>}
+                    {p.GiaNhapGoc?.map((g,i)=><p key={i}>{p.Dong.find(d=>d.SanPhamId===g.SanPhamId)?.Ten} · Mua {g.Mua} · Tặng {g.Tang} · Giá nhập gốc trước thuế: <b>{hienGia(g.GiaNhap)}đ</b></p>)}
                     {p.XacNhanVo?.Vuot && <p className="xn-canh">⚠ Lúc nhập đã trả {p.XacNhanVo.Tra} vỏ, tồn trước {p.XacNhanVo.TonTruoc}, tồn sau {p.XacNhanVo.TonSau}. Cần đối chiếu vỏ.</p>}
                     {p.GhiChu && <p className="ghi-chu">Ghi chú: {p.GhiChu}</p>}
                     <p className="ghi-chu">Người nhập: {p.TenNguoiTao}</p>

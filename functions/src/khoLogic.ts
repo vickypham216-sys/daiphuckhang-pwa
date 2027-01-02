@@ -117,3 +117,19 @@ export const tongTienNhap = (dong: DongNhap[]) => dong.reduce((s, d) => s + d.So
 
 /** Id tài liệu nợ vỏ của một NCC (vỏ chung). */
 export const maNoVo = (nccId: string) => `${nccId}__${VO}`
+
+export function docGiaNhapGoc(raw:unknown,dong:DongNhap[],net:number,tax:number,total:number){
+ const invalid='Kiểm tra giá nhập gốc, số lượng và tiền hàng.'
+ if(!Array.isArray(raw)||!raw.length||raw.length>500||![net,tax,total].every(n=>Number.isSafeInteger(n)&&n>=0)||net+tax!==total)return invalid
+ const qty=new Map<string,number>()
+ let sum=0
+ const result:{SanPhamId:string;Mua:number;Tang:number;GiaNhap:number}[]=[]
+ for(const row of raw){
+  const {SanPhamId,Mua,Tang,GiaNhap}=row??{}
+  if(typeof SanPhamId!=='string'||![Mua,Tang,GiaNhap].every(n=>Number.isSafeInteger(n)&&n>=0)||Mua+Tang<=0||(Mua===0)!==(GiaNhap===0))return invalid
+  qty.set(SanPhamId,(qty.get(SanPhamId)??0)+Mua+Tang)
+  sum+=Mua*GiaNhap
+  result.push({SanPhamId,Mua,Tang,GiaNhap})
+ }
+ return sum===net&&qty.size===dong.length&&dong.every(d=>qty.get(d.SanPhamId)===d.SoLuong)?result:invalid
+}

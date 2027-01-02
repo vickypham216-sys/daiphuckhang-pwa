@@ -52,3 +52,12 @@ console.log("khoLogic: OK")
  assert.deepEqual(tinhNhap(testRows,'n',stock,ok),{Vo:-12,Day:{b:192},NoVo:{n:-10}})
  assert.equal(typeof tinhNhap(testRows,'n',{...stock,Vo:202},{tra:202,ton:202,vuot:false}),'object')
 }
+
+import {docGiaNhapGoc} from './khoLogic'
+{
+ const raw=[{SanPhamId:'b',Mua:168,Tang:0,GiaNhap:25000},{SanPhamId:'b',Mua:0,Tang:24,GiaNhap:0}]
+ const run=(rows:unknown)=>docGiaNhapGoc(rows,[{...binh,SoLuong:192}],4200000,420000,4620000)
+ assert.deepEqual(run(raw),raw)
+ assert.equal(typeof run([{...raw[0],GiaNhap:24062.5},raw[1]]),'string')
+ assert.equal(typeof run([raw[0]]),'string')
+}

@@ -234,6 +234,7 @@ const chanTienMuon = (dong: DongNhap[], tra: { TraTienMat: number; TraChuyenKhoa
  * vỏ rỗng để trả NCC, ghi phiếu + tồn mới + nợ vỏ mới. Hai thủ kho nhập cùng
  * lúc thì Firestore chạy lại transaction, không cộng sai.
  */
+import {docGiaNhapGoc} from "./khoLogic";
 export const nhapHang = onCall(async (req) => {
   const nguoi = await batBuocQuyen(req, "nhaphang");
   const nccId = req.data?.NCCId;
@@ -267,6 +268,9 @@ export const nhapHang = onCall(async (req) => {
     const no = await docNoVoNcc(tx, [nccId]);
     const kho: Kho = { Day: Object.fromEntries(dong.map((d, i) => [d.SanPhamId, snapTon[i].data()?.Day ?? 0])), Vo: vo.tong, NoVo: { [nccId]: no[nccId].tong } };
     const tuDong = req.data?.NylId !== undefined && req.data?.TongNyl !== undefined;
+    const original=tuDong && req.data.GiaNhapGoc!==undefined
+      ? docGiaNhapGoc(req.data.GiaNhapGoc,dong,req.data.TienHangGoc,req.data.ThueGoc,req.data.TongNyl) : null;
+    if(typeof original==="string")throw new HttpsError("invalid-argument",original);
     const kq = tinhNhap(dong, nccId, kho, tuDong ? (req.data.XacNhanVo ?? null) : undefined);
     if (typeof kq === "string") throw new HttpsError("failed-precondition", kq);
     const muon = await docMuon(tx, [nccId]);
@@ -303,6 +307,7 @@ export const nhapHang = onCall(async (req) => {
     }
     tx.set(refPhieu, {
       ...(nyl ? {NylId:nyl,SoPhieuNyl:req.data.SoPhieuNyl}:{}),
+      ...(original ? {GiaNhapGoc:original,TienHangGoc:req.data.TienHangGoc,ThueGoc:req.data.ThueGoc}:{}),
       ...(tuDong ? {XacNhanVo:{TonTruoc:kho.Vo,Tra:kho.Vo-kq.Vo,TonSau:kq.Vo,Nguoi:nguoi.uid,Vuot:kq.Vo<0&&kq.Vo<kho.Vo}}:{}),
       Ngay: ngay, NCCId: nccId, TenNCC: tenNcc, Dong: dong, TongTien: tongTienNhap(dong), ...tra,
       GhiChu: ghiChu || null, TaoBoi: nguoi.uid, TenNguoiTao: nguoi.HoTen, TaoLuc: FieldValue.serverTimestamp(),
